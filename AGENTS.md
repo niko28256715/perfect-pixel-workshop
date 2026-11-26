@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,4 +28,11 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
+
+- tsconfig relaxes noUncheckedIndexedAccess/exactOptionalPropertyTypes/noPropertyAccessFromIndexSignature: imported codebase was written without them.
+- Protected pages (/admin, /agency/dashboard) use ssr:false + beforeLoad guards in src/lib/auth-guard.ts; admin is checked via the has_role database function, never browser state — why: the session lives in browser storage and roles must be server-verified.
+- Admin uses a 9-section nav (AdminSubPage) mapped onto the older panel set via ADMIN_TAB_PANELS in src/routes/admin.tsx — why: keeps every existing panel reachable while the nav is reorganised.
+- Google sign-in goes through the generated src/integrations/lovable/index module — why: Lovable Cloud manages the OAuth broker; direct supabase.auth.signInWithOAuth fails.
+- Agency paid/plan/quota/usage columns change only via verified payment webhooks (no signed-in user) or platform admins, enforced by the agency_billing_guard trigger; payment webhooks fail closed without a configured secret and valid HMAC — why: self-activation would let anyone skip the paid onboarding.

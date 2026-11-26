@@ -10,33 +10,167 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as PlansRouteImport } from './routes/plans'
+import { Route as VerificationRouteImport } from './routes/verification'
+import { Route as AgencyDashboardRouteImport } from './routes/agency/dashboard'
+import { Route as ApiAdminDemoCallsRouteImport } from './routes/api/admin/demo-calls'
+import { Route as ApiCrmProspectsRouteImport } from './routes/api/crm/prospects'
+import { Route as ApiCronNikoAutopilotRouteImport } from './routes/api/cron/niko-autopilot'
+import { Route as ApiPublicElevateWebhookRouteImport } from './routes/api/public/elevate-webhook'
+import { Route as ApiVoiceDemoCallRouteImport } from './routes/api/voice/demo-call'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlansRoute = PlansRouteImport.update({
+  id: '/plans',
+  path: '/plans',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerificationRoute = VerificationRouteImport.update({
+  id: '/verification',
+  path: '/verification',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgencyDashboardRoute = AgencyDashboardRouteImport.update({
+  id: '/agency/dashboard',
+  path: '/agency/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminDemoCallsRoute = ApiAdminDemoCallsRouteImport.update({
+  id: '/api/admin/demo-calls',
+  path: '/api/admin/demo-calls',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCrmProspectsRoute = ApiCrmProspectsRouteImport.update({
+  id: '/api/crm/prospects',
+  path: '/api/crm/prospects',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronNikoAutopilotRoute = ApiCronNikoAutopilotRouteImport.update({
+  id: '/api/cron/niko-autopilot',
+  path: '/api/cron/niko-autopilot',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicElevateWebhookRoute = ApiPublicElevateWebhookRouteImport.update({
+  id: '/api/public/elevate-webhook',
+  path: '/api/public/elevate-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVoiceDemoCallRoute = ApiVoiceDemoCallRouteImport.update({
+  id: '/api/voice/demo-call',
+  path: '/api/voice/demo-call',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/auth': typeof AuthRoute
+  '/plans': typeof PlansRoute
+  '/verification': typeof VerificationRoute
+  '/agency/dashboard': typeof AgencyDashboardRoute
+  '/api/admin/demo-calls': typeof ApiAdminDemoCallsRoute
+  '/api/crm/prospects': typeof ApiCrmProspectsRoute
+  '/api/cron/niko-autopilot': typeof ApiCronNikoAutopilotRoute
+  '/api/public/elevate-webhook': typeof ApiPublicElevateWebhookRoute
+  '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/auth': typeof AuthRoute
+  '/plans': typeof PlansRoute
+  '/verification': typeof VerificationRoute
+  '/agency/dashboard': typeof AgencyDashboardRoute
+  '/api/admin/demo-calls': typeof ApiAdminDemoCallsRoute
+  '/api/crm/prospects': typeof ApiCrmProspectsRoute
+  '/api/cron/niko-autopilot': typeof ApiCronNikoAutopilotRoute
+  '/api/public/elevate-webhook': typeof ApiPublicElevateWebhookRoute
+  '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/auth': typeof AuthRoute
+  '/plans': typeof PlansRoute
+  '/verification': typeof VerificationRoute
+  '/agency/dashboard': typeof AgencyDashboardRoute
+  '/api/admin/demo-calls': typeof ApiAdminDemoCallsRoute
+  '/api/crm/prospects': typeof ApiCrmProspectsRoute
+  '/api/cron/niko-autopilot': typeof ApiCronNikoAutopilotRoute
+  '/api/public/elevate-webhook': typeof ApiPublicElevateWebhookRoute
+  '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/plans'
+    | '/verification'
+    | '/agency/dashboard'
+    | '/api/admin/demo-calls'
+    | '/api/crm/prospects'
+    | '/api/cron/niko-autopilot'
+    | '/api/public/elevate-webhook'
+    | '/api/voice/demo-call'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/plans'
+    | '/verification'
+    | '/agency/dashboard'
+    | '/api/admin/demo-calls'
+    | '/api/crm/prospects'
+    | '/api/cron/niko-autopilot'
+    | '/api/public/elevate-webhook'
+    | '/api/voice/demo-call'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/plans'
+    | '/verification'
+    | '/agency/dashboard'
+    | '/api/admin/demo-calls'
+    | '/api/crm/prospects'
+    | '/api/cron/niko-autopilot'
+    | '/api/public/elevate-webhook'
+    | '/api/voice/demo-call'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
+  AuthRoute: typeof AuthRoute
+  PlansRoute: typeof PlansRoute
+  VerificationRoute: typeof VerificationRoute
+  AgencyDashboardRoute: typeof AgencyDashboardRoute
+  ApiAdminDemoCallsRoute: typeof ApiAdminDemoCallsRoute
+  ApiCrmProspectsRoute: typeof ApiCrmProspectsRoute
+  ApiCronNikoAutopilotRoute: typeof ApiCronNikoAutopilotRoute
+  ApiPublicElevateWebhookRoute: typeof ApiPublicElevateWebhookRoute
+  ApiVoiceDemoCallRoute: typeof ApiVoiceDemoCallRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +182,91 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plans': {
+      id: '/plans'
+      path: '/plans'
+      fullPath: '/plans'
+      preLoaderRoute: typeof PlansRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verification': {
+      id: '/verification'
+      path: '/verification'
+      fullPath: '/verification'
+      preLoaderRoute: typeof VerificationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agency/dashboard': {
+      id: '/agency/dashboard'
+      path: '/agency/dashboard'
+      fullPath: '/agency/dashboard'
+      preLoaderRoute: typeof AgencyDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/demo-calls': {
+      id: '/api/admin/demo-calls'
+      path: '/api/admin/demo-calls'
+      fullPath: '/api/admin/demo-calls'
+      preLoaderRoute: typeof ApiAdminDemoCallsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/crm/prospects': {
+      id: '/api/crm/prospects'
+      path: '/api/crm/prospects'
+      fullPath: '/api/crm/prospects'
+      preLoaderRoute: typeof ApiCrmProspectsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/niko-autopilot': {
+      id: '/api/cron/niko-autopilot'
+      path: '/api/cron/niko-autopilot'
+      fullPath: '/api/cron/niko-autopilot'
+      preLoaderRoute: typeof ApiCronNikoAutopilotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/elevate-webhook': {
+      id: '/api/public/elevate-webhook'
+      path: '/api/public/elevate-webhook'
+      fullPath: '/api/public/elevate-webhook'
+      preLoaderRoute: typeof ApiPublicElevateWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/voice/demo-call': {
+      id: '/api/voice/demo-call'
+      path: '/api/voice/demo-call'
+      fullPath: '/api/voice/demo-call'
+      preLoaderRoute: typeof ApiVoiceDemoCallRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
+  AuthRoute: AuthRoute,
+  PlansRoute: PlansRoute,
+  VerificationRoute: VerificationRoute,
+  AgencyDashboardRoute: AgencyDashboardRoute,
+  ApiAdminDemoCallsRoute: ApiAdminDemoCallsRoute,
+  ApiCrmProspectsRoute: ApiCrmProspectsRoute,
+  ApiCronNikoAutopilotRoute: ApiCronNikoAutopilotRoute,
+  ApiPublicElevateWebhookRoute: ApiPublicElevateWebhookRoute,
+  ApiVoiceDemoCallRoute: ApiVoiceDemoCallRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

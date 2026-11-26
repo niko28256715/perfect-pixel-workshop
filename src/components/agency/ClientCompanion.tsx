@@ -1,0 +1,225 @@
+import { useState, type FormEvent } from "react";
+import { Bot, Send, Volume2, Lightbulb } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { playAssistantVoice } from "@/lib/play-voice";
+import { setState } from "@/lib/store";
+import { invokeNikoBrain } from "@/lib/niko-brain-client";
+
+type Message = { role: "user" | "assistant"; text: string };
+
+export function ClientCompanion({
+  agencyName,
+  calls,
+  transfers,
+  queued,
+  script,
+}: {
+  agencyName: string;
+  calls: number;
+  transfers: number;
+  queued?: number;
+  script: string;
+}) {
+  const [mode, setMode] = useState<"chat" | "strategy">("chat");
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      role: "assistant",
+      text: `Hello, I'm your neutral agency desk assistant for ${agencyName}. Ask about workspace counters or submit custom carrier strategies to admin.`,
+    },
+  ]);
+  const [draft, setDraft] = useState("");
+  const [propTitle, setPropTitle] = useState("");
+  const [propDetail, setPropDetail] = useState("");
+  const [propCategory, setPropCategory] = useState<
+    "rate_creep" | "deductible_opt" | "mileage_bridge" | "compliance_audit" | "general"
+  >("general");
+
+  const [thinking, setThinking] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const question = draft.trim();
+    if (!question || thinking) return;
+    const next: Message[] = [...messages, { role: "user", text: question }];
+    setMessages(next);
+    setDraft("");
+    setThinking(true);
+    try {
+      const { reply } = await invokeNikoBrain({
+        mode: "client_copilot",
+        context: `Agency: ${agencyName}. Calls: ${calls}. Transfers: ${transfers}. Queued leads: ${queued ?? "unknown"}. Approved opener: ${script}`,
+        messages: next.slice(-20).map((m) => ({ role: m.role, content: m.text })),
+      });
+      setMessages((current) => [...current, { role: "assistant", text: reply }]);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "The assistant is unavailable right now.");
+    } finally {
+      setThinking(false);
+    }
+  };
+
+  const submitStrategy = (event: FormEvent) => {
+    event.preventDefault();
+    if (!propTitle.trim() || !propDetail.trim()) {
+      toast.error("Strategy title and detail are required.");
+      return;
+    }
+    setState((s) => ({
+      ...s,
+      proposals: [
+        {
+          id: `prop-${Date.now()}`,
+          title: `[${agencyName}] ${propTitle.trim()}`,
+          detail: propDetail.trim(),
+          category: propCategory,
+          status: "pending",
+          at: new Date().toISOString(),
+        },
+        ...s.proposals,
+      ],
+    }));
+    toast.success("Strategy requirement submitted to Master Super-Admin review queue.");
+    setPropTitle("");
+    setPropDetail("");
+    setMode("chat");
+  };
+
+  return (
+    <section className="glass-card rounded-2xl p-4 shadow-xl" aria-label="Client companion">
+      <div className="mb-3 flex items-center justify-between border-b border-border pb-3">
+        <div className="flex items-center gap-2">
+          <div className="rounded-lg bg-primary/10 p-2 text-primary">
+            <Bot className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Agency Desk Co-Pilot</h2>
+            <p className="text-[10px] text-muted-foreground">Agency workspace & strategy intake</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-md border border-border p-0.5 text-[10px]">
+            <button
+              type="button"
+              onClick={() => setMode("chat")}
+              className={`rounded px-2 py-1 ${mode === "chat" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+            >
+              Chat
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("strategy")}
+              className={`rounded px-2 py-1 ${mode === "strategy" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+            >
+              Submit Strategy
+            </button>
+          </div>
+          <span className="rounded-full border border-border px-2 py-1 text-[9px] font-mono text-muted-foreground">
+            Neutral assistant voice
+          </span>
+        </div>
+      </div>
+
+      {mode === "chat" ? (
+        <>
+          <div className="max-h-64 space-y-2 overflow-y-auto" aria-live="polite">
+            {messages.map((message, index) => (
+              <div
+                key={`${message.role}-${index}`}
+                className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+              >
+                <div
+                  className={`max-w-[90%] rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                    message.role === "user"
+                      ? "bg-primary/15 text-foreground"
+                      : "border border-border bg-background/60 text-muted-foreground"
+                  }`}
+                >
+                  {message.text}
+                  {message.role === "assistant" && (
+                    <button
+                      type="button"
+                      aria-label="Play companion response"
+                      onClick={() => void playAssistantVoice(message.text)}
+                      className="ml-2 inline-flex align-middle text-primary hover:text-accent"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <form onSubmit={submit} className="mt-3 flex gap-2">
+            <Input
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Ask about stats or the script…"
+              aria-label="Ask the companion"
+              className="h-9 text-xs"
+            />
+            <Button
+              type="submit"
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              aria-label="Send message"
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </form>
+        </>
+      ) : (
+        <form onSubmit={submitStrategy} className="space-y-3">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <Lightbulb className="h-3.5 w-3.5 text-primary" />
+            Submit Carrier Note or Strategy Requirement to Super-Admin
+          </div>
+          <Input
+            required
+            placeholder="Strategy Title (e.g. Mutual of Omaha Term Rate Exception)"
+            value={propTitle}
+            onChange={(e) => setPropTitle(e.target.value)}
+            className="text-xs"
+          />
+          <Textarea
+            required
+            placeholder="Detail / Carrier Notes / Objection Strategy..."
+            value={propDetail}
+            onChange={(e) => setPropDetail(e.target.value)}
+            className="text-xs h-20"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <select
+              value={propCategory}
+              onChange={(e) =>
+                setPropCategory(
+                  e.target.value as
+                    | "rate_creep"
+                    | "deductible_opt"
+                    | "mileage_bridge"
+                    | "compliance_audit"
+                    | "general",
+                )
+              }
+              className="rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground"
+            >
+              <option value="general">General Strategy</option>
+              <option value="rate_creep">Rate Creep & Renewal</option>
+              <option value="deductible_opt">Deductible Optimization</option>
+              <option value="mileage_bridge">Mileage & Usage Bridge</option>
+              <option value="compliance_audit">Compliance Audit Note</option>
+            </select>
+            <Button type="submit" size="sm" className="text-xs">
+              Send to Admin Queue
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <p className="mt-2 text-[10px] text-muted-foreground">
+        Submitted strategies are reviewed live by Master Super-Admin (nkawindu0729@gmail.com).
+      </p>
+    </section>
+  );
+}

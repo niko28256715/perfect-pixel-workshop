@@ -1,0 +1,271 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+type AdminRpcContext = {
+  supabase: {
+    rpc: (
+      fn: "has_role",
+      args: { _user_id: string; _role: "admin" | "user" },
+    ) => PromiseLike<{ data: boolean | null; error: unknown }>;
+  };
+  userId: string;
+};
+
+async function assertAdmin(ctx: AdminRpcContext) {
+  const { data, error } = await ctx.supabase.rpc("has_role", {
+    _user_id: ctx.userId,
+    _role: "admin",
+  });
+  if (error || !data) throw new Error("Only the Super-Admin can use Niko's reserved voice.");
+}
+
+const OPENAI_VOICES: Record<string, string> = {
+  james: "onyx",
+  sophia: "nova",
+  ava: "alloy",
+  marcus: "echo",
+  elena: "shimmer",
+  assistant: "fable",
+  niko: "echo",
+  hermes: "echo",
+};
+
+const ELEVENLABS_VOICES: Record<string, string> = {
+  james: "pNInz6obpgDQGcFmaJgB",
+  sophia: "EXAVITQu4vr4xnSDxMaL",
+  ava: "21m00Tcm4TlvDq8ikWAM",
+  marcus: "TxGEqnHWrfWFTfGW9XjX",
+  elena: "MF3mGyEYCl7XYWbV9V6O",
+  assistant: "EXAVITQu4vr4xnSDxMaL",
+  niko: "ErXwobaYiN019PkySvjV",
+  hermes: "ErXwobaYiN019PkySvjV",
+};
+
+const EASYVOICE_VOICES: Record<string, string> = {
+  james: "am_adam",
+  sophia: "af_bella",
+  ava: "af_heart",
+  marcus: "am_adam",
+  elena: "af_bella",
+  assistant: "bf_emma",
+  niko: "bf_emma",
+  hermes: "bf_emma",
+};
+
+const VOICE_SPEEDS: Record<string, number> = {
+  james: 1.18,
+  sophia: 1.2,
+  ava: 1.22,
+  marcus: 1.0,
+  elena: 1.0,
+  assistant: 1.0,
+  niko: 1.15,
+  hermes: 0.94,
+};
+
+const GEMINI_VOICES: Record<string, string> = {
+  james: "Charon",
+  sophia: "Aoede",
+  ava: "Zephyr",
+  marcus: "Orus",
+  elena: "Leda",
+  assistant: "Kore",
+  niko: "Fenrir",
+  hermes: "Fenrir",
+  prospect: "Puck",
+};
+
+// Natural-language delivery direction: High-velocity life insurance closing (<400ms target)
+const GEMINI_STYLE: Record<string, string> = {
+  ava: "Say this with crisp high-energy conviction, rapid pacing, punchy and articulate, authoritative executive closer on life insurance review desk",
+  james:
+    "Say this with deep baritone senior underwriting authority, steady cadence, crisp and definitive, zero hesitation",
+  sophia:
+    "Say this with clear strategic confidence, high articulation, empathetic yet direct family legacy protection consultant",
+  marcus: "Say this with a calm, neutral, concise client operations voice",
+  elena: "Say this with an empathetic, warm, and reassuring client voice",
+  assistant: "Speak in a neutral, clear, non-sales in-app assistant voice",
+  niko: "Say this with sharp executive director command, commanding and succinct, high-level operations authority",
+  hermes:
+    "Say this with sharp executive director command, commanding and succinct, high-level operations authority",
+  prospect:
+    "Say this like an ordinary busy American customer answering their phone, casual and natural",
+};
+
+function pcmToWav(pcm: Buffer, sampleRate = 24000): Buffer {
+  const header = Buffer.alloc(44);
+  const byteRate = sampleRate * 2;
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+export const generateNeuralVoice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      voiceId: z.enum([
+        "james",
+        "sophia",
+        "ava",
+        "marcus",
+        "elena",
+        "assistant",
+        "niko",
+        "hermes",
+        "prospect",
+      ]),
+      text: z.string().trim().min(1).max(4000),
+      provider: z.enum(["auto", "easyvoice", "gemini", "openai", "elevenlabs"]),
+      apiKey: z.string().trim().max(256).optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    if (data.voiceId === "niko" || data.voiceId === "hermes") {
+      await assertAdmin(context);
+    }
+    const { voiceId, text } = data;
+    const provider =
+      data.provider === "auto"
+        ? process.env["ELEVENLABS_API_KEY"]?.trim()
+          ? "elevenlabs"
+          : process.env["OPENAI_API_KEY"]?.trim()
+            ? "openai"
+            : process.env["GEMINI_API_KEY"]?.trim()
+              ? "gemini"
+              : null
+        : data.provider;
+    if (!provider) {
+      throw new Error("No neural voice provider is configured; browser speech is available.");
+    }
+    const apiKey =
+      (data.provider === "auto" ? undefined : data.apiKey?.trim()) ||
+      (provider === "easyvoice"
+        ? process.env["EASYVOICE_API_KEY"]?.trim()
+        : provider === "gemini"
+          ? process.env["GEMINI_API_KEY"]?.trim()
+          : provider === "openai"
+            ? process.env["OPENAI_API_KEY"]?.trim()
+            : process.env["ELEVENLABS_API_KEY"]?.trim());
+    const cleanText = text
+      .replace(/PROPOSAL:.*$/gims, "")
+      .replace(/[*#_~`()]/g, "")
+      .replace(/\[/g, "")
+      .replace(/\]/g, "")
+      .replace(/^\s*[-•*]\s+/gm, "")
+      .replace(/^(James|Sophia|Ava|Niko|Hermes|Agent|Assistant):\s*/i, "")
+      .trim();
+
+    if (!cleanText) {
+      throw new Error("Text is empty");
+    }
+
+    if (!apiKey) {
+      throw new Error(
+        provider === "easyvoice"
+          ? "No EasyVoice API key detected. Please add a key in the Admin Vault or switch to 'Browser voice' for $0 free playback."
+          : "A TTS API key is required.",
+      );
+    }
+
+    if (provider === "gemini") {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [{ text: `${GEMINI_STYLE[voiceId] ?? GEMINI_STYLE["niko"]}: ${cleanText}` }],
+              },
+            ],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: GEMINI_VOICES[voiceId] },
+                },
+              },
+            },
+          }),
+        },
+      );
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        throw new Error(`Gemini TTS error (${response.status}): ${detail.slice(0, 160)}`);
+      }
+      const payload = (await response.json()) as {
+        candidates?: { content?: { parts?: { inlineData?: { data?: string } }[] } }[];
+      };
+      const audioBase64 = payload.candidates?.[0]?.content?.parts?.find(
+        (part) => part.inlineData?.data,
+      )?.inlineData?.data;
+      if (!audioBase64) throw new Error("Gemini TTS returned no audio data.");
+      const wav = pcmToWav(Buffer.from(audioBase64, "base64"));
+      return { mimeType: "audio/wav", base64Audio: wav.toString("base64") };
+    }
+
+    const endpoint =
+      provider === "easyvoice"
+        ? "https://easyvoice.ae/api/v1/audio/speech"
+        : provider === "openai"
+          ? "https://api.openai.com/v1/audio/speech"
+          : `https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICES[voiceId] || ELEVENLABS_VOICES["james"]}?output_format=mp3_44100_128`;
+    const targetSpeed = VOICE_SPEEDS[voiceId] ?? 1.15;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        ...(provider === "elevenlabs"
+          ? { "xi-api-key": apiKey, Accept: "audio/mpeg" }
+          : { Authorization: `Bearer ${apiKey}` }),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(
+        provider === "easyvoice"
+          ? {
+              model: "kokoro-82m",
+              input: cleanText,
+              voice: EASYVOICE_VOICES[voiceId] || EASYVOICE_VOICES["niko"],
+              speed: targetSpeed,
+            }
+          : provider === "openai"
+            ? {
+                model: "tts-1",
+                voice: OPENAI_VOICES[voiceId] || OPENAI_VOICES["james"],
+                input: cleanText,
+                speed: targetSpeed,
+                response_format: "mp3",
+              }
+            : {
+                text: cleanText,
+                model_id: "eleven_multilingual_v2",
+                voice_settings: { stability: 0.52, similarity_boost: 0.82 },
+              },
+      ),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`TTS provider error (${response.status}): ${detail.slice(0, 160)}`);
+    }
+
+    const audio = Buffer.from(await response.arrayBuffer());
+
+    return {
+      mimeType: "audio/mp3",
+      base64Audio: audio.toString("base64"),
+    };
+  });

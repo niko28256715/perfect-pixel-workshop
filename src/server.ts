@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { safeDecode } from "./lib/utf8-sanitize";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -36,17 +37,14 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 }
 
 function isH3SwallowedErrorBody(body: string): boolean {
-  try {
-    const payload = JSON.parse(body) as { unhandled?: unknown; message?: unknown };
-    return payload.unhandled === true && payload.message === "HTTPError";
-  } catch {
-    return false;
-  }
+  const payload = safeDecode(body, { op: "json", fallback: null }) as {
+    unhandled?: unknown;
+    message?: unknown;
+  } | null;
+  if (!payload || typeof payload !== "object") return false;
+  return payload.unhandled === true && payload.message === "HTTPError";
 }
 
-// Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
-// CompressionStream) or set content-encoding here or in a server route: the body gets encoded
-// twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {

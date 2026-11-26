@@ -1,0 +1,569 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      agency_feedback: {
+        Row: {
+          admin_response: string | null
+          agency_name: string
+          category: string
+          content: string
+          created_at: string
+          id: string
+          status: string
+          subject: string
+          user_id: string
+        }
+        Insert: {
+          admin_response?: string | null
+          agency_name: string
+          category: string
+          content: string
+          created_at?: string
+          id?: string
+          status?: string
+          subject: string
+          user_id: string
+        }
+        Update: {
+          admin_response?: string | null
+          agency_name?: string
+          category?: string
+          content?: string
+          created_at?: string
+          id?: string
+          status?: string
+          subject?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      agency_leads: {
+        Row: {
+          agency_id: string | null
+          created_at: string
+          id: string
+          name: string
+          phone: string
+          previous_plan: string | null
+          state: string
+          status: string
+          tcpa_consent_confirmed: boolean
+          unsubscribe_reason: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          agency_id?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          phone: string
+          previous_plan?: string | null
+          state: string
+          status?: string
+          tcpa_consent_confirmed?: boolean
+          unsubscribe_reason?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          agency_id?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          phone?: string
+          previous_plan?: string | null
+          state?: string
+          status?: string
+          tcpa_consent_confirmed?: boolean
+          unsubscribe_reason?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_leads_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agency_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      agency_profiles: {
+        Row: {
+          agency_name: string | null
+          agent_name: string | null
+          agent_voice: string | null
+          auto_calling: boolean
+          auto_pay: boolean
+          avatar: string | null
+          caller_voices: string[]
+          calls_made: number
+          created_at: string
+          free_quota: number
+          knowledge: string | null
+          niche: string | null
+          paid: boolean
+          plan: string
+          sip_trunk: string | null
+          states: string[]
+          transfers: number
+          updated_at: string
+          user_id: string
+          whatsapp_ai: string | null
+          whatsapp_closer: string | null
+        }
+        Insert: {
+          agency_name?: string | null
+          agent_name?: string | null
+          agent_voice?: string | null
+          auto_calling?: boolean
+          auto_pay?: boolean
+          avatar?: string | null
+          caller_voices?: string[]
+          calls_made?: number
+          created_at?: string
+          free_quota?: number
+          knowledge?: string | null
+          niche?: string | null
+          paid?: boolean
+          plan: string
+          sip_trunk?: string | null
+          states?: string[]
+          transfers?: number
+          updated_at?: string
+          user_id: string
+          whatsapp_ai?: string | null
+          whatsapp_closer?: string | null
+        }
+        Update: {
+          agency_name?: string | null
+          agent_name?: string | null
+          agent_voice?: string | null
+          auto_calling?: boolean
+          auto_pay?: boolean
+          avatar?: string | null
+          caller_voices?: string[]
+          calls_made?: number
+          created_at?: string
+          free_quota?: number
+          knowledge?: string | null
+          niche?: string | null
+          paid?: boolean
+          plan?: string
+          sip_trunk?: string | null
+          states?: string[]
+          transfers?: number
+          updated_at?: string
+          user_id?: string
+          whatsapp_ai?: string | null
+          whatsapp_closer?: string | null
+        }
+        Relationships: []
+      }
+      agency_state: {
+        Row: {
+          id: string
+          payload: Json
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          payload: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          payload?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      app_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          value: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: Json
+        }
+        Relationships: []
+      }
+      demo_calls: {
+        Row: {
+          call_id: string | null
+          created_at: string
+          id: string
+          ip_hash: string
+          niche: string
+          owner_name: string
+          phone_number: string
+        }
+        Insert: {
+          call_id?: string | null
+          created_at?: string
+          id?: string
+          ip_hash: string
+          niche: string
+          owner_name: string
+          phone_number: string
+        }
+        Update: {
+          call_id?: string | null
+          created_at?: string
+          id?: string
+          ip_hash?: string
+          niche?: string
+          owner_name?: string
+          phone_number?: string
+        }
+        Relationships: []
+      }
+      founder_waitlist: {
+        Row: {
+          agency_name: string
+          created_at: string
+          email: string | null
+          id: string
+          notes: string | null
+          owner_name: string
+          phone: string
+          status: string
+          target_lines: number
+          user_id: string
+          whatsapp: string | null
+        }
+        Insert: {
+          agency_name: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          notes?: string | null
+          owner_name: string
+          phone: string
+          status?: string
+          target_lines?: number
+          user_id: string
+          whatsapp?: string | null
+        }
+        Update: {
+          agency_name?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          notes?: string | null
+          owner_name?: string
+          phone?: string
+          status?: string
+          target_lines?: number
+          user_id?: string
+          whatsapp?: string | null
+        }
+        Relationships: []
+      }
+      hermes_settings: {
+        Row: {
+          conversion_baseline: number
+          daily_lift: number
+          id: number
+          updated_at: string
+        }
+        Insert: {
+          conversion_baseline?: number
+          daily_lift?: number
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          conversion_baseline?: number
+          daily_lift?: number
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      hot_transfers: {
+        Row: {
+          agency_id: string
+          created_at: string
+          id: string
+          is_locked: boolean
+          lead_id: string | null
+          new_plan_interest: string | null
+          previous_plan: string | null
+          prospect_expectation: string | null
+          prospect_name: string
+          prospect_phone: string
+          recording_url: string | null
+          status: string
+          unsubscribe_reason: string | null
+        }
+        Insert: {
+          agency_id: string
+          created_at?: string
+          id?: string
+          is_locked?: boolean
+          lead_id?: string | null
+          new_plan_interest?: string | null
+          previous_plan?: string | null
+          prospect_expectation?: string | null
+          prospect_name: string
+          prospect_phone: string
+          recording_url?: string | null
+          status?: string
+          unsubscribe_reason?: string | null
+        }
+        Update: {
+          agency_id?: string
+          created_at?: string
+          id?: string
+          is_locked?: boolean
+          lead_id?: string | null
+          new_plan_interest?: string | null
+          previous_plan?: string | null
+          prospect_expectation?: string | null
+          prospect_name?: string
+          prospect_phone?: string
+          recording_url?: string | null
+          status?: string
+          unsubscribe_reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hot_transfers_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "agency_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      objection_playbook: {
+        Row: {
+          category: string
+          id: string
+          response: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          id?: string
+          response: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          id?: string
+          response?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      system_controls: {
+        Row: {
+          calling_enabled: boolean
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          calling_enabled?: boolean
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          calling_enabled?: boolean
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      activate_plan: { Args: { _plan: string }; Returns: undefined }
+      admin_activate_agency: { Args: { _user_id: string }; Returns: undefined }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_paid_agency: { Args: never; Returns: boolean }
+      is_platform_admin: { Args: never; Returns: boolean }
+    }
+    Enums: {
+      app_role: "admin" | "user"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      app_role: ["admin", "user"],
+    },
+  },
+} as const
