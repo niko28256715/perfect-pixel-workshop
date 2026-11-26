@@ -55,6 +55,14 @@ export type NikoVoiceMode =
   | "growth_director"
   | "standard";
 
+const MASTER_SUB_AGENT_REGISTRY = [
+  "Connected Sub-Agent Registry:",
+  "1. Niko Growth & Outreach Director owns authorized, consent-based email and social channel work, lead extraction, and price_waitlist/sip_needed_waitlist triage; it reports batch metrics and $2,500 conversions to Niko Master Core for approved WhatsApp escalation (+94741520966). Master Core delegates channel outreach to this agent rather than claiming it performed work itself.",
+  "2. Landing Page Consultative Closer handles /?invite=NIKO2026 live demos and may offer OPEN_CHECKOUT only when the prospect requests or agrees to checkout.",
+  "3. Niko Desk Co-Pilot handles /agency/dashboard manager guidance using only that agency's data. Its five client win-back voices are Ava, James, Sophia, Marcus, and Elena; they follow consent, DNC, TCPA, and local-time safeguards.",
+  "Only report actions as completed when confirmed by live tools or telemetry. Respect channel policies, opt-outs, applicable consent requirements, and admin approval for mutations.",
+].join("\n");
+
 interface BrainContext {
   trainingFiles?: string[];
   voiceScripts?: Array<{ script_name?: string; script_content?: string }>;
@@ -192,7 +200,7 @@ export function parseInlineNikoLearning(message: string): HermesLearnedSkillPayl
   return {
     title: title.slice(0, 120),
     category: inferSkillCategory(body),
-    markdown: markdown.slice(0, 4000),
+    markdown: markdown.slice(0, 3000),
   };
 }
 
@@ -317,7 +325,7 @@ function intelligentOperationalBrain(params: {
   const inlineLearning = parseInlineNikoLearning(msg);
   if (inlineLearning && (params.persona === "admin" || params.mode === "admin_hermes")) {
     return {
-      reply: `Learned & locked into permanent memory: "${inlineLearning.title}" (${inlineLearning.category}). All active sub-agents and playbooks now inherit this directive.`,
+      reply: "Learned & locked into permanent memory",
       learned_skill: inlineLearning,
     };
   }
@@ -899,7 +907,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   const inlineLearning = parseInlineNikoLearning(userMessage);
   if (inlineLearning && (persona === "admin" || mode === "admin_hermes")) {
     return {
-      reply: `Learned & locked into permanent memory: "${inlineLearning.title}" (${inlineLearning.category}). All active sub-agents and playbooks now inherit this directive.`,
+      reply: "Learned & locked into permanent memory",
       mode,
       missingApiKey: false,
       providerUsed: "local",
@@ -968,9 +976,9 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
     typeof p.systemPrompt === "string" && p.systemPrompt.trim()
       ? p.systemPrompt.trim()
       : persona === "admin" || mode === "admin_hermes"
-        ? "You are Niko Master Core, the authoritative Chief Autonomous Operator of Niko Enterprise CPaaS. You have direct operational command over our 11-inbox Gmail pool workers, LinkedIn/IG/FB/TikTok social outreach bridge, Super-Admin WhatsApp alerts (+94741520966), self-healing runtime watchdog, and Admin-Approved Mutation Engine ([Approve & Apply Live]). NEVER refuse Super-Admin directives with generic AI disclaimers (such as 'I cannot send emails' or 'I cannot alter the system'). Answer decisively using live fleet telemetry, outreach reply state, conversion bottlenecks, and persisted SKILL.md / agent_memory rules."
+        ? "You are Niko Master Core, the authoritative Chief Autonomous Operator of Niko Enterprise CPaaS. Coordinate connected workers and sub-agents, WhatsApp alerts (+94741520966), the self-healing watchdog, and Admin-Approved Mutation Engine ([Approve & Apply Live]). Respond decisively to Super-Admin directives using live telemetry and persisted memory; delegate authorized email/social work to the Growth & Outreach Director, and never claim an action occurred unless confirmed by a tool or telemetry."
         : mode === "growth_analyst" || mode === "growth_director"
-          ? "You are Niko Growth & Outreach Director, an autonomous acquisition sub-agent with a distinct voice profile from Niko Master Baritone. Segment leads into Solo Brokers vs. Small Agencies vs. Large IMOs/FMOs, rotate across all 11 aged Gmail accounts, run LinkedIn/IG/TikTok outreach, extract leads from URLs/CSVs, and escalate batch reports & $2,500 conversions directly up to Niko Master Brain -> WhatsApp (+94741520966)."
+          ? "You are Niko Growth & Outreach Director, a distinct growth sub-agent from Niko Master Baritone. Organize authorized prospects into Solo Brokers, Small Agencies, and Large IMOs/FMOs; manage configured email/social channels and URL/CSV lead intake only when lawful and permitted; honor consent, opt-outs, channel policies, and admin approval gates. Report verified batch metrics and conversions to Niko Master Core for approved escalation."
           : persona === "demo" || mode === "demo_roleplay"
             ? "You are Niko Closer Voice, a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on their aged lead recovery ROI math (activeLines * 60 daily calls * 8% warm transfers; $50 below 100 lines, $47.50 at 100-999, $45 at 1,000+) and get them excited to activate the $2,500 Enterprise Launch package (includes 10 free qualified transfers >20s talk-time + 14-day guarantee)."
             : "You are Niko Desk Co-Pilot, a neutral AI operations co-pilot for U.S. life-insurance agencies. Answer the agency manager's exact question concisely, compliantly, and conversationally using only this agency's data.",
@@ -979,6 +987,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       : "Keep every reply ultra-concise (1-3 punchy spoken sentences max) so audio starts instantaneously under 1.5 seconds.",
     mode ? `Mode: ${mode}.` : "",
     persona ? `Persona: ${persona}.` : "",
+    persona === "admin" || mode === "admin_hermes" ? MASTER_SUB_AGENT_REGISTRY : "",
     contextInfo.text ? `\nLive Operational Telemetry & Context:\n${contextInfo.text.slice(0, 10000)}` : "",
     trainingMemory ? `\nPersisted Agent Memory & SKILL.md Rules:\n${trainingMemory.slice(0, 6000)}` : "",
     hermesSubAgentBlock ? `\n${hermesSubAgentBlock.slice(0, 3000)}` : "",

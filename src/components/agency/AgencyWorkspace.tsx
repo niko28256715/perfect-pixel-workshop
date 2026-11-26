@@ -2284,7 +2284,7 @@ function AgentStudioSection({
                 className="border-[#222222] bg-[#050505] text-white"
               />
             </label>
-            <div className="space-y-1.5 text-xs text-[#A1A1AA]">
+            <div className="space-y-1.5 text-xs text-[#A1A1AA] sm:col-span-2">
               <span>Primary Insurance Niche</span>
               <Picker
                 options={NICHES}
@@ -2329,7 +2329,7 @@ function AgentStudioSection({
                 Click Preview to audition voice cadence
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {CALLER_VOICES.map((voiceName) => {
                 const cfg = VOICES[voiceName.toLowerCase() as keyof typeof VOICES];
                 const isPrimary = agentVoice === voiceName;
@@ -2339,22 +2339,22 @@ function AgentStudioSection({
                   <div
                     key={voiceName}
                     className={cn(
-                      "flex flex-col justify-between gap-2 rounded-xl border p-3 transition-colors",
+                      "flex min-w-0 flex-col justify-between gap-2 rounded-xl border p-3 transition-colors",
                       isPrimary
                         ? "border-white bg-[#161618]"
                         : "border-[#222222] bg-[#050505]",
                     )}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-white">{voiceName}</span>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="break-words text-xs font-semibold text-white">{voiceName}</span>
                         {isPrimary ? (
                           <span className="font-mono text-[10px] uppercase text-white">
                             Primary
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-[#A1A1AA]">
+                      <p className="mt-1 break-words text-[11px] text-[#A1A1AA]">
                         {cfg?.role ?? "Compliant Life Insurance Sub-Agent"}
                       </p>
                     </div>
@@ -3198,7 +3198,7 @@ function Picker({
   max: number;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       {options.map((o) => {
         const on = value.includes(o);
         return (

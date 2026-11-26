@@ -1340,7 +1340,7 @@ function EnterpriseAdmin() {
                         </div>
                         <div className="space-y-2 text-[11px] font-mono tabular-nums">
                           <div className="flex items-center justify-between rounded-lg border border-[#222222] bg-[#0E0E10] px-2.5 py-2">
-                            <span className="text-[#A1A1AA]">Subscribed Client Lines</span>
+                            <span className="text-[#A1A1AA]">Total Active Client Lines</span>
                             <span className="text-sm font-semibold text-white">
                               {totalFleetLines.toLocaleString()}
                             </span>
@@ -1356,6 +1356,10 @@ function EnterpriseAdmin() {
                             <span className="text-sm font-semibold text-white">
                               ${totalSettledRevenueUsd.toLocaleString()}
                             </span>
+                          </div>
+                          <div className="flex items-center justify-between rounded-lg border border-[#222222] bg-[#0E0E10] px-2.5 py-2">
+                            <span className="text-[#A1A1AA]">Baseline Transfer Target</span>
+                            <span className="text-sm font-semibold text-white">8.0%</span>
                           </div>
                         </div>
                       </div>

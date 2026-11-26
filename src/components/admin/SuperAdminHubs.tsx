@@ -89,6 +89,7 @@ import {
 import {
   hasConfiguredLlmKey,
   invokeNikoBrain,
+  parseInlineNikoLearning,
   speakNikoVoice,
   type HermesLearnedSkillPayload,
 } from "@/lib/niko-brain-client";
@@ -775,12 +776,35 @@ export function MasterAgentCommandConsole({
     setPrompt("");
     setBusy(true);
     setVisorState("thinking");
-    const maybeProposal = inferMutationProposalFromText(trimmed);
-    if (maybeProposal) {
-      stageProposal(maybeProposal);
-    }
 
     try {
+      const inlineSkill = parseInlineNikoLearning(trimmed);
+      if (inlineSkill) {
+        const saved = await adminSaveLearnedSkill({
+          data: {
+            title: inlineSkill.title,
+            category: inlineSkill.category,
+            markdownContent: inlineSkill.markdown,
+            sourcePrompt: trimmed.slice(0, 1000),
+          },
+        });
+        if (!saved.memory) throw new Error("The learned rule was not returned after saving.");
+        syncAgentMemoryToLocalStorage(saved.memory);
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: "Learned & locked into permanent memory" },
+        ]);
+        toast.success("Learned & locked into permanent memory");
+        await onReload();
+        void speakMasterBaritone("Learned & locked into permanent memory");
+        return;
+      }
+
+      const maybeProposal = inferMutationProposalFromText(trimmed);
+      if (maybeProposal) {
+        stageProposal(maybeProposal);
+      }
+
       const res = await hermesAdminChat({
         data: {
           history: nextHistory.slice(-14),
@@ -812,43 +836,23 @@ export function MasterAgentCommandConsole({
         ...(trainingCtx ? { trainingMemory: trainingCtx } : {}),
       });
       setLastReplyMissingKey(Boolean(missingApiKey));
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       if (learned_skill && typeof learned_skill === "object" && "markdown" in learned_skill) {
         const skillPayload = learned_skill as HermesLearnedSkillPayload;
-        try {
-          const saved = await adminSaveLearnedSkill({
-            data: {
-              title: skillPayload.title || "Hermes Master Directive",
-              category: skillPayload.category || "system_rule",
-              markdownContent: skillPayload.markdown,
-            },
-          });
-          if (saved?.memory) {
-            syncAgentMemoryToLocalStorage(saved.memory);
-          }
-          toast.success(
-            `Hermes rule "${skillPayload.title}" persisted to agent_memory & synced to all sub-agents.`,
-          );
-          await onReload();
-        } catch {
-          // fallback local bridge sync even when offline/unmocked
-          if (data?.trainingMemory) {
-            const localSkill: VersionedSkillRecord = {
-              id: `skill-${Date.now()}`,
-              version: (data.trainingMemory.versionedSkills?.length ?? 0) + 1,
-              title: skillPayload.title,
-              category: skillPayload.category,
-              markdownContent: skillPayload.markdown,
-              createdAt: new Date().toISOString(),
-            };
-            syncAgentMemoryToLocalStorage({
-              ...data.trainingMemory,
-              versionedSkills: [localSkill, ...(data.trainingMemory.versionedSkills ?? [])],
-              updatedAt: new Date().toISOString(),
-            });
-          }
-        }
+        const saved = await adminSaveLearnedSkill({
+          data: {
+            title: skillPayload.title || "Hermes Master Directive",
+            category: skillPayload.category || "system_rule",
+            markdownContent: skillPayload.markdown,
+          },
+        });
+        if (!saved.memory) throw new Error("The learned rule was not returned after saving.");
+        syncAgentMemoryToLocalStorage(saved.memory);
+        toast.success(
+          `Hermes rule "${skillPayload.title}" persisted to agent_memory & synced to all sub-agents.`,
+        );
+        await onReload();
       }
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       const replyProposal = inferMutationProposalFromText(reply);
       if (replyProposal && /(propos|recommend|optimization|change|update|deploy)/i.test(reply)) {
         stageProposal({
@@ -2516,6 +2520,7 @@ export function AgentTrainingStudioHub({
   const sendTeachingTurn = async (rawText: string) => {
     const cleaned = rawText.trim();
     if (!cleaned || teachBusy) return;
+    const inlineLearningCommand = /^niko_learning:/i.test(cleaned);
     unlockBrowserAudio();
     const nextHistory = [...teachHistory, { role: "user" as const, content: cleaned }];
     setTeachHistory(nextHistory);
@@ -2547,7 +2552,9 @@ export function AgentTrainingStudioHub({
         ...(trainingCtx ? { trainingMemory: trainingCtx } : {}),
       });
       setTeachMissingKey(Boolean(result.missingApiKey));
-      setTeachHistory((prev) => [...prev, { role: "assistant", content: result.reply }]);
+      if (!inlineLearningCommand) {
+        setTeachHistory((prev) => [...prev, { role: "assistant", content: result.reply }]);
+      }
 
       const rawSkill = result.learned_skill as HermesLearnedSkillPayload | string | undefined;
       const isAnalyticalQuestion =
@@ -2577,14 +2584,14 @@ export function AgentTrainingStudioHub({
                 markdown: cleaned,
               };
 
-        if (autoCommitRules) {
+        if (autoCommitRules || inlineLearningCommand) {
           try {
             const committed = await adminSaveLearnedSkill({
               data: {
                 title: proposedSkill.title.trim(),
                 category: proposedSkill.category,
                 markdownContent: proposedSkill.markdown.trim(),
-                sourcePrompt: cleaned,
+                sourcePrompt: cleaned.slice(0, 1000),
               },
             });
             if (committed.memory) {
@@ -2606,11 +2613,21 @@ export function AgentTrainingStudioHub({
               );
             }
             toast.success(
-              `Auto-committed SKILL.md v${committed.skill.version} ("${committed.skill.title}") to agent_memory & client sub-agents.`,
+              inlineLearningCommand
+                ? "Learned & locked into permanent memory"
+                : `Auto-committed SKILL.md v${committed.skill.version} ("${committed.skill.title}") to agent_memory & client sub-agents.`,
             );
+            if (inlineLearningCommand) {
+              const confirmation = "Learned & locked into permanent memory";
+              setTeachHistory((prev) => [...prev, { role: "assistant", content: confirmation }]);
+              result.reply = confirmation;
+            }
             setPendingSkill(null);
             await onReload();
           } catch {
+            if (inlineLearningCommand) {
+              throw new Error("Could not save this rule to permanent agent_memory.");
+            }
             setPendingSkill({ ...proposedSkill, sourcePrompt: cleaned });
           }
         } else {
