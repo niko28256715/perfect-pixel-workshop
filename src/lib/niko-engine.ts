@@ -81,9 +81,9 @@ export const DAY31_PLAN_TIERS: ReadonlyArray<{
   {
     id: "basic",
     name: "Basic",
-    lineRange: "10–99 Lines",
+    lineRange: "10–100 Lines",
     minLines: 10,
-    maxLines: 99,
+    maxLines: 100,
     maxStates: 5,
     rateLabel: "$50.00 / transfer",
     summary: "Standard CPaaS win-back desk with TCPA firewall & local DID pool.",
@@ -502,10 +502,10 @@ export function computeFleetEngineSnapshot(input: {
     outreachUtilizationPct,
     scaleModeLabel:
       input.operationMode === "hyper_aggressive"
-        ? "HYPER-AGGRESSIVE (30m Retargeting · Max Concurrency)"
+        ? "Hyper Mode (30m Retargeting · Max Concurrency)"
         : input.operationMode === "aggressive_scale"
-          ? "Aggressive Scale (50+ signups/day)"
-          : "Comfort Mode (Warm Cap)",
+          ? "Hyper Mode (legacy scaling profile)"
+          : "Basic Mode (Warm Cap)",
   };
 }
 

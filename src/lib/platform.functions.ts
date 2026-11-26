@@ -26,6 +26,7 @@ import {
   generateCloserWhisperBrief,
   NIKO_ENGINE_LIMITS,
 } from "./niko-engine";
+import { scanLeadsForTcpaAndDnc } from "./tcpa-diagnostics";
 import { arbitrateCallTelemetry } from "./hermes-arbitration";
 import { deepSanitizeUtf8, stripInvalidUtf8 } from "./utf8-sanitize";
 
@@ -87,8 +88,8 @@ async function assertAdmin(ctx: AdminRpcContext) {
 
 /**
  * Pillar 2.1: processFundsSettlement (Super-Admin only)
- * Updates wallets.cleared_balance, unlocks Math.floor(amount / 50) oldest locked_leads_queue rows,
- * inserts unlocked leads into agency_leads, clears lockout, and records WhatsApp confirmation.
+ * Updates wallets.cleared_balance, unlocks paid locked_leads_queue rows into non-dialable quarantine,
+ * clears lockout, and records WhatsApp confirmation.
  */
 export const processFundsSettlement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -152,7 +153,7 @@ export const processFundsSettlement = createServerFn({ method: "POST" })
     };
     await repo.upsertWallet(updatedWallet);
 
-    // Unlock Math.floor(amount / 50) oldest locked rows and promote to active agency_leads
+    // Payment unlocks PII, but cannot bypass the unavailable Federal/State DNC verification gate.
     const toUnlockIds = new Set(pendingForAgency.slice(0, calc.unlockedCount).map((row) => row.id));
     const unlockedLeads = pendingForAgency.filter((row) => toUnlockIds.has(row.id));
 
@@ -170,10 +171,24 @@ export const processFundsSettlement = createServerFn({ method: "POST" })
         state: (row.lead_data.state || "TX").toUpperCase(),
         previous_plan: row.lead_data.previous_plan || null,
         unsubscribe_reason: row.lead_data.unsubscribe_reason || null,
-        status: "queued",
+        status: "quarantined",
         tcpa_consent_confirmed: true,
       }));
       await supabaseAdmin.from("agency_leads").insert(sanitizeWritePayload(inserts));
+      await repo.appendComplianceLog({
+        id: crypto.randomUUID(),
+        agency_id: data.agencyId,
+        agency_name: resolvedAgencyName,
+        call_sid: "PAYMENT-QUARANTINE",
+        event_type: "DNC_REGISTRY_UNVERIFIED",
+        state: "US",
+        details:
+          `Released ${unlockedLeads.length} paid lead dossier(s) to the agency manager, but kept them non-dialable ` +
+          `because Federal/State DNC registry verification is unavailable. Phone suffixes: ${unlockedLeads
+            .map((row) => `***${row.lead_data.phone.replace(/\D/g, "").slice(-4)}`)
+            .join(", ")}.`,
+        created_at: nowIso,
+      });
     }
 
     if (profile) {
@@ -373,7 +388,8 @@ export const recordCallOutcome = createServerFn({ method: "POST" })
     });
 
     if (evalResult.qualifiedTransfer) {
-      await supabaseAdmin.from("hot_transfers").insert(sanitizeWritePayload({
+      await supabaseAdmin.from("hot_transfers").insert(
+        sanitizeWritePayload({
         agency_id: targetAgencyId,
         prospect_name: data.leadName,
         prospect_phone: data.leadPhone,
@@ -385,7 +401,8 @@ export const recordCallOutcome = createServerFn({ method: "POST" })
             : `Billed $${evalResult.billedAmount} (>20s live transfer)`
         } · Whisper: ${closerWhisper.text}`,
         status: "ready",
-      }));
+        }),
+      );
     }
 
     if (
@@ -723,6 +740,37 @@ export const getAgencyDeckData = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const repo = await import("./niko-platform.server");
 
+    const { data: newlyQuarantined, error: quarantineError } = await supabaseAdmin
+      .from("agency_leads")
+      .update({ status: "quarantined" })
+      .eq("agency_id", targetAgencyId)
+      .eq("status", "queued")
+      .select("id");
+    if (quarantineError) {
+      throw new Error(
+        `Could not enforce the Federal/State DNC fail-closed gate: ${quarantineError.message}`,
+      );
+    }
+    if (newlyQuarantined?.length) {
+      const { data: profile } = await supabaseAdmin
+        .from("agency_profiles")
+        .select("agency_name")
+        .eq("user_id", targetAgencyId)
+        .maybeSingle();
+      await repo.appendComplianceLog({
+        id: crypto.randomUUID(),
+        agency_id: targetAgencyId,
+        agency_name: profile?.agency_name ?? "Agency Partner",
+        call_sid: "LEGACY-LEAD-QUARANTINE",
+        event_type: "DNC_REGISTRY_UNVERIFIED",
+        state: "US",
+        details:
+          `Moved ${newlyQuarantined.length} previously queued lead(s) to non-dialable quarantine. ` +
+          "Federal/State DNC registry verification is unavailable.",
+        created_at: new Date().toISOString(),
+      });
+    }
+
     const [
       { data: profile },
       { data: leads },
@@ -754,7 +802,7 @@ export const getAgencyDeckData = createServerFn({ method: "POST" })
         .from("agency_leads")
         .select("id", { count: "exact", head: true })
         .eq("agency_id", targetAgencyId)
-        .neq("status", "dnc"),
+        .eq("status", "queued"),
       repo.readTrainingStudioMemory(),
       repo.readRetentionActions(),
     ]);
@@ -777,7 +825,7 @@ export const getAgencyDeckData = createServerFn({ method: "POST" })
       lockedQueue: availableLockedLeads,
       leads: leads ?? [],
       transfers: transfers ?? [],
-      cleanUploadedLeadsCount: (cleanLeadCountResult.count ?? 0) + availableLockedLeads.length,
+      cleanUploadedLeadsCount: cleanLeadCountResult.count ?? 0,
       complianceLogs,
       settlements,
       winningScripts: trainingMemory.winningScripts.slice(0, 8),
@@ -937,7 +985,7 @@ export const updateTransferDisposition = createServerFn({ method: "POST" })
     return { ok: true, status: mappedStatus, recoveryPreview };
   });
 
-/** Pillar 3: Scrub CSV / manual leads for DNC & NAIC 570, queueing overflow when locked. */
+/** Pillar 3: Diagnose CSV/manual leads; fail closed into quarantine without registry verification. */
 export const scrubAndImportLeads = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
@@ -981,67 +1029,40 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
         .maybeSingle(),
     ]);
 
-    const wallet = await repo.ensureAgencyWallet(
-      targetAgencyId,
-      profile?.transfers ?? 0,
-      profile?.paid ?? false,
-    );
-
     const dncList = (existingLeads ?? []).map((l) => ({ phone: l.phone, status: l.status }));
-    const existingLocked = await repo.readLockedLeadsQueue();
 
-    let importedCount = 0;
+    const importedCount = 0;
     let dncBlockedCount = 0;
+    let quarantinedCount = 0;
     let naicSanitizedCount = 0;
-    let queuedLockedCount = 0;
     const nowIso = new Date().toISOString();
     const rowsToInsert: Array<ReturnType<typeof sanitizeWritePayload>> = [];
+    const quarantinedPhoneSuffixes: string[] = [];
 
     for (const draft of data.leads) {
       const blockedByDnc = isBlacklisted(draft.phone, dncList);
       const naicPlan = sanitizeLifeInsurancePitch(draft.previousPlan);
       const naicReason = sanitizeLifeInsurancePitch(draft.unsubscribeReason);
+      const diagnostic = scanLeadsForTcpaAndDnc([
+        {
+          phone: draft.phone,
+          state: draft.state,
+          consent: data.tcpaConsentConfirmed,
+          dncStatus: blockedByDnc ? "match" : "unknown",
+          scriptText: `${draft.previousPlan} ${draft.unsubscribeReason}`,
+        },
+      ]);
       if (!naicPlan.compliant || !naicReason.compliant) {
         naicSanitizedCount += 1;
       }
 
       if (blockedByDnc) {
         dncBlockedCount += 1;
-        rowsToInsert.push(
-          sanitizeWritePayload({
-            agency_id: targetAgencyId,
-            user_id: targetAgencyId,
-            name: draft.name,
-            phone: draft.phone,
-            state: (draft.state || "TX").toUpperCase(),
-            previous_plan: naicPlan.sanitizedText || null,
-            unsubscribe_reason: naicReason.sanitizedText || null,
-            status: "dnc",
-            tcpa_consent_confirmed: true,
-          }),
-        );
-        continue;
+      } else if (diagnostic.blockedCount > 0) {
+        quarantinedCount += 1;
+        quarantinedPhoneSuffixes.push(draft.phone.replace(/\D/g, "").slice(-4));
       }
 
-      if (wallet.is_locked) {
-        queuedLockedCount += 1;
-        existingLocked.unshift({
-          id: crypto.randomUUID(),
-          agency_id: targetAgencyId,
-          lead_data: {
-            name: draft.name,
-            phone: draft.phone,
-            state: (draft.state || "TX").toUpperCase(),
-            previous_plan: naicPlan.sanitizedText,
-            unsubscribe_reason: naicReason.sanitizedText,
-            policy_type: draft.policyType,
-          },
-          is_unlocked: false,
-          unlocked_at: null,
-          created_at: nowIso,
-        });
-      } else {
-        importedCount += 1;
         rowsToInsert.push(
           sanitizeWritePayload({
             agency_id: targetAgencyId,
@@ -1051,20 +1072,46 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
             state: (draft.state || "TX").toUpperCase(),
             previous_plan: naicPlan.sanitizedText || null,
             unsubscribe_reason: naicReason.sanitizedText || null,
-            status: "queued",
+          status: blockedByDnc ? "dnc" : "quarantined",
             tcpa_consent_confirmed: true,
           }),
         );
-      }
     }
 
     for (let i = 0; i < rowsToInsert.length; i += 100) {
       const chunk = rowsToInsert.slice(i, i + 100);
-      await supabaseAdmin.from("agency_leads").insert(chunk as never);
+      const { error } = await supabaseAdmin.from("agency_leads").insert(chunk as never);
+      if (error) {
+        throw new Error(`Could not persist quarantined leads: ${error.message}`);
+      }
     }
 
-    if (queuedLockedCount > 0) {
-      await repo.writeLockedLeadsQueue(existingLocked);
+    if (quarantinedCount > 0) {
+      await repo.appendComplianceLog({
+        id: crypto.randomUUID(),
+        agency_id: targetAgencyId,
+        agency_name: profile?.agency_name ?? "Agency Partner",
+        call_sid: "CSV-QUARANTINE",
+        event_type: "DNC_REGISTRY_UNVERIFIED",
+        state: "US",
+        details:
+          `Quarantined ${quarantinedCount} lead(s): Federal/State DNC registry verification is unavailable. ` +
+          `Phone suffixes: ${quarantinedPhoneSuffixes.map((suffix) => `***${suffix}`).join(", ")}.`,
+        created_at: nowIso,
+      });
+    }
+
+    if (dncBlockedCount > 0) {
+      await repo.appendComplianceLog({
+        id: crypto.randomUUID(),
+        agency_id: targetAgencyId,
+        agency_name: profile?.agency_name ?? "Agency Partner",
+        call_sid: "CSV-DNC-SUPPRESSION",
+        event_type: "LEAD_DNC_SUPPRESSED",
+        state: "US",
+        details: `Suppressed ${dncBlockedCount} lead(s) already on this agency's Do Not Call list.`,
+        created_at: nowIso,
+      });
     }
 
     if (naicSanitizedCount > 0) {
@@ -1083,8 +1130,9 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
     return {
       ok: true,
       importedCount,
-      queuedLockedCount,
+      queuedLockedCount: 0,
       dncBlockedCount,
+      quarantinedCount,
       naicSanitizedCount,
     };
   });
@@ -1120,7 +1168,9 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
 
     // Each Supabase table/query and repo read is individually guarded so one corrupted row/value
     // or UTF-8/Postgres decode issue cannot crash the Command Deck or Compliance views.
-    const agencies = await safeQuery("agency_profiles.select", async () => {
+    const agencies = await safeQuery(
+      "agency_profiles.select",
+      async () => {
       const { data, error } = await supabaseAdmin
         .from("agency_profiles")
         .select(
@@ -1128,23 +1178,57 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
         );
       if (error) throw error;
       return Array.isArray(data) ? data : [];
-    }, [] as any[]);
+      },
+      [] as any[],
+    );
 
-    const extRows = await safeQuery("app_settings.select", async () => {
+    const extRows = await safeQuery(
+      "app_settings.select",
+      async () => {
       const { data, error } = await supabaseAdmin.from("app_settings").select("key, value");
       if (error) throw error;
       return Array.isArray(data) ? data : [];
-    }, [] as any[]);
+      },
+      [] as any[],
+    );
 
     const wallets = await safeRead("repo.readWallets", () => repo.readWallets(), [] as any[]);
-    const proposals = await safeRead("repo.readScriptProposalsUnified", () => repo.readScriptProposalsUnified(), [] as any[]);
-    const settlements = await safeRead("repo.readSettlementRequests", () => repo.readSettlementRequests(), [] as any[]);
-    const lockedQueue = await safeRead("repo.readLockedLeadsQueue", () => repo.readLockedLeadsQueue(), [] as any[]);
-    const outreach = await safeRead("repo.readOutreachAccounts", () => repo.readOutreachAccounts(), [] as any[]);
-    const priceWaitlist = await safeRead("repo.readPriceWaitlist", () => repo.readPriceWaitlist(), [] as any[]);
-    const complianceLogs = await safeRead("repo.readComplianceLogs", () => repo.readComplianceLogs(), [] as any[]);
+    const proposals = await safeRead(
+      "repo.readScriptProposalsUnified",
+      () => repo.readScriptProposalsUnified(),
+      [] as any[],
+    );
+    const settlements = await safeRead(
+      "repo.readSettlementRequests",
+      () => repo.readSettlementRequests(),
+      [] as any[],
+    );
+    const lockedQueue = await safeRead(
+      "repo.readLockedLeadsQueue",
+      () => repo.readLockedLeadsQueue(),
+      [] as any[],
+    );
+    const outreach = await safeRead(
+      "repo.readOutreachAccounts",
+      () => repo.readOutreachAccounts(),
+      [] as any[],
+    );
+    const priceWaitlist = await safeRead(
+      "repo.readPriceWaitlist",
+      () => repo.readPriceWaitlist(),
+      [] as any[],
+    );
+    const complianceLogs = await safeRead(
+      "repo.readComplianceLogs",
+      () => repo.readComplianceLogs(),
+      [] as any[],
+    );
     const dids = await safeRead("repo.readDidPool", () => repo.readDidPool(), [] as any[]);
-    const hourlyReports = await safeRead("repo.readHourlyAgentReports", () => repo.readHourlyAgentReports(), [] as any[]);
+    const hourlyReports = await safeRead(
+      "repo.readHourlyAgentReports",
+      () => repo.readHourlyAgentReports(),
+      [] as any[],
+    );
     const autopilotSettings = await safeRead(
       "repo.readAutopilotSettings",
       () => repo.readAutopilotSettings(),
@@ -1159,7 +1243,11 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
         },
       },
     );
-    const retentionActions = await safeRead("repo.readRetentionActions", () => repo.readRetentionActions(), [] as any[]);
+    const retentionActions = await safeRead(
+      "repo.readRetentionActions",
+      () => repo.readRetentionActions(),
+      [] as any[],
+    );
     const trainingMemory = await safeRead(
       "repo.readTrainingStudioMemory",
       () => repo.readTrainingStudioMemory(),
@@ -1174,9 +1262,21 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
         updatedAt: new Date(0).toISOString(),
       } as any,
     );
-    const channelReplies = await safeRead("repo.readChannelReplies", () => repo.readChannelReplies(), [] as any[]);
-    const prospects = await safeRead("repo.readProspectsStore", () => repo.readProspectsStore(), [] as any);
-    const controls = await safeRead("repo.readAgencyControls", () => repo.readAgencyControls(), {} as Record<string, any>);
+    const channelReplies = await safeRead(
+      "repo.readChannelReplies",
+      () => repo.readChannelReplies(),
+      [] as any[],
+    );
+    const prospects = await safeRead(
+      "repo.readProspectsStore",
+      () => repo.readProspectsStore(),
+      [] as any,
+    );
+    const controls = await safeRead(
+      "repo.readAgencyControls",
+      () => repo.readAgencyControls(),
+      {} as Record<string, any>,
+    );
 
     const [{ buildAcquisitionCycle }, { buildAutonomousSocialPlan }, { buildOutreachSchedule }] =
       await Promise.all([
@@ -1198,30 +1298,43 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
       Sat: 6,
     };
     const easternDay = easternDayMap[weekdayShort] ?? new Date().getDay();
-    const demoBaseUrl = stripInvalidUtf8(process.env["PUBLIC_SITE_URL"] || "https://niko-insurance.ai/");
+    const demoBaseUrl = stripInvalidUtf8(
+      process.env["PUBLIC_SITE_URL"] || "https://niko-insurance.ai/",
+    );
     const safeAutopilotMode =
-      autopilotSettings?.operationMode === "comfort" || autopilotSettings?.operationMode === "hyper_aggressive"
+      autopilotSettings?.operationMode === "comfort" ||
+      autopilotSettings?.operationMode === "hyper_aggressive"
         ? autopilotSettings.operationMode
         : "aggressive_scale";
 
-    const acquisitionCycle = await safeRead("buildAcquisitionCycle", async () => buildAcquisitionCycle({
+    const acquisitionCycle = await safeRead(
+      "buildAcquisitionCycle",
+      async () =>
+        buildAcquisitionCycle({
       operationMode: safeAutopilotMode,
       tier: process.env["NIKO_ACQUISITION_TIER"] === "paid" ? "paid" : "free",
       dayOfWeek: easternDay,
       demoBaseUrl,
-    }), {
+        }),
+      {
       targetSignups: 0,
       discoveryQueries: [],
       campaigns: [],
       outboundCallsAllowed: true,
-    } as any);
+      } as any,
+    );
 
-    const autonomousSocialPlan = await safeRead("buildAutonomousSocialPlan", async () => buildAutonomousSocialPlan({
+    const autonomousSocialPlan = await safeRead(
+      "buildAutonomousSocialPlan",
+      async () =>
+        buildAutonomousSocialPlan({
       operationMode: safeAutopilotMode,
       accounts: Array.isArray(outreach) ? outreach : [],
       baseUrl: demoBaseUrl,
       dayOfWeek: easternDay,
-    }), { actions: [], rationale: "" } as any);
+        }),
+      { actions: [], rationale: "" } as any,
+    );
 
     const externalPools = [
       ...(stripInvalidUtf8(process.env["SMARTLEAD_API_KEY"] || "").trim()
@@ -1231,24 +1344,39 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
         ? [{ provider: "instantly" as const, accountCount: 50, dailyLimitPerAccount: 60 }]
         : []),
     ];
-    const outreachSchedule = await safeRead("buildOutreachSchedule", async () => buildOutreachSchedule({
+    const outreachSchedule = await safeRead(
+      "buildOutreachSchedule",
+      async () =>
+        buildOutreachSchedule({
       dayOfWeek: easternDay,
       operationMode: safeAutopilotMode,
       accounts: Array.isArray(outreach) ? outreach : [],
       externalPools,
-    }), { byChannel: [], totalDailyCapacity: 0 } as any);
+        }),
+      { byChannel: [], totalDailyCapacity: 0 } as any,
+    );
 
     const { ELEVATE_ACH_INSTRUCTIONS } = await import("./billing");
     const extLinesByAgency = new Map<string, number>();
-    for (const row of (Array.isArray(extRows) ? extRows : [])) {
+    for (const row of Array.isArray(extRows) ? extRows : []) {
       try {
         const key = typeof row?.key === "string" ? stripInvalidUtf8(row.key) : "";
         if (key.startsWith("agency_ext:") && row?.value && typeof row.value === "object") {
           const val = row.value as { activeLines?: unknown; outboundLines?: unknown[] };
-          if (typeof val.activeLines === "number" && Number.isFinite(val.activeLines) && val.activeLines >= 1) {
-            extLinesByAgency.set(key.slice("agency_ext:".length), Math.max(10, Math.round(val.activeLines)));
+          if (
+            typeof val.activeLines === "number" &&
+            Number.isFinite(val.activeLines) &&
+            val.activeLines >= 1
+          ) {
+            extLinesByAgency.set(
+              key.slice("agency_ext:".length),
+              Math.max(10, Math.round(val.activeLines)),
+            );
           } else if (Array.isArray(val.outboundLines) && val.outboundLines.length > 0) {
-            extLinesByAgency.set(key.slice("agency_ext:".length), Math.max(10, val.outboundLines.length));
+            extLinesByAgency.set(
+              key.slice("agency_ext:".length),
+              Math.max(10, val.outboundLines.length),
+            );
           }
         }
       } catch {
@@ -1257,7 +1385,14 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
     }
 
     const safeAgencies = Array.isArray(agencies) ? agencies : [];
-    const baseAgencies = safeAgencies.length > 0 ? safeAgencies : await safeRead("repo.getSeededAgencyProfiles", async () => repo.getSeededAgencyProfiles(), [] as any[]);
+    const baseAgencies =
+      safeAgencies.length > 0
+        ? safeAgencies
+        : await safeRead(
+            "repo.getSeededAgencyProfiles",
+            async () => repo.getSeededAgencyProfiles(),
+            [] as any[],
+          );
     const safeWallets = Array.isArray(wallets) ? wallets : [];
     const safeControls = controls && typeof controls === "object" ? controls : {};
     const safeLockedQueue = Array.isArray(lockedQueue) ? lockedQueue : [];
@@ -1277,21 +1412,38 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
           const agencyId = stripInvalidUtf8(String(agency?.user_id ?? ""));
           const wallet =
             safeWallets.find((w: any) => String(w?.agency_id ?? "") === agencyId) ??
-            (await safeRead(`repo.ensureAgencyWallet:${agencyId || "unknown"}`, () => repo.ensureAgencyWallet(agencyId, Number(agency?.transfers ?? 0), Boolean(agency?.paid)), {
+            (await safeRead(
+              `repo.ensureAgencyWallet:${agencyId || "unknown"}`,
+              () =>
+                repo.ensureAgencyWallet(
+                  agencyId,
+                  Number(agency?.transfers ?? 0),
+                  Boolean(agency?.paid),
+                ),
+              {
               agency_id: agencyId,
               cleared_balance: 0,
               pending_balance: 0,
-              free_transfers_used: Math.min(FREE_TRIAL_TRANSFERS_TOTAL, Math.max(0, Number(agency?.transfers ?? 0))),
+                free_transfers_used: Math.min(
+                  FREE_TRIAL_TRANSFERS_TOTAL,
+                  Math.max(0, Number(agency?.transfers ?? 0)),
+                ),
               is_locked: false,
               is_active: Boolean(agency?.paid),
               subscription_status: "inactive",
               subscription_renews_at: null,
-            } as any));
+              } as any,
+            ));
           const ctrl = (safeControls as any)[agencyId] as any;
           const rawLines = extLinesByAgency.get(agencyId) ?? 10;
           const activeLines = ctrl?.throttled_lines ?? rawLines;
-          const effectiveAutoCalling = ctrl?.paused_override !== undefined ? !ctrl.paused_override : Boolean(agency?.auto_calling);
-          const lockedLeadsCount = safeLockedQueue.filter((l: any) => String(l?.agency_id ?? "") === agencyId && !l?.is_unlocked).length;
+          const effectiveAutoCalling =
+            ctrl?.paused_override !== undefined
+              ? !ctrl.paused_override
+              : Boolean(agency?.auto_calling);
+          const lockedLeadsCount = safeLockedQueue.filter(
+            (l: any) => String(l?.agency_id ?? "") === agencyId && !l?.is_unlocked,
+          ).length;
 
           return sanitizeStrings({
             ...agency,
@@ -1315,11 +1467,15 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
       }),
     ).then((rows) => rows.filter(Boolean));
 
-    const nationalWindow = await safeRead("getAgencyCallingWindowStatus", async () => getAgencyCallingWindowStatus(["NY", "TX", "CO", "CA"], new Date()), {
+    const nationalWindow = await safeRead(
+      "getAgencyCallingWindowStatus",
+      async () => getAgencyCallingWindowStatus(["NY", "TX", "CO", "CA"], new Date()),
+      {
       canCallNow: false,
       summary: "Calling window status unavailable",
       stateWindows: [],
-    } as any);
+      } as any,
+    );
 
     // Resume autonomous hunter in this server process when admin deck loads and
     // autopilot mode is HYPER/AGGRESSIVE (idempotent singleton).
@@ -1345,7 +1501,11 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
       try {
         const sid = stripInvalidUtf8(String(l?.call_sid ?? ""));
         const eventType = stripInvalidUtf8(String(l?.event_type ?? ""));
-        return sid.startsWith("HALT-") || sid.startsWith("RESUME-") || eventType === "TCPA_EMERGENCY_HALT";
+        return (
+          sid.startsWith("HALT-") ||
+          sid.startsWith("RESUME-") ||
+          eventType === "TCPA_EMERGENCY_HALT"
+        );
       } catch {
         return false;
       }
@@ -1382,9 +1542,11 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
       elevateInstructions: {
         ...ELEVATE_ACH_INSTRUCTIONS,
         routingNumber:
-          stripInvalidUtf8(process.env["ELEVATE_ROUTING_NUMBER"] || "").trim() || stripInvalidUtf8(ELEVATE_ACH_INSTRUCTIONS.routingNumber),
+          stripInvalidUtf8(process.env["ELEVATE_ROUTING_NUMBER"] || "").trim() ||
+          stripInvalidUtf8(ELEVATE_ACH_INSTRUCTIONS.routingNumber),
         accountNumber:
-          stripInvalidUtf8(process.env["ELEVATE_ACCOUNT_NUMBER"] || "").trim() || stripInvalidUtf8(ELEVATE_ACH_INSTRUCTIONS.accountNumber),
+          stripInvalidUtf8(process.env["ELEVATE_ACCOUNT_NUMBER"] || "").trim() ||
+          stripInvalidUtf8(ELEVATE_ACH_INSTRUCTIONS.accountNumber),
       },
       nationalWindow,
       limits: {
@@ -1993,10 +2155,12 @@ export const adminSaveTrainingMemory = createServerFn({ method: "POST" })
         .update({ response: sanitizedRebuttal, updated_at: nowIso })
         .eq("id", existingMasterPlaybook.id);
     } else {
-      await context.supabase.from("objection_playbook").insert(sanitizeWritePayload({
+      await context.supabase.from("objection_playbook").insert(
+        sanitizeWritePayload({
         category: "Master Training Studio Rebuttal Playbook",
         response: sanitizedRebuttal,
-      }));
+        }),
+      );
     }
 
     return { ok: true, memory: updated };
@@ -2053,10 +2217,12 @@ export const adminSaveLearnedSkill = createServerFn({ method: "POST" })
     await repo.writeTrainingStudioMemory(nextMemory);
 
     if (data.category === "rebuttal") {
-      await context.supabase.from("objection_playbook").insert(sanitizeWritePayload({
+      await context.supabase.from("objection_playbook").insert(
+        sanitizeWritePayload({
         category: `Hermes Skill v${nextVersion}: ${data.title}`,
         response: sanitizedRule,
-      }));
+        }),
+      );
     }
 
     return { ok: true, skill: entry, memory: nextMemory };

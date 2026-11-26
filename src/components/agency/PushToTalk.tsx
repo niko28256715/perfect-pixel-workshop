@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Loader2, Mic, Send, Square, Volume2 } from "lucide-react";
 import { toast } from "sonner";
-import { type AvatarChassis } from "@/components/agency/ChassisPicker";
-import type { VisorState } from "@/components/NikoVisorAvatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { invokeNikoBrain, speakNikoReply } from "@/lib/niko-brain-client";
@@ -32,21 +30,19 @@ function createRecognition(): Recognition | null {
 export function PushToTalk({
   agentName,
   agencyName,
-  chassis = "sentinel",
   stats = "",
   onRespond,
   voiceMode = "client_copilot",
 }: {
   agentName: string;
   agencyName: string;
-  chassis?: AvatarChassis;
   stats?: string;
   niche?: string;
   linesCount?: number;
   onRespond?: (transcript: string) => Promise<string>;
   voiceMode?: "client_copilot" | "growth_analyst" | "growth_director";
 }) {
-  const [state, setState] = useState<VisorState>("idle");
+  const [state, setState] = useState<"idle" | "listening" | "speaking" | "alert">("idle");
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<Turn[]>([]);
   const [lastHeard, setLastHeard] = useState("");
@@ -160,16 +156,24 @@ export function PushToTalk({
     try {
       const replyPromise = onRespond
         ? await onRespond(trimmed)
-        : (
-            invokeNikoBrain({
+        : invokeNikoBrain({
               mode: voiceMode,
               context: `Agency: ${agencyName}. Agent name: ${agentName}. ${stats}`,
               messages: nextHistory,
-            })
-          ).then(result => result.reply);
+          }).then((result) => result.reply);
       const reply = await Promise.race([
         Promise.resolve(replyPromise),
-        new Promise<never>((_, reject) => { deadline = setTimeout(() => reject(new Error("The reply is taking too long. Your message is preserved; please retry when available.")), 35000); }),
+        new Promise<never>((_, reject) => {
+          deadline = setTimeout(
+            () =>
+              reject(
+                new Error(
+                  "The reply is taking too long. Your message is preserved; please retry when available.",
+                ),
+              ),
+            35000,
+          );
+        }),
       ]);
       setHistory((h) => [...h, { role: "assistant" as const, content: reply }]);
       playReply(reply);
@@ -352,11 +356,7 @@ export function PushToTalk({
               height={h}
               rx="3"
               fill={
-                state === "speaking"
-                  ? "#FFFFFF"
-                  : state === "listening"
-                    ? "#10B981"
-                    : "#A1A1AA"
+                state === "speaking" ? "#FFFFFF" : state === "listening" ? "#10B981" : "#A1A1AA"
               }
               fillOpacity={state === "idle" ? 0.35 : 0.9}
             />

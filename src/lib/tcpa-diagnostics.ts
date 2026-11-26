@@ -1,7 +1,13 @@
+import { STATE_TIMEZONE_MAP, US_TIMEZONES } from "./cadence";
+import { evaluateReplacementTrigger, sanitizeLifeInsurancePitch } from "./compliance";
+import { normalizeUsPhoneE164 } from "./lead-intake";
+
+export type DncRegistryStatus = "clear" | "match" | "unknown";
+
 export interface TcpDiagnosticIssue {
   phone: string;
   reason: string;
-  severity: 'BLOCKED' | 'WARNING';
+  severity: "BLOCKED" | "WARNING";
 }
 
 export interface TcpDiagnosticReport {
@@ -12,42 +18,96 @@ export interface TcpDiagnosticReport {
   issues: TcpDiagnosticIssue[];
 }
 
-const KNOWN_DNC_PREFIXES = ['+1555', '+1800', '+1888', '+1877', '+1866', '+1900'];
+export interface TcpDiagnosticLead {
+  phone?: string;
+  consent?: boolean;
+  state?: string;
+  dncStatus?: DncRegistryStatus;
+  scriptText?: string;
+}
 
-export function scanLeadsForTcpaAndDnc(leads: Array<{ phone?: string; consent?: boolean; state?: string }>): TcpDiagnosticReport {
-  const isSundayBlackout = new Date().getUTCDay() === 0;
+function isSundayInRecipientTimezone(state: string | undefined, now: Date): boolean {
+  const timezoneCode = STATE_TIMEZONE_MAP[(state ?? "").toUpperCase()] ?? "ET";
+  const timeZone = US_TIMEZONES[timezoneCode].tzIdentifier;
+  return new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone }).format(now) === "Sun";
+}
+
+export function scanLeadsForTcpaAndDnc(
+  leads: TcpDiagnosticLead[],
+  now = new Date(),
+): TcpDiagnosticReport {
   const issues: TcpDiagnosticIssue[] = [];
-  const NAIC_STRICT_STATES = new Set(["NY", "CA", "FL", "TX", "PA"]);
+  let blockedCount = 0;
 
   for (const lead of leads) {
-    const raw = (lead.phone || '').replace(/[^+0-9]/g, '');
-    if (!raw || raw.length < 10) {
-      issues.push({ phone: lead.phone || 'MISSING', reason: 'Invalid or incomplete E.164 phone number', severity: 'BLOCKED' });
-      continue;
-    }
-    if (KNOWN_DNC_PREFIXES.some((p) => raw.startsWith(p) || raw.startsWith(p.replace('+1', '')))) {
-      issues.push({ phone: raw, reason: 'Federal/Toll-Free DNC Registry Match', severity: 'BLOCKED' });
-      continue;
-    }
-    if (lead.consent === false) {
-      issues.push({ phone: raw, reason: 'Missing Prior Express Written Consent', severity: 'BLOCKED' });
-      continue;
-    }
-    if (lead.state && NAIC_STRICT_STATES.has(lead.state.toUpperCase()) && lead.consent !== true) {
+    let blocked = false;
+    let phone = lead.phone || "MISSING";
+
+    try {
+      phone = normalizeUsPhoneE164(phone);
+    } catch {
       issues.push({
-        phone: raw,
-        reason: `NAIC Reg 570/#613 disclosure verification required for ${lead.state.toUpperCase()}`,
-        severity: 'WARNING',
+        phone,
+        reason: "Invalid or incomplete U.S. E.164 phone number",
+        severity: "BLOCKED",
       });
+      blockedCount += 1;
+      continue;
     }
+
+    if (lead.consent !== true) {
+      issues.push({
+        phone,
+        reason: "Prior Express Written Consent is missing or unconfirmed",
+        severity: "BLOCKED",
+      });
+      blocked = true;
+    }
+
+    if (lead.dncStatus === "match") {
+      issues.push({
+        phone,
+        reason: "Matched a verified Federal or State Do Not Call registry",
+        severity: "BLOCKED",
+      });
+      blocked = true;
+    } else if (lead.dncStatus !== "clear") {
+      issues.push({
+        phone,
+        reason: "Federal and State DNC registry status is unverified; quarantine until checked",
+        severity: "BLOCKED",
+      });
+      blocked = true;
+    }
+
+    const script = lead.scriptText ?? "";
+    const prohibitedTerms = sanitizeLifeInsurancePitch(script);
+    if (!prohibitedTerms.compliant) {
+      issues.push({
+        phone,
+        reason: `Prohibited insurance script terms require review: ${prohibitedTerms.violations.join(", ")}`,
+        severity: "BLOCKED",
+      });
+      blocked = true;
+    }
+
+    if (evaluateReplacementTrigger(script).isReplacement) {
+      issues.push({
+        phone,
+        reason: "Potential policy replacement requires NAIC Model 613 review",
+        severity: "BLOCKED",
+      });
+      blocked = true;
+    }
+
+    if (blocked) blockedCount += 1;
   }
 
-  const blockedCount = issues.filter((i) => i.severity === 'BLOCKED').length;
   return {
     totalScanned: leads.length,
-    cleanCount: Math.max(0, leads.length - blockedCount),
+    cleanCount: leads.length - blockedCount,
     blockedCount,
-    isSundayBlackout,
+    isSundayBlackout: leads.some((lead) => isSundayInRecipientTimezone(lead.state, now)),
     issues,
   };
 }

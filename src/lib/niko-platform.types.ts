@@ -167,6 +167,8 @@ export type ComplianceEventType =
   | "SUNDAY_BLOCK"
   | "CARRIER_SPAM_FLAG"
   | "NAIC_570_SANITIZED"
+  | "DNC_REGISTRY_UNVERIFIED"
+  | "LEAD_DNC_SUPPRESSED"
   | "TCPA_EMERGENCY_HALT";
 
 export interface ComplianceLogRecord {

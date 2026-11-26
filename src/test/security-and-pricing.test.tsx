@@ -121,8 +121,8 @@ describe("Tiered Volume Pricing & Day-31 Plans", () => {
     expect(DAY31_PLAN_TIERS.map((p) => p.id)).toEqual(["basic", "enterprise", "custom"]);
     expect(DAY31_PLAN_TIERS[0]).toMatchObject({
       minLines: 10,
-      maxLines: 99,
-      lineRange: "10–99 Lines",
+      maxLines: 100,
+      lineRange: "10–100 Lines",
     });
     expect(DAY31_PLAN_TIERS[1]).toMatchObject({ minLines: 100, maxLines: 1_000 });
   });

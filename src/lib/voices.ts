@@ -119,7 +119,7 @@ export const STUDIO_VOICES: Record<SubAgentPersonalityId, VoiceConfig> = {
 };
 
 export const NIKO_VOICE: VoiceConfig = {
-  name: "Niko (Master Agent & Operations Director)",
+  name: "Niko Master Baritone",
   role: "Autonomous Operations Director · Composed Executive Cadence",
   gender: "male",
   pitch: 0.98,
@@ -133,12 +133,12 @@ export const NIKO_VOICE: VoiceConfig = {
 
 export const BRAIN_VOICE: VoiceConfig = NIKO_VOICE;
 export const HERMES_VOICE: VoiceConfig = {
-  name: "Hermes Executive",
+  name: "Hermes Executive Analyst",
   role: "Commanding neutral operations baritone",
   gender: "male",
   pitch: 0.82,
   rate: 0.94,
-  openers: ["Hermes Executive online. Operations status ready."],
+  openers: ["Hermes Executive Analyst online. Operations status ready."],
 };
 export const ATHENA_VOICE: VoiceConfig = {
   name: "Athena Advisor",
@@ -688,7 +688,9 @@ function startBrowserSpeechSegments(
                 ? NIKO_VOICE
                 : id === "jarvis"
                   ? JARVIS_VOICE
-                  : STUDIO_VOICES[id as SubAgentPersonalityId] || VOICES[id as VoiceId] || BRAIN_VOICE;
+                  : STUDIO_VOICES[id as SubAgentPersonalityId] ||
+                    VOICES[id as VoiceId] ||
+                    BRAIN_VOICE;
   const gender = persona.gender;
   const segments = splitIntoBreathingSegments(text);
   let idx = 0;

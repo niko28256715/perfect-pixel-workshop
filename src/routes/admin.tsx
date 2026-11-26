@@ -264,11 +264,15 @@ export class AdminHubErrorBoundary extends Component<
   }
 }
 
-function normalizeAutopilotModeInput(value: unknown): "comfort" | "aggressive_scale" | "hyper_aggressive" {
-  const v = String(value ?? "").trim().toLowerCase();
+function normalizeAutopilotModeInput(value: unknown): "comfort" | "hyper_aggressive" {
+  const v = String(value ?? "")
+    .trim()
+    .toLowerCase();
   if (v === "comfort" || v === "basic") return "comfort";
-  if (v === "aggressive" || v === "aggressive_scale" || v === "aggressive-scaling") return "hyper_aggressive";
-  if (v === "hyper" || v === "hyper_aggressive" || v === "hyper-aggressive") return "hyper_aggressive";
+  if (v === "aggressive" || v === "aggressive_scale" || v === "aggressive-scaling")
+    return "hyper_aggressive";
+  if (v === "hyper" || v === "hyper_aggressive" || v === "hyper-aggressive")
+    return "hyper_aggressive";
   return "hyper_aggressive";
 }
 
@@ -289,8 +293,9 @@ function EnterpriseAdmin() {
   const [deckData, setDeckData] = useState<CommandDeckDataset | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [hydratedAutopilotMode, setHydratedAutopilotMode] = useState<"comfort" | "aggressive_scale" | "hyper_aggressive">(
-    () => {
+  const [hydratedAutopilotMode, setHydratedAutopilotMode] = useState<
+    "comfort" | "hyper_aggressive"
+  >(() => {
       try {
         if (typeof window === "undefined") return "hyper_aggressive";
         const raw = window.localStorage.getItem("niko_admin_autopilot_mode");
@@ -300,11 +305,12 @@ function EnterpriseAdmin() {
         }
         return normalizeAutopilotModeInput(stripInvalidUtf8(raw || "hyper"));
       } catch {
-        try { window.localStorage.removeItem("niko_admin_autopilot_mode"); } catch {}
+      try {
+        window.localStorage.removeItem("niko_admin_autopilot_mode");
+      } catch {}
         return "hyper_aggressive";
       }
-    },
-  );
+  });
 
   const [demoQueueCount, setDemoQueueCount] = useState<number | null>(null);
   const [demoQueueLoading, setDemoQueueLoading] = useState(false);
@@ -337,7 +343,10 @@ function EnterpriseAdmin() {
         setEmergencyHalted(remoteHalted);
       }
       const mode = normalizeAutopilotModeInput(
-        (res as any)?.autopilot?.operationMode || (res as any)?.autopilotSettings?.operationMode || hydratedAutopilotMode || "hyper_aggressive",
+        (res as any)?.autopilot?.operationMode ||
+          (res as any)?.autopilotSettings?.operationMode ||
+          hydratedAutopilotMode ||
+          "hyper_aggressive",
       );
       setHydratedAutopilotMode(mode);
       try {
@@ -347,7 +356,9 @@ function EnterpriseAdmin() {
         toast.success("Fleet, outreach & ledger telemetry refreshed.");
       }
     } catch (error) {
-      const msg = stripInvalidUtf8(error instanceof Error ? error.message : "Could not load Command Deck telemetry.");
+      const msg = stripInvalidUtf8(
+        error instanceof Error ? error.message : "Could not load Command Deck telemetry.",
+      );
       setLoadError(msg);
       toast.error(msg);
     } finally {
@@ -374,7 +385,9 @@ function EnterpriseAdmin() {
         setHydratedAutopilotMode(normalizeAutopilotModeInput(stripInvalidUtf8(raw || "hyper")));
       }
     } catch {
-      try { window.localStorage.removeItem("niko_admin_autopilot_mode"); } catch {}
+      try {
+        window.localStorage.removeItem("niko_admin_autopilot_mode");
+      } catch {}
       setHydratedAutopilotMode("hyper_aggressive");
     }
 
@@ -388,16 +401,23 @@ function EnterpriseAdmin() {
           .in("key", ["niko_admin_autopilot_mode", "autopilot_mode", "operation_mode"]);
         if (error) throw error;
         const rows = Array.isArray(adminSettings) ? deepSanitizeUtf8(adminSettings) : [];
-        const match = rows.find((r: any) => stripInvalidUtf8(String(r?.key ?? "")) === "niko_admin_autopilot_mode") || rows[0];
+        const match =
+          rows.find(
+            (r: any) => stripInvalidUtf8(String(r?.key ?? "")) === "niko_admin_autopilot_mode",
+          ) || rows[0];
         const rawValue = match?.value;
         const remoteRaw =
           typeof rawValue === "string"
             ? rawValue
-            : (rawValue && typeof rawValue === "object" ? ((rawValue as any).mode || (rawValue as any).operationMode) : null);
+            : rawValue && typeof rawValue === "object"
+              ? (rawValue as any).mode || (rawValue as any).operationMode
+              : null;
         if (!cancelled && remoteRaw) {
           const m = normalizeAutopilotModeInput(stripInvalidUtf8(String(remoteRaw)));
           setHydratedAutopilotMode(m);
-          try { window.localStorage.setItem("niko_admin_autopilot_mode", m); } catch {}
+          try {
+            window.localStorage.setItem("niko_admin_autopilot_mode", m);
+          } catch {}
         }
       } catch {
         // ignore: localStorage/default hydration already applied
@@ -482,7 +502,9 @@ function EnterpriseAdmin() {
         window.speechSynthesis.speak(utterance);
         toast.success("Niko Master Baritone browser fallback verified.");
       } catch {
-        toast.error(error instanceof Error ? error.message : "Could not play Niko Master Baritone.");
+        toast.error(
+          error instanceof Error ? error.message : "Could not play Niko Master Baritone.",
+        );
       }
     }
   };
@@ -511,7 +533,7 @@ function EnterpriseAdmin() {
 
   const updateAutopilot = async (
     input:
-      | { kind: "set_mode"; operationMode: "comfort" | "aggressive_scale" | "hyper_aggressive" }
+      | { kind: "set_mode"; operationMode: "comfort" | "hyper_aggressive" }
       | {
           kind: "set_readiness";
           key: "stripeAtlasDelawareLlc" | "simpleBooksSlTin" | "mercuryUsBank" | "slUsdBfca";
@@ -530,8 +552,14 @@ function EnterpriseAdmin() {
         setHydratedAutopilotMode(safeMode);
         try {
           localStorage.setItem("niko_admin_autopilot_mode", safeMode);
-          void (supabase as any).from("admin_settings").upsert(
-            deepSanitizeUtf8({ key: "niko_admin_autopilot_mode", value: safeMode, updated_at: new Date().toISOString() }),
+          void (supabase as any)
+            .from("admin_settings")
+            .upsert(
+              deepSanitizeUtf8({
+                key: "niko_admin_autopilot_mode",
+                value: safeMode,
+                updated_at: new Date().toISOString(),
+              }),
             { onConflict: "key" },
           );
         } catch {}
@@ -539,7 +567,11 @@ function EnterpriseAdmin() {
       await loadCommandDeck();
       toast.success("Autopilot and payment readiness settings saved.");
     } catch (error) {
-      toast.error(stripInvalidUtf8(error instanceof Error ? error.message : "Could not update autopilot settings."));
+      toast.error(
+        stripInvalidUtf8(
+          error instanceof Error ? error.message : "Could not update autopilot settings.",
+        ),
+      );
     } finally {
       setAutopilotBusy(false);
     }
@@ -662,7 +694,9 @@ function EnterpriseAdmin() {
   // 15-second live /admin heartbeat + 24/7 cron backup: resume ticking automatically (default HYPER)
   useEffect(() => {
     if (effectiveAutopilotMode === "comfort") {
-      try { stopAutonomousHunter(); } catch {}
+      try {
+        stopAutonomousHunter();
+      } catch {}
       return;
     }
     let cancelled = false;
@@ -703,7 +737,9 @@ function EnterpriseAdmin() {
             try {
               const raw = window.localStorage.getItem("niko_admin_autopilot_mode");
               if (raw != null && hasInvalidUtf8(raw)) {
-                try { window.localStorage.removeItem("niko_admin_autopilot_mode"); } catch {}
+                try {
+                  window.localStorage.removeItem("niko_admin_autopilot_mode");
+                } catch {}
                 return effectiveAutopilotMode;
               }
               return normalizeAutopilotModeInput(stripInvalidUtf8(raw || effectiveAutopilotMode));
@@ -737,7 +773,9 @@ function EnterpriseAdmin() {
       }
     };
     void tick();
-    const id = window.setInterval(() => { void tick(); }, 15_000);
+    const id = window.setInterval(() => {
+      void tick();
+    }, 15_000);
     return () => {
       cancelled = true;
       controller.abort();
@@ -754,7 +792,10 @@ function EnterpriseAdmin() {
     [deckData],
   );
   const totalSettledRevenueUsd = useMemo(() => {
-    const fleetCleared = (deckData?.fleet ?? []).reduce((sum, a) => sum + Number(a.clearedBalance ?? 0), 0);
+    const fleetCleared = (deckData?.fleet ?? []).reduce(
+      (sum, a) => sum + Number(a.clearedBalance ?? 0),
+      0,
+    );
     const clearedSettlements = (deckData?.settlements ?? [])
       .filter((s) => s.status === "cleared" || s.status === "approved")
       .reduce((sum, s) => sum + Number(s.amount ?? 0), 0);
@@ -767,10 +808,20 @@ function EnterpriseAdmin() {
     return { isSunday, withinWindow };
   }, []);
 
-  const liveReplies = (deckData?.channelReplies ?? []).filter((r) => r.status !== "converted").slice(0, 12);
-  const pendingWaitlist = (deckData?.priceWaitlist ?? []).filter((w) => w.status !== "converted").slice(0, 10);
+  const liveReplies = (deckData?.channelReplies ?? [])
+    .filter((r) => r.status !== "converted")
+    .slice(0, 12);
+  const pendingWaitlist = (deckData?.priceWaitlist ?? [])
+    .filter((w) => w.status !== "converted")
+    .slice(0, 10);
   const lemonApprovals = (deckData?.settlements ?? [])
-    .filter((s) => s.status === "pending" || String(s.rail || "").toLowerCase().includes("stripe"))
+    .filter(
+      (s) =>
+        s.status === "pending" ||
+        String(s.rail || "")
+          .toLowerCase()
+          .includes("stripe"),
+    )
     .slice(0, 10);
 
   const railItems: Array<{
@@ -819,7 +870,8 @@ function EnterpriseAdmin() {
     },
   ];
   const activeView: AdminView = ADMIN_TAB_PANELS[activeTab] ?? "overview";
-  const activeLabel = railItems.find((item) => item.view === activeView)?.label ?? "Command Overview";
+  const activeLabel =
+    railItems.find((item) => item.view === activeView)?.label ?? "Command Overview";
   const dedicatedSimPhone = useMemo(() => {
     try {
       return getAdminSecret("NIKO_DEDICATED_PHONE") || getAdminSecret("SUPER_ADMIN_WHATSAPP") || "";
@@ -859,10 +911,7 @@ function EnterpriseAdmin() {
                         </p>
                       ) : (
                         hunterFeedEvents.slice(0, 8).map((evt) => (
-                          <div
-                            key={evt.id}
-                            className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2.5"
-                          >
+              <div key={evt.id} className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2.5">
                             <div className="flex items-center justify-between gap-2">
                               <span className="truncate text-[11px] font-semibold text-white">
                                 {evt.prospect?.agency_name || evt.prospect?.owner_name || "Hunter"}
@@ -877,9 +926,7 @@ function EnterpriseAdmin() {
                                 {evt.type.replace("_", " ")}
                               </span>
                             </div>
-                            <p className="mt-1 line-clamp-2 text-[11px] text-[#A1A1AA]">
-                              {evt.message}
-                            </p>
+                <p className="mt-1 line-clamp-2 text-[11px] text-[#A1A1AA]">{evt.message}</p>
                           </div>
                         ))
                       )}
@@ -894,13 +941,16 @@ function EnterpriseAdmin() {
                     <div className="space-y-2">
                       {liveReplies.length === 0 ? (
                         <p className="text-[11px] text-[#A1A1AA]">No active replies in queue.</p>
-                      ) : liveReplies.map((reply) => (
+          ) : (
+            liveReplies.map((reply) => (
                         <div key={reply.id} className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="truncate text-[11px] font-semibold text-white">
                               {reply.sender_name || reply.agency_name || reply.sender_handle || "Inbound"}
                             </span>
-                            <span className="font-mono text-[10px] uppercase text-[#A1A1AA]">{reply.channel}</span>
+                  <span className="font-mono text-[10px] uppercase text-[#A1A1AA]">
+                    {reply.channel}
+                  </span>
                           </div>
                           <p className="mt-1 line-clamp-2 text-[11px] text-[#A1A1AA]">
                             {reply.message || "Inbound reply"}
@@ -911,7 +961,8 @@ function EnterpriseAdmin() {
                             </p>
                           ) : null}
                         </div>
-                      ))}
+            ))
+          )}
                     </div>
                   </section>
 
@@ -923,8 +974,12 @@ function EnterpriseAdmin() {
                     <div className="space-y-2">
                       {pendingWaitlist.length === 0 ? (
                         <p className="text-[11px] text-[#A1A1AA]">No pending price_waitlist entries.</p>
-                      ) : pendingWaitlist.map((entry) => (
-                        <div key={entry.id} className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2.5 text-[11px]">
+          ) : (
+            pendingWaitlist.map((entry) => (
+              <div
+                key={entry.id}
+                className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2.5 text-[11px]"
+              >
                           <div className="font-semibold text-white">
                             {entry.agency_name || entry.contact_name || entry.email || "Waitlist prospect"}
                           </div>
@@ -936,7 +991,8 @@ function EnterpriseAdmin() {
                             <p className="mt-1 line-clamp-2 text-[10px] text-[#A1A1AA]">{entry.reason}</p>
                           ) : null}
                         </div>
-                      ))}
+            ))
+          )}
                     </div>
                   </section>
 
@@ -948,17 +1004,23 @@ function EnterpriseAdmin() {
                     <div className="space-y-2">
                       {lemonApprovals.length === 0 ? (
                         <p className="text-[11px] text-[#A1A1AA]">No pending settlement approvals.</p>
-                      ) : lemonApprovals.map((s) => (
-                        <div key={s.id} className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2.5 text-[11px]">
+          ) : (
+            lemonApprovals.map((s) => (
+              <div
+                key={s.id}
+                className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2.5 text-[11px]"
+              >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-white">{s.agency_name || "Agency"}</span>
                             <span className="font-mono text-white">${(s.amount || 0).toLocaleString()}</span>
                           </div>
                           <div className="mt-0.5 font-mono text-[#A1A1AA]">
-                            {(s.rail || "settlement").replace(/_/g, " ")} | {s.status} | {s.reference_code || "pending"}
+                  {(s.rail || "settlement").replace(/_/g, " ")} | {s.status} |{" "}
+                  {s.reference_code || "pending"}
                           </div>
                         </div>
-                      ))}
+            ))
+          )}
                     </div>
                   </section>
     </div>
@@ -1107,7 +1169,9 @@ function EnterpriseAdmin() {
                     toast.error("TCPA BLACKOUT: Emergency trunk halt applied to every tenant.");
                     await loadCommandDeck();
                   } catch (error) {
-                    toast.error(error instanceof Error ? error.message : "Emergency trunk halt failed.");
+                    toast.error(
+                      error instanceof Error ? error.message : "Emergency trunk halt failed.",
+                    );
                   }
                 }}
                 className={cn(
@@ -1124,7 +1188,10 @@ function EnterpriseAdmin() {
                 onClick={async () => {
                   try {
                     await adminResetDailyCounters();
-                    const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+                    const ts = new Date().toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    });
                     setLastResetConfirmation(`Sandbox & daily trial counters reset (${ts})`);
                     await loadCommandDeck();
                     toast.success("Sandbox trial & daily DID/outreach counters reset cleanly.");
@@ -1171,7 +1238,9 @@ function EnterpriseAdmin() {
                       toast.success("All eligible outbound SIP trunks & outreach senders resumed.");
                       await loadCommandDeck();
                     } catch (error) {
-                      toast.error(error instanceof Error ? error.message : "Could not resume trunks.");
+                      toast.error(
+                        error instanceof Error ? error.message : "Could not resume trunks.",
+                      );
                     } finally {
                       setResumingTrunks(false);
                     }
@@ -1221,12 +1290,15 @@ function EnterpriseAdmin() {
                     )}
                   />
                   <span className="text-white">
-                    {complianceNow.isSunday ? "Sunday off" : complianceNow.withinWindow ? "Open" : "Closed"}
+                    {complianceNow.isSunday
+                      ? "Sunday off"
+                      : complianceNow.withinWindow
+                        ? "Open"
+                        : "Closed"}
                   </span>
                 </span>
                 <span className="bento-pill px-3 py-1">
-                  Mode:{" "}
-                  {effectiveAutopilotMode === "comfort" ? "BASIC" : "HYPER"}
+                  Mode: {effectiveAutopilotMode === "comfort" ? "BASIC" : "HYPER"}
                 </span>
                 <span className="bento-pill inline-flex items-center gap-1.5 px-3 py-1 text-white">
                   <span className="h-2 w-2 rounded-full bg-[#10B981]" />
@@ -1304,7 +1376,8 @@ function EnterpriseAdmin() {
                           Fleet Revenue &amp; Conversion Charts
                         </h2>
                         <p className="text-[11px] text-[#A1A1AA]">
-                          Live daily transfers, 8% conversion velocity, settled float &amp; compliance controls
+                          Live daily transfers, 8% conversion velocity, settled float &amp;
+                          compliance controls
                         </p>
                       </div>
                       <span className="font-mono text-[10px] uppercase tracking-wider text-[#A1A1AA]">
@@ -1314,18 +1387,26 @@ function EnterpriseAdmin() {
 
                     <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
                       <div className="rounded-xl border border-[#222222] bg-[#050505] p-3">
-                        <h3 className="text-xs font-semibold text-white">Daily transfers by client</h3>
-                        <p className="mb-2 text-[10px] text-[#A1A1AA]">Live transfers delivered today</p>
+                        <h3 className="text-xs font-semibold text-white">
+                          Daily transfers by client
+                        </h3>
+                        <p className="mb-2 text-[10px] text-[#A1A1AA]">
+                          Live transfers delivered today
+                        </p>
                         <DailyTransfersChart data={deckData} />
                       </div>
                       <div className="rounded-xl border border-[#222222] bg-[#050505] p-3">
                         <h3 className="text-xs font-semibold text-white">Conversion velocity</h3>
-                        <p className="mb-2 text-[10px] text-[#A1A1AA]">Transfers / calls | 8% baseline</p>
+                        <p className="mb-2 text-[10px] text-[#A1A1AA]">
+                          Transfers / calls | 8% baseline
+                        </p>
                         <ConversionVelocityList data={deckData} />
                       </div>
                       <div className="rounded-xl border border-[#222222] bg-[#050505] p-3">
                         <h3 className="text-xs font-semibold text-white">Settled revenue</h3>
-                        <p className="mb-2 text-[10px] text-[#A1A1AA]">Cumulative cleared payments</p>
+                        <p className="mb-2 text-[10px] text-[#A1A1AA]">
+                          Cumulative cleared payments
+                        </p>
                         <SettledRevenueCurve data={deckData} />
                       </div>
                     </div>
@@ -1449,8 +1530,7 @@ function EnterpriseAdmin() {
                               const selected =
                                 option.mode === "comfort"
                                   ? effectiveAutopilotMode === "comfort"
-                                  : effectiveAutopilotMode === "hyper_aggressive" ||
-                                    effectiveAutopilotMode === "aggressive_scale";
+                                  : effectiveAutopilotMode === "hyper_aggressive";
                               return (
                                 <button
                                   key={option.mode}
@@ -1460,7 +1540,10 @@ function EnterpriseAdmin() {
                                   disabled={autopilotBusy || !autopilot}
                                   onClick={() => {
                                     if (selected) return;
-                                    void updateAutopilot({ kind: "set_mode", operationMode: option.mode });
+                                    void updateAutopilot({
+                                      kind: "set_mode",
+                                      operationMode: option.mode,
+                                    });
                                   }}
                                   className={cn(
                                     "rounded-full px-2 py-1 text-[10px] font-medium transition-colors",
@@ -1495,7 +1578,8 @@ function EnterpriseAdmin() {
                         </p>
                       </div>
                       <span className="font-mono text-[10px] uppercase tracking-wider text-[#A1A1AA]">
-                        {stagedMutations.filter((m) => m.status === "pending_approval").length} Pending
+                        {stagedMutations.filter((m) => m.status === "pending_approval").length}{" "}
+                        Pending
                       </span>
                     </div>
                     <AdminHubErrorBoundary key="watchdog-mutations-overview">

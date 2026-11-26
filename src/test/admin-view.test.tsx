@@ -17,7 +17,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {
       getUser: vi.fn().mockResolvedValue({ data: { user: { id: "admin-1" } } }),
-      onAuthStateChange: vi.fn().mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } }),
+      onAuthStateChange: vi
+        .fn()
+        .mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } }),
     },
   },
 }));
@@ -33,7 +35,9 @@ vi.mock("@/components/admin/DailyIntelligenceReport", () => ({
 
 const mockAdminGetCommandDeckData = vi.fn();
 const mockAdminEmergencyStopAllTrunks = vi.fn();
-const mockAdminResumeAllTrunks = vi.fn().mockResolvedValue({ ok: true, resumedAt: "2026-11-24T00:00:00.000Z" });
+const mockAdminResumeAllTrunks = vi
+  .fn()
+  .mockResolvedValue({ ok: true, resumedAt: "2026-11-24T00:00:00.000Z" });
 const mockAdminResetDailyCounters = vi.fn();
 const mockAdminSaveTrainingMemory = vi.fn();
 const mockAdminUpdateAutopilotSettings = vi.fn();
@@ -322,7 +326,9 @@ describe("EnterpriseAdmin 4 Clean Executive Tabs", () => {
     expect(screen.getAllByText("Vanguard Risk Group").length).toBeGreaterThan(0);
     expect(screen.getByText(/Pending Objection Script Approvals/i)).toBeDefined();
     expect(screen.getByText(/Database Inspector/i)).toBeDefined();
-    expect(screen.getAllByRole("button", { name: /Direct Log In As Client/i }).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: /Direct Log In As Client/i }).length,
+    ).toBeGreaterThan(0);
   });
 
   it("switches to Tab 2 (Niko Master Brain & Training), opens Jarvis Mode, and saves agent_memory", async () => {
@@ -331,7 +337,9 @@ describe("EnterpriseAdmin 4 Clean Executive Tabs", () => {
     await screen.findByText("Niko Command Deck");
     fireEvent.click(screen.getByRole("button", { name: "Master Brain & Teaching" }));
 
-    expect(await screen.findByText(/Master Agent Command Console \| Niko & Hermes Core/i)).toBeDefined();
+    expect(
+      await screen.findByText(/Master Agent Command Console \| Niko & Hermes Core/i),
+    ).toBeDefined();
     expect(screen.getByRole("button", { name: /Launch Big-Screen Jarvis Mode/i })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /Launch Big-Screen Jarvis Mode/i }));
     expect(screen.getByRole("dialog", { name: /Big-Screen Jarvis Cinema Mode/i })).toBeDefined();
@@ -496,15 +504,14 @@ describe("EnterpriseAdmin 4 Clean Executive Tabs", () => {
       expect(screen.getAllByText("Summit Scale Agency").length).toBeGreaterThan(0);
     });
 
-    fireEvent.click(screen.getAllByRole("button", { name: /Throttle Lines/i })[0]!);
-    const input = screen.getByRole("spinbutton");
-    fireEvent.change(input, { target: { value: "500" } });
-    expect(screen.getByText(/30,000 calls\/day/i)).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("button", { name: /Throttle Lines/i })).toBeNull();
+    expect(screen.queryByText(/\d+ lines \(\d+\/day\)/i)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Settlement & Revenue Ledger" }));
     expect(await screen.findByText(/Elevate ACH & Stripe Pending Settlements/i)).toBeDefined();
-    expect(screen.getAllByRole("button", { name: /Confirm Funds Settled/i }).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: /Confirm Funds Settled/i }).length,
+    ).toBeGreaterThan(0);
   });
 
   it("switches to Tab 4 (Settlement Ledger) and triggers Emergency Stop & Reset Counters", async () => {
@@ -533,7 +540,9 @@ describe("EnterpriseAdmin 4 Clean Executive Tabs", () => {
     expect(await screen.findByText(/Elevate ACH & Stripe Pending Settlements/i)).toBeDefined();
     expect(screen.getByText(/Elevate Pay Wire \/ ACH Instructions/i)).toBeDefined();
     expect(screen.getByText("021000021")).toBeDefined();
-    expect(screen.getAllByRole("button", { name: /Confirm Funds Settled/i }).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: /Confirm Funds Settled/i }).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText(/Carrier DID Reputation & Quarantine/i)).toBeDefined();
     expect(screen.getByRole("button", { name: /Quarantine DID/i })).toBeDefined();
   });

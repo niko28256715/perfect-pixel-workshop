@@ -590,7 +590,7 @@ describe("4. HYPER-AGGRESSIVE Acquisition Mode", () => {
       outreach: ACCOUNTS,
       operationMode: "hyper_aggressive",
     });
-    expect(snap.scaleModeLabel).toContain("HYPER-AGGRESSIVE");
+    expect(snap.scaleModeLabel).toContain("Hyper Mode");
     expect(snap.outreachDailyCapacity).toBe(5000);
 
     const { OutreachEngineHub } = await import("@/components/admin/SuperAdminHubs");

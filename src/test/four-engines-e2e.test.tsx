@@ -184,6 +184,21 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
 
   it("Engine 2: MasterAgentCommandConsole persists spoken/typed learned_skill live and SystemMutationsPanel exposes [Approve & Apply Live]", async () => {
     saveAdminSecretField("GROQ_API_KEY", "gsk_master_console_key");
+    mockAdminSaveLearnedSkill.mockResolvedValue({
+      ok: true,
+      skill: { version: 1, title: "Zero Cash Churn Pivot" },
+      memory: {
+        customPlaybooks: "",
+        objectionRebuttals: "",
+        carrierRoiMath: "",
+        underwritingRules: "",
+        systemRulesPrompt: "",
+        mainAgentCanReadReplies: true,
+        winningScripts: [],
+        versionedSkills: [],
+        updatedAt: new Date().toISOString(),
+      },
+    });
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -220,7 +235,7 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
         }),
       });
     });
-    expect(onReload).toHaveBeenCalled();
+    await waitFor(() => expect(onReload).toHaveBeenCalled());
 
     // Inline niko_learning: directive bypasses disclaimers and immediately locks into agent_memory
     fireEvent.change(input, {
@@ -325,9 +340,17 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
     expect(leadsOut[0]?.agencyName).toBe("Apex Final Expense Partners");
     expect(leadsOut[0]?.customHook).toContain("NIKO2026");
 
-    expect(classifyAgencyLeadSegment({ text: "Independent Solo Producer - Jordan Hale" }).segment).toBe("Solo Broker");
-    expect(classifyAgencyLeadSegment({ text: "Apex Final Expense Partners", activeLinesEstimate: 14 }).segment).toBe("Small Agency");
-    expect(classifyAgencyLeadSegment({ text: "National Liberty IMO Group", activeLinesEstimate: 100 }).segment).toBe("Large IMO/FMO");
+    expect(
+      classifyAgencyLeadSegment({ text: "Independent Solo Producer - Jordan Hale" }).segment,
+    ).toBe("Solo Broker");
+    expect(
+      classifyAgencyLeadSegment({ text: "Apex Final Expense Partners", activeLinesEstimate: 14 })
+        .segment,
+    ).toBe("Small Agency");
+    expect(
+      classifyAgencyLeadSegment({ text: "National Liberty IMO Group", activeLinesEstimate: 100 })
+        .segment,
+    ).toBe("Large IMO/FMO");
 
     const cycle = runMarketingSubAgentCycle({
       mode: "hyper_aggressive",
@@ -339,15 +362,20 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
     expect(cycle.gmailInboxesActive).toBe(11);
     expect(cycle.queuedEmails).toBe(11 * 45 * 4);
     expect(cycle.sipWaitlistTagged).toBe(4);
-    expect(cycle.segmentBreakdown.soloBrokers + cycle.segmentBreakdown.smallAgencies + cycle.segmentBreakdown.largeImos).toBe(50);
+    expect(
+      cycle.segmentBreakdown.soloBrokers +
+        cycle.segmentBreakdown.smallAgencies +
+        cycle.segmentBreakdown.largeImos,
+    ).toBe(50);
     expect(cycle.escalatedToMasterBrain).toContain("+94741520966");
     expect(cycle.escalatedToMasterBrain).toContain("$2,500");
 
-    // 1,000-lead Apollo CSV scrub with DNC deduplication & NAIC warnings
+    // DNC outcomes come from explicit registry results, never phone-prefix guesses.
     const csvBatch = Array.from({ length: 1_000 }, (_, idx) => ({
       phone: idx < 50 ? `+1800555${String(idx).padStart(4, "0")}` : `+1214555${String(1000 + idx)}`,
       state: idx % 2 === 0 ? "TX" : "CA",
-      consent: idx >= 50,
+      consent: true,
+      dncStatus: idx < 50 ? ("match" as const) : ("clear" as const),
     }));
     const diag = scanLeadsForTcpaAndDnc(csvBatch);
     expect(diag.totalScanned).toBe(1_000);

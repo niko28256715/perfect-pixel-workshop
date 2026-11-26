@@ -83,9 +83,7 @@ export function NationalCallingClock() {
           <Clock className="h-4 w-4 text-white" />
           <span>National TCPA Calling Window Clock (8:00 AM - 8:00 PM | Mon-Sat)</span>
         </div>
-        <span className="font-mono text-[11px] text-[#A1A1AA]">
-          Sunday calling strictly closed
-        </span>
+        <span className="font-mono text-[11px] text-[#A1A1AA]">Sunday calling strictly closed</span>
       </div>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {zones.map((zone) => {
@@ -293,9 +291,7 @@ export function InboundDemoQueuePanel() {
                           <Mail className="h-3 w-3 text-[#A1A1AA]" />
                           <span>{item.email}</span>
                         </div>
-                        <div className="mt-1 text-[#A1A1AA]">
-                          {item.whatsapp || item.phone}
-                        </div>
+                        <div className="mt-1 text-[#A1A1AA]">{item.whatsapp || item.phone}</div>
                       </td>
                       <td className="max-w-xs px-3 py-3 text-[#A1A1AA]">
                         <div className="font-mono text-[11px] text-white">
@@ -353,9 +349,7 @@ export function InboundDemoQueuePanel() {
           <span>Completed Interactive Demo Briefings (demo_calls)</span>
         </div>
         {loading ? (
-          <div className="py-6 text-center text-xs text-[#A1A1AA]">
-            Loading demo briefings...
-          </div>
+          <div className="py-6 text-center text-xs text-[#A1A1AA]">Loading demo briefings...</div>
         ) : combinedDemos.length === 0 ? (
           <div className="py-6 text-center text-xs text-[#A1A1AA]">
             No interactive demo calls logged yet.
@@ -422,8 +416,7 @@ export function InboundDemoQueuePanel() {
 
                   {rec.hotDeal?.whisper && (
                     <div className="rounded-lg border border-[#222222] bg-[#0E0E10] px-3 py-2 text-xs text-white">
-                      <strong className="text-white">Admin Summary:</strong>{" "}
-                      {rec.hotDeal.whisper} -{" "}
+                      <strong className="text-white">Admin Summary:</strong> {rec.hotDeal.whisper} -{" "}
                       <span className="text-[#A1A1AA]">{rec.hotDeal.objection}</span>
                     </div>
                   )}
@@ -868,9 +861,7 @@ export function LiveAgencySniperPanel() {
                         />
                         {agency.auto_calling ? "Live Calling" : "Paused"}
                       </span>
-                      <h3 className="text-base font-semibold text-white">
-                        {agency.agency_name}
-                      </h3>
+                      <h3 className="text-base font-semibold text-white">{agency.agency_name}</h3>
                       <Badge variant="outline" className="text-[10px] font-mono uppercase">
                         {agency.plan}
                       </Badge>
@@ -879,12 +870,6 @@ export function LiveAgencySniperPanel() {
                       </Badge>
                     </div>
                     <div className="flex flex-wrap gap-4 text-xs font-mono text-[#A1A1AA] tabular-nums">
-                      <span>
-                        Active Lines:{" "}
-                        <strong className="text-white">
-                          {agency.outboundLinesCount} ({agency.outboundLinesCount * 60}/day)
-                        </strong>
-                      </span>
                       <span>Calls: {agency.calls_made.toLocaleString()}</span>
                       <span>Transfers: {agency.transfers.toLocaleString()}</span>
                       <span>Win Rate: {winRate}%</span>

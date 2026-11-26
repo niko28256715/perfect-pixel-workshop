@@ -53,7 +53,8 @@ export const NIKO_MASTER_SYSTEM_RULES = [
   "4. ANTI-CHURN LOCK: Once freeTransfersUsed > 3, self-serve cancellation/archival is locked until setup or transfer settlement is cleared.",
   "5. DAY-31 MANDATORY TRANSITION: Month-1 agencies transition cleanly at Day 31 into Basic (10-100), Enterprise (100-1,000), or Custom (1,000+).",
   "6. DAY-25 / DAY-30 RE-MATCH POOL & PRICE WAITLIST: Stalled or budget-constrained leads route into price_waitlist for Day-25 and Day-30/31 automated win-back follow-ups via ?invite=NIKO2026.",
-  "7. TCPA & SUNDAY BLACKOUT: Calling & cold email enforce Mon-Sat 8:00 AM-8:00 PM local recipient time; Sundays execute ZERO outbound calls or cold emails (social DMs only).",
+  "7. DNC REGISTRY FAIL-CLOSED: No authoritative Federal/State DNC lookup is configured. Quarantine imported leads and never call them or describe them as registry-cleared until an audited provider returns a verified clear result.",
+  "8. TCPA & SUNDAY BLACKOUT: Calling enforces Mon-Sat 8:00 AM-8:00 PM local recipient time; Sundays execute ZERO outbound calls (digital outreach only).",
 ].join("\n");
 
 const DEFAULT_TRAINING_STUDIO: TrainingStudioMemory = {

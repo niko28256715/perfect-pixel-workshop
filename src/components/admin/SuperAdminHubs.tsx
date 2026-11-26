@@ -1,7 +1,22 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type FormEvent, type ReactNode } from "react";
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ErrorInfo,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import { GrowthDirectorConsole } from "@/components/admin/GrowthDirectorConsole";
-import { deepSanitizeUtf8, hasInvalidUtf8, safeDecode, stripInvalidUtf8 } from "@/lib/utf8-sanitize";
+import {
+  deepSanitizeUtf8,
+  hasInvalidUtf8,
+  safeDecode,
+  stripInvalidUtf8,
+} from "@/lib/utf8-sanitize";
 import {
   Activity,
   AlertTriangle,
@@ -20,7 +35,6 @@ import {
   Edit3,
   Eye,
   EyeOff,
-  Gauge,
   Globe,
   Landmark,
   LogIn,
@@ -265,7 +279,9 @@ export function readStagedMutations(): StagedSystemMutation[] {
     }
     return deepSanitizeUtf8(parsed as StagedSystemMutation[]);
   } catch {
-    try { window.localStorage.removeItem(MUTATION_STORAGE_KEY); } catch {}
+    try {
+      window.localStorage.removeItem(MUTATION_STORAGE_KEY);
+    } catch {}
     return [];
   }
 }
@@ -273,7 +289,10 @@ export function readStagedMutations(): StagedSystemMutation[] {
 export function writeStagedMutations(items: StagedSystemMutation[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(MUTATION_STORAGE_KEY, JSON.stringify(deepSanitizeUtf8(items.slice(0, 30))));
+    window.localStorage.setItem(
+      MUTATION_STORAGE_KEY,
+      JSON.stringify(deepSanitizeUtf8(items.slice(0, 30))),
+    );
   } catch {}
 }
 
@@ -301,7 +320,9 @@ export function readApprovedOverrides(): Record<string, string> {
     }
     return out;
   } catch {
-    try { window.localStorage.removeItem(MUTATION_APPROVED_OVERRIDES_KEY); } catch {}
+    try {
+      window.localStorage.removeItem(MUTATION_APPROVED_OVERRIDES_KEY);
+    } catch {}
     return {};
   }
 }
@@ -326,12 +347,19 @@ async function copyToClipboard(text: string): Promise<void> {
   }
 }
 
-export function inferMutationProposalFromText(text: string): Omit<StagedSystemMutation, "id" | "createdAt" | "status"> | null {
+export function inferMutationProposalFromText(
+  text: string,
+): Omit<StagedSystemMutation, "id" | "createdAt" | "status"> | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  const wantsMutation = /(change|update|modify|edit|set|deploy|optimi[sz]e|rewrite|patch|pricing|script|routing|ui copy|copy)/i.test(trimmed);
+  const wantsMutation =
+    /(change|update|modify|edit|set|deploy|optimi[sz]e|rewrite|patch|pricing|script|routing|ui copy|copy)/i.test(
+      trimmed,
+    );
   if (!wantsMutation) return null;
-  const isStructural = /(component|route|tsx|ts|css|api|code|file|structural|github)/i.test(trimmed);
+  const isStructural = /(component|route|tsx|ts|css|api|code|file|structural|github)/i.test(
+    trimmed,
+  );
   const scope: StagedSystemMutation["scope"] = isStructural ? "structural_code" : "dynamic_config";
   const target = /(pricing|tier)/i.test(trimmed)
     ? "Pricing tiers / commercial rules"
@@ -342,10 +370,14 @@ export function inferMutationProposalFromText(text: string): Omit<StagedSystemMu
         : /(ui|copy|headline|cta)/i.test(trimmed)
           ? "Live UI copy"
           : "System configuration";
-  const before = scope === "dynamic_config" ? "Current live configuration (active)" : "Current repository implementation (HEAD)";
+  const before =
+    scope === "dynamic_config"
+      ? "Current live configuration (active)"
+      : "Current repository implementation (HEAD)";
   const after = trimmed;
   const githubPatch = `diff --git a/<target-file> b/<target-file>\n--- a/<target-file>\n+++ b/<target-file>\n@@\n- ${before}\n+ ${after}\n\n# Structural edit proposal staged by Hermes/Niko for Super-Admin review.\n# Apply in GitHub/repo only after explicit approval.`;
-  const liveOverrideKey = scope === "dynamic_config" ? `approved_mutation_${Date.now()}` : undefined;
+  const liveOverrideKey =
+    scope === "dynamic_config" ? `approved_mutation_${Date.now()}` : undefined;
   const liveOverrideValue = scope === "dynamic_config" ? after : undefined;
   return {
     requestedBy: "Super-Admin / Hermes Console",
@@ -405,7 +437,9 @@ export function SystemMutationsPanel({
         <div>
           <h3 className="text-sm font-semibold text-white">Admin-Approved System Mutations</h3>
           <p className="mt-0.5 text-[11px] text-[#A1A1AA]">
-            Hermes/Niko can propose changes, but zero mutations apply without explicit Super-Admin approval. Structural edits ship as copyable GitHub patches; approved dynamic config applies as an instant live UI/database override.
+            Hermes/Niko can propose changes, but zero mutations apply without explicit Super-Admin
+            approval. Structural edits ship as copyable GitHub patches; approved dynamic config
+            applies as an instant live UI/database override.
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded border border-[#222222] bg-[#050505] px-2.5 py-1 font-mono text-[10px] text-[#A1A1AA]">
@@ -435,7 +469,9 @@ export function SystemMutationsPanel({
             onChange={(e) => setScope(e.target.value as StagedSystemMutation["scope"])}
             className="h-9 w-full rounded-md border border-[#222222] bg-[#050505] px-3 text-xs text-white"
           >
-            <option value="dynamic_config">Dynamic config (instant live override after approval)</option>
+            <option value="dynamic_config">
+              Dynamic config (instant live override after approval)
+            </option>
             <option value="structural_code">Structural code (copyable GitHub patch)</option>
           </select>
         </label>
@@ -474,7 +510,12 @@ export function SystemMutationsPanel({
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" onClick={stageManual} className="h-9 bg-white px-4 font-semibold text-[#050505] hover:bg-neutral-200">
+        <Button
+          type="button"
+          size="sm"
+          onClick={stageManual}
+          className="h-9 bg-white px-4 font-semibold text-[#050505] hover:bg-neutral-200"
+        >
           Stage Mutation Proposal
         </Button>
       </div>
@@ -495,7 +536,8 @@ export function SystemMutationsPanel({
           </div>
           <div className="text-[#A1A1AA]">
             <strong className="text-white">Target:</strong> {staged.target} |{" "}
-            <strong className="text-white">Scope:</strong> {staged.scope === "dynamic_config" ? "Dynamic config" : "Structural code"}
+            <strong className="text-white">Scope:</strong>{" "}
+            {staged.scope === "dynamic_config" ? "Dynamic config" : "Structural code"}
           </div>
           <div className="flex w-full flex-col gap-2">
             <div className="rounded border border-[#222222] bg-[#0E0E10] p-2.5">
@@ -509,23 +551,46 @@ export function SystemMutationsPanel({
           </div>
           <div className="rounded border border-[#222222] bg-[#0E0E10] p-2.5">
             <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] text-[#A1A1AA]">COPYABLE GITHUB CODE PATCH (STRUCTURAL EDITS)</span>
-              <Button type="button" size="sm" variant="outline" className="h-6 border-[#222222] bg-[#050505] px-2 text-[10px] text-white hover:bg-[#161618]" onClick={() => void copyToClipboard(staged.githubPatch)}>Copy Patch</Button>
+              <span className="font-mono text-[10px] text-[#A1A1AA]">
+                COPYABLE GITHUB CODE PATCH (STRUCTURAL EDITS)
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-6 border-[#222222] bg-[#050505] px-2 text-[10px] text-white hover:bg-[#161618]"
+                onClick={() => void copyToClipboard(staged.githubPatch)}
+              >
+                Copy Patch
+              </Button>
             </div>
-            <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[10px] text-[#A1A1AA]">{staged.githubPatch}</pre>
+            <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[10px] text-[#A1A1AA]">
+              {staged.githubPatch}
+            </pre>
           </div>
           {staged.status !== "approved_applied" ? (
-            <Button type="button" size="sm" onClick={() => onApproveDeploy(staged.id)} className="h-8 bg-white text-[#050505] hover:bg-neutral-200 font-semibold">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onApproveDeploy(staged.id)}
+              className="h-8 bg-white text-[#050505] hover:bg-neutral-200 font-semibold"
+            >
               [Approve &amp; Apply Live]
             </Button>
           ) : (
             <div className="text-[#A1A1AA]">
-              Applied by Super-Admin approval. {staged.scope === "dynamic_config" ? "Instant live DB/UI override recorded." : "Structural patch approved for GitHub/repo application."}
+              Applied by Super-Admin approval.{" "}
+              {staged.scope === "dynamic_config"
+                ? "Instant live DB/UI override recorded."
+                : "Structural patch approved for GitHub/repo application."}
             </div>
           )}
         </div>
       ) : (
-        <div className="text-[11px] text-[#A1A1AA]">No staged mutation proposal. Hermes/Niko suggestions and Super-Admin requests can be staged here before approval.</div>
+        <div className="text-[11px] text-[#A1A1AA]">
+          No staged mutation proposal. Hermes/Niko suggestions and Super-Admin requests can be
+          staged here before approval.
+        </div>
       )}
     </section>
   );
@@ -548,35 +613,45 @@ export function RuntimeSelfHealingPanel() {
         </span>
       </div>
       <p className="text-[11px] text-[#A1A1AA]">
-        Automatic retry + circuit-breaker recovery wraps LLM, scraper (r.jina.ai), webhook, and channel calls. Health recoveries are logged for /admin visibility.
+        Automatic retry + circuit-breaker recovery wraps LLM, scraper (r.jina.ai), webhook, and
+        channel calls. Health recoveries are logged for /admin visibility.
       </p>
       {recent.length ? (
         <div className="space-y-1.5 max-h-40 overflow-auto">
           {recent.map((r) => (
-            <div key={r.id} className="rounded border border-[#222222] bg-[#050505] p-2 text-[10px]">
+            <div
+              key={r.id}
+              className="rounded border border-[#222222] bg-[#050505] p-2 text-[10px]"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-white">[{r.scope}] {r.operation}</span>
+                <span className="font-mono text-white">
+                  [{r.scope}] {r.operation}
+                </span>
                 <span className="text-[#A1A1AA]">{new Date(r.at).toLocaleTimeString()}</span>
               </div>
-              <div className="text-[#A1A1AA]">Recovered after {r.attempts} attempt(s): {r.message}</div>
+              <div className="text-[#A1A1AA]">
+                Recovered after {r.attempts} attempt(s): {r.message}
+              </div>
             </div>
           ))}
         </div>
       ) : (
-        <div className="text-[11px] text-[#A1A1AA]">No recovery events recorded yet. Watchdog is active and will log transient LLM/scraper/webhook/channel recoveries here.</div>
+        <div className="text-[11px] text-[#A1A1AA]">
+          No recovery events recorded yet. Watchdog is active and will log transient
+          LLM/scraper/webhook/channel recoveries here.
+        </div>
       )}
     </section>
   );
 }
 
-
 type BrowserSpeechRecognitionInstance = {
   lang: string;
   continuous?: boolean;
   interimResults: boolean;
-  onresult: ((e: {
-    results: ArrayLike<{ isFinal?: boolean; 0?: { transcript?: string } }>;
-  }) => void) | null;
+  onresult:
+    | ((e: { results: ArrayLike<{ isFinal?: boolean; 0?: { transcript?: string } }> }) => void)
+    | null;
   onerror: ((e: { error?: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -624,8 +699,8 @@ export function MasterAgentCommandConsole({
         "Niko Master Brain online. Connected to Fleet Wallets, Agent Memory playbooks, Email/LinkedIn/IG/FB/TikTok Outreach, and Settlement Ledger. System mutations require Super-Admin approval before apply.",
     },
   ]);
-  const [internalStagedMutations, setInternalStagedMutations] = useState<StagedSystemMutation[]>(() =>
-    typeof window === "undefined" ? [] : readStagedMutations(),
+  const [internalStagedMutations, setInternalStagedMutations] = useState<StagedSystemMutation[]>(
+    () => (typeof window === "undefined" ? [] : readStagedMutations()),
   );
   const stagedMutations = controlledMutations ?? internalStagedMutations;
 
@@ -690,12 +765,18 @@ export function MasterAgentCommandConsole({
               } catch {}
             }
           }
-          return { ...m, status: "approved_applied" as const, approvedAt: new Date().toISOString() };
+          return {
+            ...m,
+            status: "approved_applied" as const,
+            approvedAt: new Date().toISOString(),
+          };
         });
         writeStagedMutations(next);
         return next;
       });
-      toast.success("Mutation approved by Super-Admin. Dynamic config overrides applied instantly; structural patches remain staged for GitHub application.");
+      toast.success(
+        "Mutation approved by Super-Admin. Dynamic config overrides applied instantly; structural patches remain staged for GitHub application.",
+      );
     },
     [onApproveMutation],
   );
@@ -751,7 +832,9 @@ export function MasterAgentCommandConsole({
         try {
           await speakTextWithNikoVoice(replyText);
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : "Master Baritone audio playback blocked.");
+          toast.error(
+            err instanceof Error ? err.message : "Master Baritone audio playback blocked.",
+          );
         }
       }
     } finally {
@@ -1023,7 +1106,11 @@ export function MasterAgentCommandConsole({
             <Button
               type="button"
               size="sm"
-              aria-label={visorState === "listening" ? "Stop & Send to Niko" : "Start Speaking · Click to Talk"}
+              aria-label={
+                visorState === "listening"
+                  ? "Stop & Send to Niko"
+                  : "Start Speaking · Click to Talk"
+              }
               onClick={handleVoiceCommand}
               disabled={busy}
               className={cn(
@@ -1093,7 +1180,12 @@ export function MasterAgentCommandConsole({
                 Master Agent Command Console | Niko &amp; Hermes Core · Continuous voice synced with{" "}
                 <span className="font-mono text-white">agent_memory</span> | Reply access:{" "}
                 <span className="inline-flex items-center gap-1.5 text-white">
-                  <span className={cn("h-2 w-2 rounded-full", canReadReplies ? "bg-[#10B981]" : "bg-[#EF4444]")} />
+                  <span
+                    className={cn(
+                      "h-2 w-2 rounded-full",
+                      canReadReplies ? "bg-[#10B981]" : "bg-[#EF4444]",
+                    )}
+                  />
                   {canReadReplies ? `Enabled (${unreadReplies} unread)` : "Restricted"}
                 </span>
               </p>
@@ -1105,8 +1197,18 @@ export function MasterAgentCommandConsole({
               <span className="text-[#222222]" aria-hidden="true">
                 |
               </span>
-              <span className={cn("inline-flex items-center gap-1.5", flaggedCount > 0 ? "text-[#EF4444]" : "text-white")}>
-                <span className={cn("h-2 w-2 rounded-full", flaggedCount > 0 ? "bg-[#EF4444]" : "bg-[#10B981]")} />
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5",
+                  flaggedCount > 0 ? "text-[#EF4444]" : "text-white",
+                )}
+              >
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    flaggedCount > 0 ? "bg-[#EF4444]" : "bg-[#10B981]",
+                  )}
+                />
                 {flaggedCount > 0 ? `${flaggedCount} DID Alert` : "DIDs Healthy"}
               </span>
               <Button
@@ -1134,7 +1236,8 @@ export function MasterAgentCommandConsole({
                 type="button"
                 onClick={() => {
                   if (onOpenVault) onOpenVault();
-                  else if (typeof window !== "undefined") window.location.assign("/admin?tab=vault");
+                  else if (typeof window !== "undefined")
+                    window.location.assign("/admin?tab=vault");
                 }}
                 className="inline-flex cursor-pointer items-center gap-2 font-mono text-[11px] font-semibold text-white underline decoration-white/30 underline-offset-4 hover:text-[#A1A1AA] text-left"
               >
@@ -1195,9 +1298,7 @@ export function MasterAgentCommandConsole({
                   key={idx}
                   className={cn(
                     "rounded-lg border border-[#222222] px-3 py-2",
-                    m.role === "user"
-                      ? "bg-[#161618] text-white"
-                      : "bg-[#0E0E10] text-white",
+                    m.role === "user" ? "bg-[#161618] text-white" : "bg-[#0E0E10] text-white",
                   )}
                 >
                   <span className="mr-2 font-mono text-[10px] uppercase tracking-wider text-[#A1A1AA]">
@@ -1213,7 +1314,8 @@ export function MasterAgentCommandConsole({
                     Listening:
                   </span>
                   <span className="text-[#A1A1AA]">
-                    {liveVoiceTranscript || "Speak naturally — click Stop & Send to Niko when finished."}
+                    {liveVoiceTranscript ||
+                      "Speak naturally — click Stop & Send to Niko when finished."}
                   </span>
                 </div>
               )}
@@ -1528,10 +1630,6 @@ export function FleetOperationsHub({
   onOptimisticDeckPatch?: OptimisticDeckPatcher;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [throttleModalAgency, setThrottleModalAgency] = useState<
-    CommandDeckDataset["fleet"][number] | null
-  >(null);
-  const [throttleLines, setThrottleLines] = useState(10);
   const [impersonatedAgency, setImpersonatedAgency] = useState<
     CommandDeckDataset["fleet"][number] | null
   >(null);
@@ -1567,8 +1665,7 @@ export function FleetOperationsHub({
 
   const runFleetOp = async (
     agencyId: string,
-    action: "pause" | "resume" | "throttle" | "archive" | "unarchive",
-    lines?: number,
+    action: "pause" | "resume" | "archive" | "unarchive",
   ) => {
     setBusyId(agencyId);
     onOptimisticDeckPatch?.((prev) => ({
@@ -1590,13 +1687,6 @@ export function FleetOperationsHub({
             dialerStatus: a.wallet.is_locked ? "locked" : "active",
           };
         }
-        if (action === "throttle" && lines !== undefined) {
-          return {
-            ...a,
-            activeLines: lines,
-            dailyCap: lines * 60,
-          };
-        }
         if (action === "archive") {
           return { ...a, archived: true, auto_calling: false, dialerStatus: "archived" };
         }
@@ -1615,11 +1705,9 @@ export function FleetOperationsHub({
         data: {
           agencyId,
           action,
-          ...(lines !== undefined ? { throttledLines: lines } : {}),
         },
       });
       toast.success(`Fleet action "${action}" applied cleanly.`);
-      setThrottleModalAgency(null);
       await onReload();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Fleet operation failed.");
@@ -1674,9 +1762,7 @@ export function FleetOperationsHub({
         fleet: data.fleet,
         outreach: data.outreach,
         operationMode: (data.autopilotSettings?.operationMode ?? "aggressive_scale") as
-          | "comfort"
-          | "aggressive_scale"
-          | "hyper_aggressive",
+          "comfort" | "aggressive_scale" | "hyper_aggressive",
       }),
     [data.fleet, data.outreach, data.autopilotSettings?.operationMode],
   );
@@ -1801,7 +1887,7 @@ export function FleetOperationsHub({
           </div>
 
           <div className="rounded-xl border border-[#222222] bg-[#050505] p-4">
-            <div className="text-[11px] text-[#A1A1AA]">Aggressive Scale Outreach</div>
+            <div className="text-[11px] text-[#A1A1AA]">Hyper Mode Outreach</div>
             <div className="mt-1 text-xl font-bold text-white">
               {engineSnapshot.outreachSentToday.toLocaleString()}{" "}
               <span className="text-xs font-normal text-[#A1A1AA]">
@@ -1890,10 +1976,6 @@ export function FleetOperationsHub({
                         <span>{agency.niche || "Term Life"}</span>
                         <span aria-hidden="true">|</span>
                         <span>Voice: {agency.agent_voice || "Ava"}</span>
-                        <span aria-hidden="true">|</span>
-                        <span className="font-mono tabular-nums text-white">
-                          {agency.activeLines} lines ({agency.dailyCap.toLocaleString()}/day)
-                        </span>
                       </div>
                     </div>
 
@@ -1957,7 +2039,7 @@ export function FleetOperationsHub({
                     <p className="text-[#A1A1AA] leading-relaxed">
                       {latestReport
                         ? latestReport.summary_text
-                        : `${agency.agent_voice || "Ava"} active on ${agency.activeLines} outbound lines at 60 dials/line/day (${(agency.states || ["TX"]).join(", ")}).`}
+                        : `${agency.agent_voice || "Ava"} win-back voice is assigned to the agency's approved campaign and configured calling rules (${(agency.states || ["TX"]).join(", ")}).`}
                     </p>
                   </div>
 
@@ -1987,21 +2069,6 @@ export function FleetOperationsHub({
                           Resume
                         </Button>
                       )}
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => {
-                          setThrottleModalAgency(agency);
-                          setThrottleLines(agency.activeLines);
-                        }}
-                        className="h-7 border-[#222222] bg-[#0E0E10] px-2 text-[11px] text-white whitespace-nowrap"
-                      >
-                        <Gauge className="mr-1 h-3 w-3" />
-                        Throttle Lines
-                      </Button>
 
                       <Button
                         type="button"
@@ -2124,10 +2191,7 @@ export function FleetOperationsHub({
                         >
                           <span>{col}</span>
                           <ArrowUpDown
-                            className={cn(
-                              "h-3 w-3",
-                              activeSort ? "text-white" : "text-[#A1A1AA]",
-                            )}
+                            className={cn("h-3 w-3", activeSort ? "text-white" : "text-[#A1A1AA]")}
                           />
                           {activeSort && (
                             <span className="text-[9px] uppercase text-white">{sortDir}</span>
@@ -2196,72 +2260,6 @@ export function FleetOperationsHub({
           </div>
         </div>
       </section>
-
-      {/* Throttle Lines Modal */}
-      <Dialog
-        open={Boolean(throttleModalAgency)}
-        onOpenChange={(open) => !open && setThrottleModalAgency(null)}
-      >
-        <DialogContent className="max-w-sm border-[#222222] bg-[#0E0E10] text-white">
-          <DialogHeader>
-            <DialogTitle>Throttle Outbound Lines</DialogTitle>
-            <DialogDescription className="text-[#A1A1AA]">
-              Set max concurrent DID lines for {throttleModalAgency?.agency_name} (1-10,000 lines at
-              60 calls/line/day).
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 text-xs">
-            <Input
-              type="number"
-              min={1}
-              max={10000}
-              value={throttleLines}
-              onChange={(e) =>
-                setThrottleLines(Math.min(10_000, Math.max(1, Number(e.target.value) || 1)))
-              }
-              className="border-[#222222] bg-[#050505] font-mono text-white"
-            />
-            {(() => {
-              const tier = getVolumeTierPricing(throttleLines);
-              return (
-                <div className="space-y-1 font-mono text-[#A1A1AA] tabular-nums">
-                  <p>
-                    Throttled Cap:{" "}
-                    <span className="text-white">
-                      {(throttleLines * 60).toLocaleString()} calls/day
-                    </span>
-                  </p>
-                  <p>
-                    Volume Tier:{" "}
-                    <span className="text-white">
-                      {tier.label} | ${tier.transferRateUsd.toFixed(2)}/transfer
-                    </span>
-                  </p>
-                </div>
-              );
-            })()}
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="outline"
-                className="border-[#222222] bg-[#050505] text-white"
-                onClick={() => setThrottleModalAgency(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                disabled={!throttleModalAgency || busyId === throttleModalAgency.user_id}
-                onClick={() =>
-                  throttleModalAgency &&
-                  void runFleetOp(throttleModalAgency.user_id, "throttle", throttleLines)
-                }
-                className="bg-white text-[#050505] hover:bg-neutral-200 font-semibold"
-              >
-                Apply Line Limit
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* Direct Scoped Agency Session Modal */}
       <Dialog
@@ -2514,7 +2512,9 @@ export function AgentTrainingStudioHub({
     syncHermesStrategyToBridge(snap);
     const brief = `Autonomous Strategy Cycle synced (${snap.conversionRatePct}% fleet conversion). Priority #1: ${snap.prioritizedNiches[0]}. Bottleneck: ${snap.bottlenecks[0]} Pushed ${snap.winningScripts.length} active script(s) & pricing hooks to Master Hunter + Client Sub-Agents (Ava/James/Sophia/Marcus/Elena).`;
     setTeachHistory((prev) => [...prev, { role: "assistant", content: brief }]);
-    toast.success("Hermes Autonomous Strategy Cycle synced across Master Agent & Client Sub-Agents.");
+    toast.success(
+      "Hermes Autonomous Strategy Cycle synced across Master Agent & Client Sub-Agents.",
+    );
   };
 
   const sendTeachingTurn = async (rawText: string) => {
@@ -2546,8 +2546,7 @@ export function AgentTrainingStudioHub({
       const result = await invokeNikoBrain({
         persona: "admin",
         mode: "admin_hermes",
-        context:
-          `Interactive Hermes Executive Analyst & Teaching Studio (Conversion: ${currentSnap.conversionRatePct}%, Top Niche: ${currentSnap.prioritizedNiches[0]}, Bottlenecks: ${currentSnap.bottlenecks.join(" | ")}). Hold natural multi-turn strategic analysis when asked analytical questions; summarize rules and emit [HERMES_SKILL: {"title":...,"category":"rebuttal|pricing|underwriting|playbook|system_rule","markdown":"..."}] when a concrete rule, rebuttal, pricing hook, or guardrail is taught.`,
+        context: `Interactive Hermes Executive Analyst & Teaching Studio (Conversion: ${currentSnap.conversionRatePct}%, Top Niche: ${currentSnap.prioritizedNiches[0]}, Bottlenecks: ${currentSnap.bottlenecks.join(" | ")}). Hold natural multi-turn strategic analysis when asked analytical questions; summarize rules and emit [HERMES_SKILL: {"title":...,"category":"rebuttal|pricing|underwriting|playbook|system_rule","markdown":"..."}] when a concrete rule, rebuttal, pricing hook, or guardrail is taught.`,
         messages: nextHistory.slice(-14),
         ...(trainingCtx ? { trainingMemory: trainingCtx } : {}),
       });
@@ -2574,7 +2573,8 @@ export function AgentTrainingStudioHub({
           typeof rawSkill.markdown === "string"
             ? {
                 title: rawSkill.title,
-                category: (rawSkill.category as LearnedSkillCategory) || inferSkillCategory(cleaned),
+                category:
+                  (rawSkill.category as LearnedSkillCategory) || inferSkillCategory(cleaned),
                 markdown: rawSkill.markdown,
               }
             : {
@@ -2992,7 +2992,8 @@ export function AgentTrainingStudioHub({
                   type="button"
                   onClick={() => {
                     if (onOpenVault) onOpenVault();
-                    else if (typeof window !== "undefined") window.location.assign("/admin?tab=vault");
+                    else if (typeof window !== "undefined")
+                      window.location.assign("/admin?tab=vault");
                   }}
                   className="inline-flex cursor-pointer items-center gap-2 font-mono font-semibold text-white underline decoration-white/30 underline-offset-4 hover:text-[#A1A1AA] text-left"
                 >
@@ -3008,7 +3009,8 @@ export function AgentTrainingStudioHub({
                   Conversion Velocity
                 </div>
                 <div className="mt-0.5 font-mono text-sm font-semibold text-white">
-                  {strategySnapshot.conversionRatePct}% · {strategySnapshot.nicheScores[0]?.niche ?? "Term Life"}
+                  {strategySnapshot.conversionRatePct}% ·{" "}
+                  {strategySnapshot.nicheScores[0]?.niche ?? "Term Life"}
                 </div>
               </div>
               <div className="sm:col-span-2">
@@ -3026,7 +3028,8 @@ export function AgentTrainingStudioHub({
                   </label>
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-[#A1A1AA]">
-                  {strategySnapshot.bottlenecks[0] || "Monitoring live fleet conversion & niche prioritization."}
+                  {strategySnapshot.bottlenecks[0] ||
+                    "Monitoring live fleet conversion & niche prioritization."}
                 </p>
               </div>
             </div>
@@ -3054,7 +3057,8 @@ export function AgentTrainingStudioHub({
                     Listening:
                   </span>
                   <span className="text-[#A1A1AA]">
-                    {teachLiveTranscript || "Speak your rule or strategy question, then click Stop & Send to Hermes."}
+                    {teachLiveTranscript ||
+                      "Speak your rule or strategy question, then click Stop & Send to Hermes."}
                   </span>
                 </div>
               )}
@@ -3264,7 +3268,12 @@ export function AgentTrainingStudioHub({
                 Inline Memory Command · niko_learning:
               </div>
               <p className="text-[11px] text-[#A1A1AA]">
-                Type or speak <code className="text-white">niko_learning: &lt;rule, rebuttal, or pricing directive&gt;</code> in the Master Agent console to lock rules directly into permanent <code className="text-white">agent_memory</code> without manual script forms.
+                Type or speak{" "}
+                <code className="text-white">
+                  niko_learning: &lt;rule, rebuttal, or pricing directive&gt;
+                </code>{" "}
+                in the Master Agent console to lock rules directly into permanent{" "}
+                <code className="text-white">agent_memory</code> without manual script forms.
               </p>
             </div>
             <label className="block space-y-1.5">
@@ -3345,7 +3354,9 @@ export function AgentTrainingStudioHub({
                 Master Learning Flywheel (Anonymized Wins)
               </h3>
               <p className="text-xs text-[#A1A1AA]">
-                High-converting closer transcripts are automatically anonymized and synced to client sub-agents; use <code className="text-white">niko_learning:</code> in chat to inject custom rules inline.
+                High-converting closer transcripts are automatically anonymized and synced to client
+                sub-agents; use <code className="text-white">niko_learning:</code> in chat to inject
+                custom rules inline.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -3618,7 +3629,7 @@ export function OutreachEngineHub({
     }
   };
 
-  const updateMode = async (operationMode: "comfort" | "aggressive_scale" | "hyper_aggressive") => {
+  const updateMode = async (operationMode: "comfort" | "hyper_aggressive") => {
     setAutopilotBusy(true);
     onOptimisticDeckPatch?.((prev) => ({
       ...prev,
@@ -3628,7 +3639,7 @@ export function OutreachEngineHub({
       autonomousSocialPlan: prev.autonomousSocialPlan
         ? {
             ...prev.autonomousSocialPlan,
-            enabled: operationMode === "aggressive_scale" || operationMode === "hyper_aggressive",
+            enabled: operationMode === "hyper_aggressive",
           }
         : prev.autonomousSocialPlan,
     }));
@@ -3636,8 +3647,8 @@ export function OutreachEngineHub({
       await adminUpdateAutopilotSettings({ data: { kind: "set_mode", operationMode } });
       toast.success(
         operationMode === "hyper_aggressive"
-          ? "Autopilot set to HYPER-AGGRESSIVE (30m multi-touch retargeting + max concurrency; Sunday 0 calls)."
-          : `Autopilot set to ${operationMode === "comfort" ? "Comfort Mode" : "Aggressive Scaling"}.`,
+          ? "Autopilot set to Hyper Mode (30m multi-touch retargeting + max concurrency; Sunday 0 calls)."
+          : "Autopilot set to Basic Mode.",
       );
       await onReload();
     } catch (error) {
@@ -3821,7 +3832,9 @@ export function OutreachEngineHub({
   };
 
 function OutreachCredentialsBridgeSection() {
-  const [secrets, setSecrets] = useState<Record<string, string>>(() => ({ ...(readAdminSecrets() as Record<string, string>) }));
+    const [secrets, setSecrets] = useState<Record<string, string>>(() => ({
+      ...(readAdminSecrets() as Record<string, string>),
+    }));
   const [busy, setBusy] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<Record<string, { ok: boolean; text: string }>>({});
 
@@ -3829,7 +3842,7 @@ function OutreachCredentialsBridgeSection() {
     void (async () => {
       try {
         const merged = await hydrateAdminSecrets();
-        setSecrets((prev) => ({ ...merged, ...prev } as Record<string, string>));
+          setSecrets((prev) => ({ ...merged, ...prev }) as Record<string, string>);
       } catch {}
     })();
   }, []);
@@ -3866,14 +3879,36 @@ function OutreachCredentialsBridgeSection() {
     const email = (secrets.GMAIL_POOL_EMAIL || "").trim();
     const appPw = (secrets.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
     const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && /^[A-Za-z0-9]{16}$/.test(appPw);
-    setTestResult((p) => ({ ...p, gmail: { ok, text: ok ? "SMTP credentials format valid (16-char Google App Password). Ready for Gmail/Workspace dispatch." : "Invalid Gmail/App Password. Use a 16-character Google App Password." } }));
+      setTestResult((p) => ({
+        ...p,
+        gmail: {
+          ok,
+          text: ok
+            ? "SMTP credentials format valid (16-char Google App Password). Ready for Gmail/Workspace dispatch."
+            : "Invalid Gmail/App Password. Use a 16-character Google App Password.",
+        },
+      }));
   };
 
   const testSocial = () => {
     const api = (secrets.UNIPILE_OR_PHANTOMBUSTER_API_KEY || "").trim();
-    const ids = [secrets.LINKEDIN_ACCOUNT_ID, secrets.INSTAGRAM_ACCOUNT_ID, secrets.TIKTOK_ACCOUNT_ID].map((v) => (v || "").trim()).filter(Boolean);
+      const ids = [
+        secrets.LINKEDIN_ACCOUNT_ID,
+        secrets.INSTAGRAM_ACCOUNT_ID,
+        secrets.TIKTOK_ACCOUNT_ID,
+      ]
+        .map((v) => (v || "").trim())
+        .filter(Boolean);
     const ok = api.length >= 8 && ids.length >= 1;
-    setTestResult((p) => ({ ...p, social: { ok, text: ok ? `Social Outreach Bridge configured (${ids.length} connected account ID(s)).` : "Provide UNIPILE/Phantombuster API key and at least one connected LinkedIn/Instagram/TikTok account ID." } }));
+      setTestResult((p) => ({
+        ...p,
+        social: {
+          ok,
+          text: ok
+            ? `Social Outreach Bridge configured (${ids.length} connected account ID(s)).`
+            : "Provide UNIPILE/Phantombuster API key and at least one connected LinkedIn/Instagram/TikTok account ID.",
+        },
+      }));
   };
 
   const testWhatsAppAlerts = () => {
@@ -3891,13 +3926,36 @@ function OutreachCredentialsBridgeSection() {
     }));
   };
 
-  const Field = ({ k, label, placeholder, type = "text" }: { k: AdminSecretKey; label: string; placeholder?: string; type?: string }) => (
+    const Field = ({
+      k,
+      label,
+      placeholder,
+      type = "text",
+    }: {
+      k: AdminSecretKey;
+      label: string;
+      placeholder?: string;
+      type?: string;
+    }) => (
     <label className="block">
       <span className="mb-1 block text-[11px] text-[#A1A1AA]">{label}</span>
-      <Input type={type} value={secrets[k] || ""} onChange={(e) => update(k, e.target.value)} placeholder={placeholder} className="h-8 border-[#222222] bg-[#050505] text-xs text-white placeholder:text-[#A1A1AA]" />
+        <Input
+          type={type}
+          value={secrets[k] || ""}
+          onChange={(e) => update(k, e.target.value)}
+          placeholder={placeholder}
+          className="h-8 border-[#222222] bg-[#050505] text-xs text-white placeholder:text-[#A1A1AA]"
+        />
       <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[#A1A1AA]">
         <span>{maskSecret(secrets[k])}</span>
-        <button type="button" className="text-white hover:underline" onClick={() => void save(k)} disabled={busy === `save:${k}`}>Save</button>
+          <button
+            type="button"
+            className="text-white hover:underline"
+            onClick={() => void save(k)}
+            disabled={busy === `save:${k}`}
+          >
+            Save
+          </button>
       </div>
     </label>
   );
@@ -3906,38 +3964,165 @@ function OutreachCredentialsBridgeSection() {
     <section className="rounded-xl border border-[#222222] bg-[#0E0E10] p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-white">Real Outreach Credentials &amp; WhatsApp Alerts</h3>
-          <p className="mt-1 text-xs text-[#A1A1AA]">Store authenticated channel credentials in the API Vault so Niko dispatches real Gmail/Workspace, Smartlead/Instantly, and LinkedIn/Instagram/TikTok outreach with Super-Admin WhatsApp alerting.</p>
+            <h3 className="text-sm font-semibold text-white">
+              Real Outreach Credentials &amp; WhatsApp Alerts
+            </h3>
+            <p className="mt-1 text-xs text-[#A1A1AA]">
+              Store authenticated channel credentials in the API Vault so Niko dispatches real
+              Gmail/Workspace, Smartlead/Instantly, and LinkedIn/Instagram/TikTok outreach with
+              Super-Admin WhatsApp alerting.
+            </p>
         </div>
-        <Button type="button" size="sm" variant="outline" className="border-[#222222] bg-[#050505] text-xs text-white" disabled={busy === "save:bulk"} onClick={() => void saveMany(["GMAIL_POOL_EMAIL","GMAIL_APP_PASSWORD","SMARTLEAD_INSTANTLY_API_KEY","UNIPILE_OR_PHANTOMBUSTER_API_KEY","LINKEDIN_ACCOUNT_ID","INSTAGRAM_ACCOUNT_ID","TIKTOK_ACCOUNT_ID","SUPER_ADMIN_WHATSAPP","WHATSAPP_CLOUD_API_TOKEN"]) }>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="border-[#222222] bg-[#050505] text-xs text-white"
+            disabled={busy === "save:bulk"}
+            onClick={() =>
+              void saveMany([
+                "GMAIL_POOL_EMAIL",
+                "GMAIL_APP_PASSWORD",
+                "SMARTLEAD_INSTANTLY_API_KEY",
+                "UNIPILE_OR_PHANTOMBUSTER_API_KEY",
+                "LINKEDIN_ACCOUNT_ID",
+                "INSTAGRAM_ACCOUNT_ID",
+                "TIKTOK_ACCOUNT_ID",
+                "SUPER_ADMIN_WHATSAPP",
+                "WHATSAPP_CLOUD_API_TOKEN",
+              ])
+            }
+          >
           Save All Credentials
         </Button>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 space-y-2">
-          <div className="flex items-center justify-between"><h4 className="text-xs font-semibold text-white">Gmail Pool &amp; Cold Email</h4><Button type="button" size="sm" variant="outline" className="h-7 border-[#222222] bg-[#0E0E10] text-[11px] text-white" onClick={testSmtp}>[Test SMTP]</Button></div>
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-semibold text-white">Gmail Pool &amp; Cold Email</h4>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 border-[#222222] bg-[#0E0E10] text-[11px] text-white"
+                onClick={testSmtp}
+              >
+                [Test SMTP]
+              </Button>
+            </div>
           <Field k="GMAIL_POOL_EMAIL" label="Email Address" placeholder="niko@yourdomain.com" />
-          <Field k="GMAIL_APP_PASSWORD" label="16-Char Google App Password" placeholder="abcdefghijklmnop" type="password" />
-          <Field k="SMARTLEAD_INSTANTLY_API_KEY" label="SMARTLEAD / INSTANTLY API Key (optional)" placeholder="sl_... / inst_..." type="password" />
-          {testResult.gmail ? <div className="flex items-start gap-2 rounded border border-[#222222] bg-[#0E0E10] p-2 text-[11px] text-white"><span className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", testResult.gmail.ok ? "bg-[#10B981]" : "bg-[#EF4444]")} /><span>{testResult.gmail.text}</span></div> : null}
+            <Field
+              k="GMAIL_APP_PASSWORD"
+              label="16-Char Google App Password"
+              placeholder="abcdefghijklmnop"
+              type="password"
+            />
+            <Field
+              k="SMARTLEAD_INSTANTLY_API_KEY"
+              label="SMARTLEAD / INSTANTLY API Key (optional)"
+              placeholder="sl_... / inst_..."
+              type="password"
+            />
+            {testResult.gmail ? (
+              <div className="flex items-start gap-2 rounded border border-[#222222] bg-[#0E0E10] p-2 text-[11px] text-white">
+                <span
+                  className={cn(
+                    "mt-1 h-2 w-2 shrink-0 rounded-full",
+                    testResult.gmail.ok ? "bg-[#10B981]" : "bg-[#EF4444]",
+                  )}
+                />
+                <span>{testResult.gmail.text}</span>
+              </div>
+            ) : null}
         </div>
 
         <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 space-y-2">
-          <div className="flex items-center justify-between"><h4 className="text-xs font-semibold text-white">Social Outreach Bridge</h4><Button type="button" size="sm" variant="outline" className="h-7 border-[#222222] bg-[#0E0E10] text-[11px] text-white" onClick={testSocial}>Test Bridge</Button></div>
-          <Field k="UNIPILE_OR_PHANTOMBUSTER_API_KEY" label="UNIPILE / PHANTOMBUSTER API Key" placeholder="unipile_or_phantom_key" type="password" />
-          <Field k="LINKEDIN_ACCOUNT_ID" label="Connected LinkedIn Account ID" placeholder="linkedin_account_id" />
-          <Field k="INSTAGRAM_ACCOUNT_ID" label="Connected Instagram Account ID" placeholder="instagram_account_id" />
-          <Field k="TIKTOK_ACCOUNT_ID" label="Connected TikTok Account ID" placeholder="tiktok_account_id" />
-          {testResult.social ? <div className="flex items-start gap-2 rounded border border-[#222222] bg-[#0E0E10] p-2 text-[11px] text-white"><span className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", testResult.social.ok ? "bg-[#10B981]" : "bg-[#EF4444]")} /><span>{testResult.social.text}</span></div> : null}
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-semibold text-white">Social Outreach Bridge</h4>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 border-[#222222] bg-[#0E0E10] text-[11px] text-white"
+                onClick={testSocial}
+              >
+                Test Bridge
+              </Button>
+            </div>
+            <Field
+              k="UNIPILE_OR_PHANTOMBUSTER_API_KEY"
+              label="UNIPILE / PHANTOMBUSTER API Key"
+              placeholder="unipile_or_phantom_key"
+              type="password"
+            />
+            <Field
+              k="LINKEDIN_ACCOUNT_ID"
+              label="Connected LinkedIn Account ID"
+              placeholder="linkedin_account_id"
+            />
+            <Field
+              k="INSTAGRAM_ACCOUNT_ID"
+              label="Connected Instagram Account ID"
+              placeholder="instagram_account_id"
+            />
+            <Field
+              k="TIKTOK_ACCOUNT_ID"
+              label="Connected TikTok Account ID"
+              placeholder="tiktok_account_id"
+            />
+            {testResult.social ? (
+              <div className="flex items-start gap-2 rounded border border-[#222222] bg-[#0E0E10] p-2 text-[11px] text-white">
+                <span
+                  className={cn(
+                    "mt-1 h-2 w-2 shrink-0 rounded-full",
+                    testResult.social.ok ? "bg-[#10B981]" : "bg-[#EF4444]",
+                  )}
+                />
+                <span>{testResult.social.text}</span>
+              </div>
+            ) : null}
         </div>
 
         <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 space-y-2">
-          <div className="flex items-center justify-between"><h4 className="text-xs font-semibold text-white">WhatsApp Alerts</h4><Button type="button" size="sm" variant="outline" className="h-7 border-[#222222] bg-[#0E0E10] text-[11px] text-white" onClick={testWhatsAppAlerts}>Test WhatsApp</Button></div>
-          <Field k="SUPER_ADMIN_WHATSAPP" label="SUPER_ADMIN_WHATSAPP" placeholder="+94741520966" />
-          <Field k="WHATSAPP_CLOUD_API_TOKEN" label="WHATSAPP_CLOUD_API_TOKEN" placeholder="EAAG... / token" type="password" />
-          {testResult.voice ? <div className="flex items-start gap-2 rounded border border-[#222222] bg-[#0E0E10] p-2 text-[11px] text-white"><span className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", testResult.voice.ok ? "bg-[#10B981]" : "bg-[#EF4444]")} /><span>{testResult.voice.text}</span></div> : null}
-          <div className="text-[10px] text-[#A1A1AA]">Public demos run 100% via In-Browser Web Audio; client agencies connect their own BYO-SIP Trunk inside /agency/dashboard.</div>
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-semibold text-white">WhatsApp Alerts</h4>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 border-[#222222] bg-[#0E0E10] text-[11px] text-white"
+                onClick={testWhatsAppAlerts}
+              >
+                Test WhatsApp
+              </Button>
+            </div>
+            <Field
+              k="SUPER_ADMIN_WHATSAPP"
+              label="SUPER_ADMIN_WHATSAPP"
+              placeholder="+94741520966"
+            />
+            <Field
+              k="WHATSAPP_CLOUD_API_TOKEN"
+              label="WHATSAPP_CLOUD_API_TOKEN"
+              placeholder="EAAG... / token"
+              type="password"
+            />
+            {testResult.voice ? (
+              <div className="flex items-start gap-2 rounded border border-[#222222] bg-[#0E0E10] p-2 text-[11px] text-white">
+                <span
+                  className={cn(
+                    "mt-1 h-2 w-2 shrink-0 rounded-full",
+                    testResult.voice.ok ? "bg-[#10B981]" : "bg-[#EF4444]",
+                  )}
+                />
+                <span>{testResult.voice.text}</span>
+              </div>
+            ) : null}
+            <div className="text-[10px] text-[#A1A1AA]">
+              Public demos run 100% via In-Browser Web Audio; client agencies connect their own
+              BYO-SIP Trunk inside /agency/dashboard.
+            </div>
         </div>
       </div>
     </section>
@@ -3949,7 +4134,10 @@ function OutreachCredentialsBridgeSection() {
       <GrowthDirectorConsole
         accountsCount={data.outreach?.length ?? 0}
         prospectsCount={Array.isArray(data.prospects) ? data.prospects.length : 0}
-        unreadReplies={(data.channelReplies ?? []).filter((r: { status?: string }) => r.status === "unread").length}
+        unreadReplies={
+          (data.channelReplies ?? []).filter((r: { status?: string }) => r.status === "unread")
+            .length
+        }
       />
       <OutreachCredentialsBridgeSection />
       {/* Overall Outreach Work Summary + Autopilot Mode + Agent Permission */}
@@ -4107,7 +4295,12 @@ function OutreachCredentialsBridgeSection() {
           </div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-white">
-              <span className={cn("h-2 w-2 rounded-full", canReadReplies ? "bg-[#10B981]" : "bg-[#EF4444]")} />
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  canReadReplies ? "bg-[#10B981]" : "bg-[#EF4444]",
+                )}
+              />
               {canReadReplies ? "Permission Granted" : "Restricted"}
             </span>
             <Switch
@@ -4209,17 +4402,24 @@ function OutreachCredentialsBridgeSection() {
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded border border-[#222222] bg-[#050505] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase text-white">
-            <span className={cn("h-2 w-2 rounded-full", data.autonomousSocialPlan?.enabled ? "bg-[#10B981]" : "bg-[#A1A1AA]")} />
+            <span
+              className={cn(
+                "h-2 w-2 rounded-full",
+                data.autonomousSocialPlan?.enabled ? "bg-[#10B981]" : "bg-[#A1A1AA]",
+              )}
+            />
             {autopilot?.operationMode === "hyper_aggressive"
-              ? `HYPER-AGGRESSIVE 30m Multi-Touch (${data.autonomousSocialPlan?.dailyPosts.length ?? 0} queues)`
+              ? `Hyper Mode 30m Multi-Touch (${data.autonomousSocialPlan?.dailyPosts.length ?? 0} queues)`
               : data.autonomousSocialPlan?.enabled
-                ? `Aggressive Scale Social (${data.autonomousSocialPlan.dailyPosts.length} queues)`
-                : "Comfort Mode (Social Autopilot Standby)"}
+                ? `Hyper Mode Social (${data.autonomousSocialPlan.dailyPosts.length} queues)`
+                : "Basic Mode (Social Autopilot Standby)"}
           </span>
         </div>
         {autopilot?.operationMode === "hyper_aggressive" && (
           <div className="rounded-lg border border-[#222222] bg-[#050505] px-3 py-2 font-mono text-[11px] text-[#A1A1AA]">
-            30m Multi-Touch Sequence Active: Email -&gt; LinkedIn DM -&gt; Social Comment/DM when ?invite=NIKO2026 opens without voice call | Strictly 0 phone dials on Sunday | 8 AM-8 PM recipient local enforced.
+            30m Multi-Touch Sequence Active: Email -&gt; LinkedIn DM -&gt; Social Comment/DM when
+            ?invite=NIKO2026 opens without voice call | Strictly 0 phone dials on Sunday | 8 AM-8 PM
+            recipient local enforced.
           </div>
         )}
 
@@ -4381,9 +4581,7 @@ function OutreachCredentialsBridgeSection() {
                 <p className="leading-relaxed text-white">"{reply.message}"</p>
                 {reply.ai_suggested_reply && (
                   <p className="border-l-2 border-[#222222] pl-2.5 text-[11px] text-[#A1A1AA]">
-                    <span className="font-mono text-[10px] uppercase text-white">
-                      Niko Draft:{" "}
-                    </span>
+                    <span className="font-mono text-[10px] uppercase text-white">Niko Draft: </span>
                     {reply.ai_suggested_reply}
                   </p>
                 )}
@@ -4926,10 +5124,7 @@ export function TcpaComplianceHub({
               {data.dids.map((did) => {
                 const flagged = did.reputation_score < 70;
                 return (
-                  <tr
-                    key={did.id}
-                    className="hover:bg-[#161618]"
-                  >
+                  <tr key={did.id} className="hover:bg-[#161618]">
                     <td className="px-4 py-3 font-mono font-semibold text-white">
                       {did.did_number}
                     </td>
@@ -4947,7 +5142,12 @@ export function TcpaComplianceHub({
                           flagged ? "text-[#EF4444]" : "text-white",
                         )}
                       >
-                        <span className={cn("h-2 w-2 rounded-full", flagged ? "bg-[#EF4444]" : "bg-[#10B981]")} />
+                        <span
+                          className={cn(
+                            "h-2 w-2 rounded-full",
+                            flagged ? "bg-[#EF4444]" : "bg-[#10B981]",
+                          )}
+                        />
                         {did.reputation_score} / 100
                       </span>
                     </td>
@@ -5060,7 +5260,12 @@ export function TcpaComplianceHub({
                             isAlert ? "text-[#EF4444]" : "text-white",
                           )}
                         >
-                          <span className={cn("h-2 w-2 rounded-full", isAlert ? "bg-[#EF4444]" : "bg-[#10B981]")} />
+                          <span
+                            className={cn(
+                              "h-2 w-2 rounded-full",
+                              isAlert ? "bg-[#EF4444]" : "bg-[#10B981]",
+                            )}
+                          />
                           {log.event_type}
                         </span>
                       </td>

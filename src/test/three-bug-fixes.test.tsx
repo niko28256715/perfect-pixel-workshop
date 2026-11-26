@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgencyWorkspace } from "@/components/agency/AgencyWorkspace";
-import { ChassisPicker } from "@/components/agency/ChassisPicker";
 import { invokeNikoBrain } from "@/lib/niko-brain-client";
 import { safeDecode } from "@/lib/utf8-sanitize";
 import { runAutonomousHunterCycle } from "../../niko-brain/autopilot/hunter";
@@ -96,24 +95,6 @@ describe("Three Bug Fixes Regression Suite", () => {
     vi.useRealTimers();
   });
 
-  it("renders ONE single large SVG mascot preview above a 3-pill horizontal selector in ChassisPicker", () => {
-    const onChange = vi.fn();
-    const { container } = render(<ChassisPicker value="sentinel" onChange={onChange} />);
-
-    // Only ONE chassis SVG preview should be rendered (buttons are text pills, not duplicate robots)
-    const chassisSvgs = container.querySelectorAll('svg[viewBox="0 0 120 110"]');
-    expect(chassisSvgs).toHaveLength(1);
-
-    const sentinelBtn = screen.getByRole("button", { name: /Sentinel/i });
-    const apolloBtn = screen.getByRole("button", { name: /Apollo/i });
-    const aeroBtn = screen.getByRole("button", { name: /Aero/i });
-    expect(sentinelBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(apolloBtn.getAttribute("aria-pressed")).toBe("false");
-
-    fireEvent.click(aeroBtn);
-    expect(onChange).toHaveBeenCalledWith("aero");
-  });
-
   it("provides specific non-repeating operational answers, strips leading assistant greeting for Gemini, and supports Hermes teaching", async () => {
     const context =
       'Live Super-Admin telemetry: {"activeAgencies":2,"totalAgencies":3,"clearedFloatUsd":12500,"unreadReplies":4,"pendingSettlements":1,"outreachAccountsCount":6,"prospectsCount":18,"waitlistCount":3,"operationMode":"hyper_aggressive"}';
@@ -159,7 +140,9 @@ describe("Three Bug Fixes Regression Suite", () => {
     expect(repeatWhyRes.reply).not.toBe(whyRes.reply);
 
     // When GEMINI_API_KEY is supplied, leading assistant greeting must be stripped so Gemini receives role="user" first
-    const sentBodies: Array<{ contents?: Array<{ role: string; parts: Array<{ text: string }> }> }> = [];
+    const sentBodies: Array<{
+      contents?: Array<{ role: string; parts: Array<{ text: string }> }>;
+    }> = [];
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
@@ -167,7 +150,9 @@ describe("Three Bug Fixes Regression Suite", () => {
         return {
           ok: true,
           json: async () => ({
-            candidates: [{ content: { parts: [{ text: "Live Gemini answer on fleet throttle." }] } }],
+            candidates: [
+              { content: { parts: [{ text: "Live Gemini answer on fleet throttle." }] } },
+            ],
           }),
         };
       }),
@@ -196,7 +181,8 @@ describe("Three Bug Fixes Regression Suite", () => {
       messages: [
         {
           role: "user",
-          content: "When prospect says already renewed with State Farm, pitch the 90-second gap audit.",
+          content:
+            "When prospect says already renewed with State Farm, pitch the 90-second gap audit.",
         },
       ],
     });
@@ -304,9 +290,10 @@ describe("Three Bug Fixes Regression Suite", () => {
     expect(screen.queryByText(/5 Client Outbound Voices · Primary/i)).toBeNull();
     expect(screen.queryByText(/Carrier SIP Trunk URI/i)).toBeNull();
 
-    // Switch to Step 2: Select 10-1,000 Lines & 1 Chassis (+ 5 Closer Voices + SIP/DIDs)
-    fireEvent.click(screen.getByRole("button", { name: /2\. Select 10–1,000 Lines & 1 Chassis/i }));
+    // Switch to Step 2: Select 10-1,000 Lines, BYO-SIP, and outbound voices.
+    fireEvent.click(screen.getByRole("button", { name: /2\. Select 10–1,000 Lines & Voices/i }));
     expect(screen.queryByText(/Zero-Touch Intake Pipeline/i)).toBeNull();
+    expect(screen.queryByText(/Sentinel|Apollo|Aero/i)).toBeNull();
     expect(screen.getByText(/Lines & Capacity/i)).toBeDefined();
     expect(screen.getByText(/Whop Wallet & Volume Tiers/i)).toBeDefined();
     expect(screen.getByText(/5 Client Outbound Voices · Primary/i)).toBeDefined();
