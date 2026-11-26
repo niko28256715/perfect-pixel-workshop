@@ -44,7 +44,7 @@ export function PushToTalk({
   niche?: string;
   linesCount?: number;
   onRespond?: (transcript: string) => Promise<string>;
-  voiceMode?: "client_copilot" | "growth_analyst";
+  voiceMode?: "client_copilot" | "growth_analyst" | "growth_director";
 }) {
   const [state, setState] = useState<VisorState>("idle");
   const [busy, setBusy] = useState(false);

@@ -65,6 +65,7 @@ import {
 import { PushToTalk } from "@/components/agency/PushToTalk";
 import { clientVoiceId } from "@/lib/client-voices";
 import { ChassisPicker, type AvatarChassis } from "@/components/agency/ChassisPicker";
+import { ClientCompanion } from "@/components/agency/ClientCompanion";
 import { SupportWidget } from "@/components/agency/SupportWidget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -151,29 +152,22 @@ const CLOSER_DECK_VIEWS = [
   {
     id: "launcher",
     step: "1",
-    label: "1. Live Dialer & CSV Intake",
-    hint: "CSV import, Quick Add, DNC scrub & live PTT",
+    label: "1. CSV Upload + Auto DNC/TCPA Diagnostic",
+    hint: "CSV upload, DNC/NAIC scrub, timezone split & PTT",
     icon: Play,
   },
   {
     id: "studio",
     step: "2",
-    label: "2. Agent Studio: Chassis, 5 Voices & Script",
-    hint: "1 mascot chassis, 5 client voices & playbook",
+    label: "2. Select 10–1,000 Lines & 1 Chassis",
+    hint: "10-1,000 lines, 1 chassis, 5 closer voices & SIP/DIDs",
     icon: Mic,
   },
   {
-    id: "settings",
-    step: "3",
-    label: "3. SIP Trunk, DIDs & Alert Channels",
-    hint: "SIP trunk, 60 calls/line/day & transfer alerts",
-    icon: Settings,
-  },
-  {
     id: "analytics",
-    step: "4",
-    label: "4. Performance & EOD Statement",
-    hint: "Live transfers, Mon-Sat metrics & EOD PDF",
+    step: "3",
+    label: "3. Launch Live Transfers",
+    hint: "Autopilot launch, live transfers & EOD statement",
     icon: BarChart3,
   },
 ] as const;
@@ -734,14 +728,14 @@ export function AgencyWorkspace({
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#A1A1AA]">
-                      {CLOSER_DECK_VIEWS.find((v) => v.id === bentoTab)?.label ?? "1. Live Dialer & CSV Intake"}
+                      {CLOSER_DECK_VIEWS.find((v) => v.id === bentoTab)?.label ?? "1. CSV Upload + Auto DNC/TCPA Diagnostic"}
                     </p>
                     <h1 className="text-sm font-semibold text-white">
                       {agency.agency_name || "Agency Closer Deck"} · {agency.agent_name || "Ava"}
                     </h1>
                   </div>
                   <div className="flex items-center gap-2 text-[11px]">
-                    <span className="rounded-md border border-[#222222] bg-[#0E0E10] px-2 py-1 font-mono text-white">
+                    <span className="rounded-md border border-[#222222] bg-[#0E0E10] px-2 py-1 font-mono tabular-nums text-white">
                       {bentoLines} lines
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-md border border-[#222222] bg-[#0E0E10] px-2 py-1 font-mono text-white">
@@ -756,6 +750,42 @@ export function AgencyWorkspace({
                   </div>
                 </div>
 
+                {/* 3-Step Self-Driving Closer Deck Flow Bar */}
+                <div
+                  role="tablist"
+                  aria-label="3-Step Closer Deck Flow"
+                  className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3"
+                >
+                  {CLOSER_DECK_VIEWS.map((step) => {
+                    const active = bentoTab === step.id;
+                    return (
+                      <button
+                        key={step.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setBentoTab(step.id)}
+                        className={cn(
+                          "cursor-pointer rounded-xl border px-3 py-2 text-left transition-colors",
+                          active
+                            ? "border-white bg-white text-[#050505]"
+                            : "border-[#222222] bg-[#0E0E10] text-white hover:bg-[#161618]",
+                        )}
+                      >
+                        <div className="text-xs font-semibold">{step.label}</div>
+                        <div
+                          className={cn(
+                            "mt-0.5 text-[10px]",
+                            active ? "text-[#050505]/80" : "text-[#A1A1AA]",
+                          )}
+                        >
+                          {step.hint}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
                 {guideOpen && bentoTab === "launcher" && (
                   <section
                     aria-label="Personal Sub-Agent Guide Trip"
@@ -767,7 +797,7 @@ export function AgencyWorkspace({
                           Personal Sub-Agent Guide Trip · {agency.agent_name || "Ava"}
                         </p>
                         <p className="mt-1 text-xs text-[#A1A1AA]">
-                          1) Upload CSV or quick-add leads, 2) Pick 1 chassis &amp; outbound voice in Agent Studio, 3) Connect SIP/DIDs, 4) Track transfers &amp; EOD statements.
+                          1) CSV Upload + Auto DNC/TCPA Diagnostic, 2) Select 10–1,000 Lines, 1 Chassis, 5 Closer Voices &amp; SIP/DIDs, 3) Launch Live Transfers &amp; EOD statements.
                         </p>
                       </div>
                       <Button
@@ -796,7 +826,7 @@ export function AgencyWorkspace({
                           Zero-Touch Intake Pipeline
                         </h2>
                         <span className="font-mono text-[10px] text-[#A1A1AA]">
-                          CSV -&gt; Auto DNC -&gt; Timezone Split -&gt; DID Rotation
+                          CSV -&gt; Auto DNC/TCPA -&gt; Timezone Split -&gt; DID Rotation
                         </span>
                       </div>
                       <div className="mb-4 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
@@ -823,7 +853,7 @@ export function AgencyWorkspace({
                         </div>
                         <div className="rounded-lg border border-[#222222] bg-[#050505] p-2.5">
                           <div className="text-[#A1A1AA]">Leads Queued</div>
-                          <div className="mt-0.5 font-mono text-white">{leads.length}</div>
+                          <div className="mt-0.5 font-mono tabular-nums text-white">{leads.length}</div>
                         </div>
                       </div>
                       <LeadDeskSection
@@ -858,39 +888,194 @@ export function AgencyWorkspace({
                         stats={pushToTalkStats}
                       />
                     </section>
+
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        onClick={() => setBentoTab("studio")}
+                        className="bg-white text-xs font-semibold text-[#050505] hover:bg-neutral-200"
+                      >
+                        Next: Step 2 -&gt; Select 10–1,000 Lines &amp; 1 Chassis
+                      </Button>
+                    </div>
                   </div>
                 ) : null}
 
                 {bentoTab === "studio" ? (
-                  <section id="agent-studio" aria-label="Agent Studio" className="scroll-mt-24">
-                    <AgentStudioSection agency={agency} ext={ext} save={save} saveExt={saveExt} />
-                  </section>
-                ) : null}
+                  <section id="agent-studio" aria-label="Select 10–1,000 Lines, 1 Chassis & SIP" className="scroll-mt-24 space-y-4">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      <div className="rounded-xl border border-[#222222] bg-[#0E0E10] p-4">
+                        <div className="mb-2 flex items-center justify-between">
+                          <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
+                            Lines &amp; Capacity
+                          </h3>
+                          <span className="font-mono text-[10px] text-[#A1A1AA]">10-1,000</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={10}
+                          max={1000}
+                          step={10}
+                          value={bentoLines}
+                          onChange={(e) => setBentoLines(Number(e.target.value))}
+                          className="w-full accent-white"
+                          aria-label="Self-serve line capacity"
+                        />
+                        <div className="mt-2 flex items-center justify-between font-mono text-xs tabular-nums">
+                          <span className="text-white">{bentoLines} lines</span>
+                          <span className="text-[#A1A1AA]">60 calls/line/day</span>
+                        </div>
+                        <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+                          <div className="rounded-lg border border-[#222222] bg-[#050505] p-2">
+                            <div className="text-[#A1A1AA]">Dials/Day</div>
+                            <div className="font-mono text-sm font-semibold tabular-nums text-white">
+                              {bentoDialsPerDay.toLocaleString()}
+                            </div>
+                          </div>
+                          <div className="rounded-lg border border-[#222222] bg-[#050505] p-2">
+                            <div className="text-[#A1A1AA]">Transfers/Day (8%)</div>
+                            <div className="font-mono text-sm font-semibold tabular-nums text-white">
+                              {bentoTransfersPerDay.toLocaleString()}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
 
-                {bentoTab === "settings" ? (
-                  <section
-                    id="agency-settings"
-                    aria-label="SIP Trunk, DIDs & Alert Channels"
-                    className="scroll-mt-24 rounded-xl border border-[#222222] bg-[#0E0E10] p-4"
-                  >
-                    <AgencySettingsSection
-                      agency={agency}
-                      wallet={wallet}
-                      ext={ext}
-                      isTestDrive={isTestDrive}
-                      save={save}
-                      saveExt={saveExt}
-                      onRefreshDeck={load}
-                    />
+                      <div className="rounded-xl border border-[#222222] bg-[#0E0E10] p-4">
+                        <div className="mb-2 flex items-center justify-between">
+                          <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
+                            Whop Wallet &amp; Volume Tiers
+                          </h3>
+                          <Wallet className="h-4 w-4 text-[#A1A1AA]" />
+                        </div>
+                        <p className="text-[11px] text-[#A1A1AA] tabular-nums">
+                          Custom deposit (min $500, partial unlock). Cleared: ${clearedBalance.toLocaleString()}.
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <span
+                            className={cn(
+                              "rounded-md border px-2 py-1 font-mono text-[10px]",
+                              bentoLines >= 100
+                                ? "border-white bg-white text-[#050505]"
+                                : "border-[#222222] bg-[#050505] text-[#A1A1AA]",
+                            )}
+                          >
+                            $47.50 @ 100 lines
+                          </span>
+                          <span
+                            className={cn(
+                              "rounded-md border px-2 py-1 font-mono text-[10px]",
+                              bentoLines >= 1000
+                                ? "border-white bg-white text-[#050505]"
+                                : "border-[#222222] bg-[#050505] text-[#A1A1AA]",
+                            )}
+                          >
+                            $45 @ 1,000 lines
+                          </span>
+                          <span className="rounded-md border border-[#222222] bg-[#050505] px-2 py-1 font-mono text-[10px] text-[#A1A1AA]">
+                            $50 base
+                          </span>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setTopUpOpen(true)}
+                          className="mt-3 w-full bg-white font-semibold text-[#050505] hover:bg-neutral-200"
+                        >
+                          Fund Wallet / Custom Deposit
+                        </Button>
+                      </div>
+                    </div>
+
+                    <AgentStudioSection agency={agency} ext={ext} save={save} saveExt={saveExt} />
+
+                    <section
+                      id="agency-settings"
+                      aria-label="SIP Trunk, DIDs & Alert Channels"
+                      className="scroll-mt-24 rounded-xl border border-[#222222] bg-[#0E0E10] p-4"
+                    >
+                      <AgencySettingsSection
+                        agency={agency}
+                        wallet={wallet}
+                        ext={ext}
+                        isTestDrive={isTestDrive}
+                        save={save}
+                        saveExt={saveExt}
+                        onRefreshDeck={load}
+                      />
+                    </section>
+
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        onClick={() => setBentoTab("analytics")}
+                        className="bg-white text-xs font-semibold text-[#050505] hover:bg-neutral-200"
+                      >
+                        Next: Step 3 -&gt; Launch Live Transfers
+                      </Button>
+                    </div>
                   </section>
                 ) : null}
 
                 {bentoTab === "analytics" ? (
                   <section
                     id="performance-statement"
-                    aria-label="Performance & EOD Statement"
+                    aria-label="Launch Live Transfers & EOD Statement"
                     className="scroll-mt-24 space-y-4"
                   >
+                    <div className="rounded-xl border border-[#222222] bg-[#0E0E10] p-4">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
+                            Autopilot &amp; Compliance Shield
+                          </h2>
+                          <p className="text-[11px] text-[#A1A1AA]">
+                            Dialing Mon-Sat 8:00 AM-8:00 PM local prospect time. Sunday blackout enforced.
+                          </p>
+                        </div>
+                        <ShieldCheck className="h-4 w-4 text-[#A1A1AA]" />
+                      </div>
+                      <div className="grid gap-2 text-[11px] md:grid-cols-3">
+                        <div className="flex items-center justify-between rounded-lg border border-[#222222] bg-[#050505] p-2.5">
+                          <span className="text-[#A1A1AA]">State Clock (8 AM-8 PM)</span>
+                          <span className="inline-flex items-center gap-1.5 font-mono text-white">
+                            <span
+                              className={cn(
+                                "h-2 w-2 rounded-full",
+                                withinCallingWindow ? "bg-[#10B981]" : "bg-[#A1A1AA]",
+                              )}
+                            />
+                            {withinCallingWindow ? "Active" : "Outside Window"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between rounded-lg border border-[#222222] bg-[#050505] p-2.5">
+                          <span className="text-[#A1A1AA]">Sunday Blackout</span>
+                          <span className="inline-flex items-center gap-1.5 font-mono text-white">
+                            <span
+                              className={cn(
+                                "h-2 w-2 rounded-full",
+                                isSundayNow ? "bg-[#EF4444]" : "bg-[#10B981]",
+                              )}
+                            />
+                            {isSundayNow ? "ENFORCED (0 calls)" : "Clear"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void save({ auto_calling: !hyperAggressive })}
+                          className={cn(
+                            "flex w-full cursor-pointer items-center justify-between rounded-lg border p-2.5 text-left transition-colors",
+                            hyperAggressive
+                              ? "border-white bg-white font-semibold text-[#050505]"
+                              : "border-[#222222] bg-[#050505] text-white hover:bg-[#161618]",
+                          )}
+                        >
+                          <span>Hyper Autopilot Launch</span>
+                          <span className="font-mono text-[10px] uppercase">{hyperAggressive ? "ON" : "OFF"}</span>
+                        </button>
+                      </div>
+                    </div>
+
                     <LiveTransferFeedSection
                       agency={agency}
                       wallet={wallet}
@@ -901,268 +1086,143 @@ export function AgencyWorkspace({
                       onRefreshDeck={load}
                       onOpenTopUp={() => setTopUpOpen(true)}
                     />
+
+                    {(() => {
+                      const clientSubAgent = (agency.agent_name || "Ava").trim() || "Ava";
+                      if (/^(niko|niko master|niko master baritone)$/i.test(clientSubAgent)) return null;
+                      const csvDiag = diagnoseCsvListCapacity({
+                        leadCount: cleanUploadedLeadsCount,
+                        activeLines: bentoLines,
+                      });
+                      const agencyRawScripts = (((agency as any).winning_scripts || (ext as any)?.winningScripts || (ext as any)?.winning_scripts || []) as Array<{ rebuttal_script?: string; objection_pattern?: string }>);
+                      const persistedWinningScripts = (persistedMemory?.winningScripts ?? []).map((w) => ({
+                        objection_pattern: w.niche || "Hermes Winning Script",
+                        rebuttal_script: w.anonymizedTranscript || "",
+                      }));
+                      const persistedSkillScripts = (persistedMemory?.versionedSkills ?? []).map((skill) => ({
+                        objection_pattern: skill.title,
+                        rebuttal_script: skill.markdownContent,
+                      }));
+                      const mergedRawScripts = [
+                        ...(hermesStrategy?.winningScripts ?? []),
+                        ...persistedWinningScripts,
+                        ...persistedSkillScripts,
+                        ...agencyRawScripts,
+                      ];
+                      const winningScripts = pickNightlyWinningObjectionScripts(mergedRawScripts, 3);
+                      const hermesSynced = Boolean(hermesStrategy || persistedMemory);
+                      const transfer10Pitch = freeUsed >= 10 ? buildTransfer10ScalePitch({ agencyName: agency.agency_name || undefined }) : null;
+                      return (
+                        <section className="rounded-xl border border-[#222222] bg-[#0E0E10] p-4">
+                          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#A1A1AA]">
+                                Proactive Client Co-Pilot · {clientSubAgent}
+                              </p>
+                              <p className="mt-1 text-xs text-[#A1A1AA]">
+                                Active guidance for Ava, James, Sophia, Marcus, Elena: diagnoses CSV lists, stabilizes closer concurrency, injects Hermes Brain &amp; nightly winning objections, and prepares every live transfer.
+                              </p>
+                            </div>
+                            <span className="rounded-md border border-[#222222] bg-[#050505] px-2 py-1 font-mono text-[10px] text-white">
+                              {hermesSynced ? "Hermes Strategy Synced" : "Master Learning Flywheel"}
+                            </span>
+                          </div>
+                          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 text-[11px]">
+                            <div className="rounded-lg border border-[#222222] bg-[#050505] p-3">
+                              <div className="text-[#A1A1AA]">CSV/List Auto-Diagnosis</div>
+                              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-white">{csvDiag.projectedDailyTransfers.toLocaleString()} transfers/day</div>
+                              <div className="mt-1 text-[#A1A1AA]">{csvDiag.leadCount.toLocaleString()} leads · {csvDiag.activeLines} lines × 60 × 0.08 = {csvDiag.projectedDailyDials.toLocaleString()} dials/day</div>
+                            </div>
+                            <div className="rounded-lg border border-[#222222] bg-[#050505] p-3">
+                              <div className="text-[#A1A1AA]">Recommended Human Closers</div>
+                              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-white">{csvDiag.recommendedHumanClosers} seats</div>
+                              <div className="mt-1 text-[#A1A1AA]">Closer Concurrency Governor: {csvDiag.governorStatus} ({csvDiag.concurrencyUtilizationPct}%) to prevent stalls.</div>
+                            </div>
+                            <div className="rounded-lg border border-[#222222] bg-[#050505] p-3">
+                              <div className="text-[#A1A1AA]">Nightly &amp; Hermes Winning Objections</div>
+                              <div className="mt-1 space-y-1 text-white">
+                                {(winningScripts.length ? winningScripts : [{ objection_pattern: "Rate/ROI concern", rebuttal_script: "Aged lead recovery delivers 8% live warm transfers at $45–$50 each with 10 free transfers upfront." }]).map((s, i) => (
+                                  <div key={i} className="line-clamp-2">• {(s.objection_pattern || "Objection")}: {(s.rebuttal_script || "").slice(0, 95)}</div>
+                                ))}
+                              </div>
+                              <div className="mt-1 text-[#A1A1AA]">Injected to drive win-back conversion past 8%–12%+.</div>
+                            </div>
+                            <div className="rounded-lg border border-[#222222] bg-[#050505] p-3">
+                              <div className="text-[#A1A1AA]">3-Second Closer Whisper Dossier</div>
+                              <div className="mt-1 text-white">Generated before every live transfer (qualified billing on &gt;20s closer talk-time) so closers bind maximum carrier policies.</div>
+                            </div>
+                          </div>
+                          {transfer10Pitch ? (
+                            <div className="mt-3 rounded-lg border border-[#222222] bg-[#050505] p-3 text-[11px] text-white">
+                              <strong>Transfer #10 AI Call + WhatsApp Upgrade:</strong> {transfer10Pitch}
+                            </div>
+                          ) : null}
+                        </section>
+                      );
+                    })()}
+
                     <AnalyticsAndReportSection agency={agency} />
                   </section>
                 ) : null}
               </main>
 
               {/* Right vertical rail */}
-              <aside className="w-full shrink-0 border-t border-[#222222] bg-[#050505] p-4 xl:w-[360px] xl:border-t-0">
-                <div className="mb-3">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#A1A1AA]">
-                    Live WhatsApp Hot Deal Cards
-                  </p>
-                  <h2 className="text-sm font-semibold text-white">Real-time transfer stream</h2>
+              <aside className="flex w-full shrink-0 flex-col gap-4 border-t border-[#222222] bg-[#050505] p-4 xl:w-[360px] xl:border-t-0">
+                <div>
+                  <div className="mb-3">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#A1A1AA]">
+                      Live WhatsApp Hot Deal Cards
+                    </p>
+                    <h2 className="text-sm font-semibold text-white">Real-time transfer stream</h2>
+                  </div>
+                  <div className="space-y-2 overflow-y-auto xl:max-h-72">
+                    {hotDealCards.length === 0 ? (
+                      <div className="rounded-xl border border-[#222222] bg-[#0E0E10] p-3 text-[11px] text-[#A1A1AA]">
+                        No hot deal cards yet. Qualified warm bridges (&gt;20s) will appear here instantly via WhatsApp/SMS/Email alerts.
+                      </div>
+                    ) : (
+                      hotDealCards.map((item) => {
+                        const maskedPhone = item.prospect_phone
+                          ? item.prospect_phone.replace(/\d(?=\d{4})/g, "*")
+                          : "(***) ***-****";
+                        const intentSummary =
+                          item.new_plan_interest ||
+                          item.prospect_expectation ||
+                          item.previous_plan ||
+                          "Qualified warm transfer ready for closer follow-up.";
+                        return (
+                          <article
+                            key={item.id}
+                            className="rounded-xl border border-[#222222] bg-[#0E0E10] p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-white">
+                                <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+                                WhatsApp Hot Deal
+                              </span>
+                              <span className="font-mono text-[10px] text-[#A1A1AA]">{item.status}</span>
+                            </div>
+                            <div className="mt-1 text-sm font-semibold text-white">
+                              {maskPersonName(item.prospect_name || "Policyholder")}
+                            </div>
+                            <div className="mt-0.5 font-mono text-[11px] text-[#A1A1AA]">{maskedPhone}</div>
+                            <p className="mt-1 line-clamp-2 text-[11px] text-[#A1A1AA]">{intentSummary}</p>
+                          </article>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
-                <div className="space-y-2 overflow-y-auto xl:max-h-[calc(100vh-24rem)]">
-                  {hotDealCards.length === 0 ? (
-                    <div className="rounded-xl border border-[#222222] bg-[#0E0E10] p-3 text-[11px] text-[#A1A1AA]">
-                      No hot deal cards yet. Qualified warm bridges (&gt;20s) will appear here instantly via WhatsApp/SMS/Email alerts.
-                    </div>
-                  ) : (
-                    hotDealCards.map((item) => {
-                      const maskedPhone = item.prospect_phone
-                        ? item.prospect_phone.replace(/\d(?=\d{4})/g, "*")
-                        : "(***) ***-****";
-                      const intentSummary =
-                        item.new_plan_interest ||
-                        item.prospect_expectation ||
-                        item.previous_plan ||
-                        "Qualified warm transfer ready for closer follow-up.";
-                      return (
-                        <article
-                          key={item.id}
-                          className="rounded-xl border border-[#222222] bg-[#0E0E10] p-3"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-white">
-                              <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-                              WhatsApp Hot Deal
-                            </span>
-                            <span className="font-mono text-[10px] text-[#A1A1AA]">{item.status}</span>
-                          </div>
-                          <div className="mt-1 text-sm font-semibold text-white">
-                            {maskPersonName(item.prospect_name || "Policyholder")}
-                          </div>
-                          <div className="mt-0.5 font-mono text-[11px] text-[#A1A1AA]">{maskedPhone}</div>
-                          <p className="mt-1 line-clamp-2 text-[11px] text-[#A1A1AA]">{intentSummary}</p>
-                        </article>
-                      );
-                    })
-                  )}
-                </div>
+
+                <ClientCompanion
+                  agencyName={agency.agency_name || "Your Agency"}
+                  calls={agency.calls_made}
+                  transfers={agency.transfers}
+                  queued={leads.length}
+                  script={agency.knowledge || ""}
+                />
               </aside>
             </div>
-
-            {/* Bottom 3 bento tiles */}
-            <section className="grid grid-cols-1 gap-3 border-t border-[#222222] p-4 md:grid-cols-3">
-              <div className="rounded-xl border border-[#222222] bg-[#0E0E10] p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                    Lines &amp; Capacity
-                  </h3>
-                  <span className="font-mono text-[10px] text-[#A1A1AA]">10-1,000</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={1000}
-                  step={10}
-                  value={bentoLines}
-                  onChange={(e) => setBentoLines(Number(e.target.value))}
-                  className="w-full accent-white"
-                  aria-label="Self-serve line capacity"
-                />
-                <div className="mt-2 flex items-center justify-between font-mono text-xs">
-                  <span className="text-white">{bentoLines} lines</span>
-                  <span className="text-[#A1A1AA]">60 calls/line/day</span>
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
-                  <div className="rounded-lg border border-[#222222] bg-[#050505] p-2">
-                    <div className="text-[#A1A1AA]">Dials/Day</div>
-                    <div className="font-mono text-sm font-semibold text-white">
-                      {bentoDialsPerDay.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-[#222222] bg-[#050505] p-2">
-                    <div className="text-[#A1A1AA]">Transfers/Day (8%)</div>
-                    <div className="font-mono text-sm font-semibold text-white">
-                      {bentoTransfersPerDay.toLocaleString()}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-[#222222] bg-[#0E0E10] p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                    Whop Wallet &amp; Volume Tiers
-                  </h3>
-                  <Wallet className="h-4 w-4 text-[#A1A1AA]" />
-                </div>
-                <p className="text-[11px] text-[#A1A1AA]">
-                  Custom deposit (min $500, partial unlock). Cleared: ${clearedBalance.toLocaleString()}.
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span
-                    className={cn(
-                      "rounded-md border px-2 py-1 font-mono text-[10px]",
-                      bentoLines >= 100
-                        ? "border-white bg-white text-[#050505]"
-                        : "border-[#222222] bg-[#050505] text-[#A1A1AA]",
-                    )}
-                  >
-                    $47.50 @ 100 lines
-                  </span>
-                  <span
-                    className={cn(
-                      "rounded-md border px-2 py-1 font-mono text-[10px]",
-                      bentoLines >= 1000
-                        ? "border-white bg-white text-[#050505]"
-                        : "border-[#222222] bg-[#050505] text-[#A1A1AA]",
-                    )}
-                  >
-                    $45 @ 1,000 lines
-                  </span>
-                  <span className="rounded-md border border-[#222222] bg-[#050505] px-2 py-1 font-mono text-[10px] text-[#A1A1AA]">
-                    $50 base
-                  </span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setTopUpOpen(true)}
-                  className="mt-3 w-full bg-white font-semibold text-[#050505] hover:bg-neutral-200"
-                >
-                  Fund Wallet / Custom Deposit
-                </Button>
-              </div>
-
-              <div className="rounded-xl border border-[#222222] bg-[#0E0E10] p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                    Autopilot &amp; Compliance Shield
-                  </h3>
-                  <ShieldCheck className="h-4 w-4 text-[#A1A1AA]" />
-                </div>
-                <div className="space-y-2 text-[11px]">
-                  <div className="flex items-center justify-between rounded-lg border border-[#222222] bg-[#050505] p-2">
-                    <span className="text-[#A1A1AA]">State Clock (8 AM-8 PM)</span>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-white">
-                      <span
-                        className={cn(
-                          "h-2 w-2 rounded-full",
-                          withinCallingWindow ? "bg-[#10B981]" : "bg-[#A1A1AA]",
-                        )}
-                      />
-                      {withinCallingWindow ? "Active" : "Outside Window"}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-lg border border-[#222222] bg-[#050505] p-2">
-                    <span className="text-[#A1A1AA]">Sunday Blackout</span>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-white">
-                      <span
-                        className={cn(
-                          "h-2 w-2 rounded-full",
-                          isSundayNow ? "bg-[#EF4444]" : "bg-[#10B981]",
-                        )}
-                      />
-                      {isSundayNow ? "ENFORCED (0 calls)" : "Clear"}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void save({ auto_calling: !hyperAggressive })}
-                    className={cn(
-                      "flex w-full items-center justify-between rounded-lg border p-2 text-left transition-colors",
-                      hyperAggressive
-                        ? "border-white bg-white font-semibold text-[#050505]"
-                        : "border-[#222222] bg-[#050505] text-white hover:bg-[#161618]",
-                    )}
-                  >
-                    <span>HYPER-AGGRESSIVE Autopilot</span>
-                    <span className="font-mono text-[10px] uppercase">{hyperAggressive ? "ON" : "OFF"}</span>
-                  </button>
-                  <div className="font-mono text-[10px] text-[#A1A1AA]">
-                    Dialing Mon-Sat 8:00 AM-8:00 PM local prospect time. Sunday blackout enforced.
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {(() => {
-              const clientSubAgent = (agency.agent_name || "Ava").trim() || "Ava";
-              if (/^(niko|niko master|niko master baritone)$/i.test(clientSubAgent)) return null;
-              const csvDiag = diagnoseCsvListCapacity({
-                leadCount: cleanUploadedLeadsCount,
-                activeLines: bentoLines,
-              });
-              const agencyRawScripts = (((agency as any).winning_scripts || (ext as any)?.winningScripts || (ext as any)?.winning_scripts || []) as Array<{ rebuttal_script?: string; objection_pattern?: string }>);
-              const persistedWinningScripts = (persistedMemory?.winningScripts ?? []).map((w) => ({
-                objection_pattern: w.niche || "Hermes Winning Script",
-                rebuttal_script: w.anonymizedTranscript || "",
-              }));
-              const persistedSkillScripts = (persistedMemory?.versionedSkills ?? []).map((skill) => ({
-                objection_pattern: skill.title,
-                rebuttal_script: skill.markdownContent,
-              }));
-              const mergedRawScripts = [
-                ...(hermesStrategy?.winningScripts ?? []),
-                ...persistedWinningScripts,
-                ...persistedSkillScripts,
-                ...agencyRawScripts,
-              ];
-              const winningScripts = pickNightlyWinningObjectionScripts(mergedRawScripts, 3);
-              const hermesSynced = Boolean(hermesStrategy || persistedMemory);
-              const transfer10Pitch = freeUsed >= 10 ? buildTransfer10ScalePitch({ agencyName: agency.agency_name || undefined }) : null;
-              return (
-                <section className="mx-4 mb-4 rounded-xl border border-[#222222] bg-[#0E0E10] p-4">
-                  <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#A1A1AA]">
-                        Proactive Client Co-Pilot · {clientSubAgent}
-                      </p>
-                      <p className="mt-1 text-xs text-[#A1A1AA]">
-                        Active guidance for Ava, James, Sophia, Marcus, Elena: diagnoses CSV lists, stabilizes closer concurrency, injects Hermes Brain &amp; nightly winning objections, and prepares every live transfer.
-                      </p>
-                    </div>
-                    <span className="rounded-md border border-[#222222] bg-[#050505] px-2 py-1 font-mono text-[10px] text-white">
-                      {hermesSynced ? "Hermes Strategy Synced" : "Master Learning Flywheel"}
-                    </span>
-                  </div>
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 text-[11px]">
-                    <div className="rounded-lg border border-[#222222] bg-[#050505] p-3">
-                      <div className="text-[#A1A1AA]">CSV/List Auto-Diagnosis</div>
-                      <div className="mt-1 font-mono text-sm font-semibold text-white">{csvDiag.projectedDailyTransfers.toLocaleString()} transfers/day</div>
-                      <div className="mt-1 text-[#A1A1AA]">{csvDiag.leadCount.toLocaleString()} leads · {csvDiag.activeLines} lines × 60 × 0.08 = {csvDiag.projectedDailyDials.toLocaleString()} dials/day</div>
-                    </div>
-                    <div className="rounded-lg border border-[#222222] bg-[#050505] p-3">
-                      <div className="text-[#A1A1AA]">Recommended Human Closers</div>
-                      <div className="mt-1 font-mono text-sm font-semibold text-white">{csvDiag.recommendedHumanClosers} seats</div>
-                      <div className="mt-1 text-[#A1A1AA]">Closer Concurrency Governor: {csvDiag.governorStatus} ({csvDiag.concurrencyUtilizationPct}%) to prevent stalls.</div>
-                    </div>
-                    <div className="rounded-lg border border-[#222222] bg-[#050505] p-3">
-                      <div className="text-[#A1A1AA]">Nightly &amp; Hermes Winning Objections</div>
-                      <div className="mt-1 space-y-1 text-white">
-                        {(winningScripts.length ? winningScripts : [{ objection_pattern: "Rate/ROI concern", rebuttal_script: "Aged lead recovery delivers 8% live warm transfers at $45–$50 each with 10 free transfers upfront." }]).map((s, i) => (
-                          <div key={i} className="line-clamp-2">• {(s.objection_pattern || "Objection")}: {(s.rebuttal_script || "").slice(0, 95)}</div>
-                        ))}
-                      </div>
-                      <div className="mt-1 text-[#A1A1AA]">Injected to drive win-back conversion past 8%–12%+.</div>
-                    </div>
-                    <div className="rounded-lg border border-[#222222] bg-[#050505] p-3">
-                      <div className="text-[#A1A1AA]">3-Second Closer Whisper Dossier</div>
-                      <div className="mt-1 text-white">Generated before every live transfer (qualified billing on &gt;20s closer talk-time) so closers bind maximum carrier policies.</div>
-                    </div>
-                  </div>
-                  {transfer10Pitch ? (
-                    <div className="mt-3 rounded-lg border border-[#222222] bg-[#050505] p-3 text-[11px] text-white">
-                      <strong>Transfer #10 AI Call + WhatsApp Upgrade:</strong> {transfer10Pitch}
-                    </div>
-                  ) : null}
-                </section>
-              );
-            })()}
           </div>
         </div>
       </div>

@@ -503,7 +503,7 @@ describe("4. HYPER-AGGRESSIVE Acquisition Mode", () => {
     },
   ];
 
-  it("activates 30-min multi-touch Email -> LinkedIn DM -> Social DM retargeting while enforcing Sunday blackout", () => {
+  it("activates 5-min multi-touch Email -> LinkedIn DM -> Social DM retargeting while enforcing Sunday blackout", () => {
     const cycle = buildAcquisitionCycle({
       operationMode: "hyper_aggressive",
       tier: "paid",
@@ -511,7 +511,7 @@ describe("4. HYPER-AGGRESSIVE Acquisition Mode", () => {
       demoBaseUrl: "https://niko-insurance.ai",
     });
     expect(cycle.targetProspects).toBe(250);
-    expect(cycle.retargetingWindowMinutes).toBe(30);
+    expect(cycle.retargetingWindowMinutes).toBe(5);
     expect(cycle.outboundCallsAllowed).toBe(false);
 
     const schedule = buildOutreachSchedule({
@@ -524,7 +524,7 @@ describe("4. HYPER-AGGRESSIVE Acquisition Mode", () => {
     expect(schedule.callingHoursLocal).toBe("08:00-20:00");
     expect(schedule.phoneCallsAllowed).toBe(false);
     expect(schedule.sundayPhoneBlackoutActive).toBe(true);
-    expect(schedule.retargetingDelayMinutes).toBe(30);
+    expect(schedule.retargetingDelayMinutes).toBe(5);
 
     const socialPlan = buildAutonomousSocialPlan({
       operationMode: "hyper_aggressive",
@@ -545,15 +545,15 @@ describe("4. HYPER-AGGRESSIVE Acquisition Mode", () => {
           email: "claire@adamsimo.com",
           linkedinHandle: "in/claire-adams",
           socialHandle: "@claire.insurance",
-          visitedInviteAt: "2026-11-23T13:25:00.000Z", // 35 minutes ago -> fires in HYPER-AGGRESSIVE
+          visitedInviteAt: "2026-11-23T13:52:00.000Z", // 8 minutes ago -> fires in Hyper Mode (5m)
           demoCallStarted: false,
         },
         {
-          prospectId: "p-10m",
+          prospectId: "p-2m",
           contactName: "Too Fresh",
           agencyName: "Fresh Agency",
           email: "fresh@agency.com",
-          openedEmailAt: "2026-11-23T13:50:00.000Z", // 10 minutes ago -> not yet 30m
+          openedEmailAt: "2026-11-23T13:58:00.000Z", // 2 minutes ago -> not yet 5m
           demoCallStarted: false,
         },
       ],
@@ -565,13 +565,13 @@ describe("4. HYPER-AGGRESSIVE Acquisition Mode", () => {
     expect(retargets).toHaveLength(1);
     expect(retargets[0]).toMatchObject({
       prospectId: "p-35m",
-      triggerReason: "invite_visit_no_call_30m",
+      triggerReason: "invite_visit_no_call_5m",
       channels: ["email", "linkedin", "social_dm"],
     });
     expect(retargets[0]?.sequenceSteps).toEqual([
       "Email (0m)",
-      "LinkedIn DM (+10m)",
-      "Social Comment/DM (+20m)",
+      "LinkedIn DM (+2m)",
+      "Social Comment/DM (+5m)",
     ]);
   });
 
@@ -682,7 +682,7 @@ describe("4. HYPER-AGGRESSIVE Acquisition Mode", () => {
       />,
     );
 
-    const hyperBtn = screen.getByRole("button", { name: /HYPER-AGGRESSIVE/i });
+    const hyperBtn = screen.getByRole("button", { name: /Hyper Mode/i });
     fireEvent.click(hyperBtn);
 
     await waitFor(() => {

@@ -266,8 +266,8 @@ export class AdminHubErrorBoundary extends Component<
 
 function normalizeAutopilotModeInput(value: unknown): "comfort" | "aggressive_scale" | "hyper_aggressive" {
   const v = String(value ?? "").trim().toLowerCase();
-  if (v === "comfort") return "comfort";
-  if (v === "aggressive" || v === "aggressive_scale" || v === "aggressive-scaling") return "aggressive_scale";
+  if (v === "comfort" || v === "basic") return "comfort";
+  if (v === "aggressive" || v === "aggressive_scale" || v === "aggressive-scaling") return "hyper_aggressive";
   if (v === "hyper" || v === "hyper_aggressive" || v === "hyper-aggressive") return "hyper_aggressive";
   return "hyper_aggressive";
 }
@@ -745,13 +745,21 @@ function EnterpriseAdmin() {
     };
   }, [effectiveAutopilotMode]);
 
-  const [capacityLines, setCapacityLines] = useState(100);
   const totalFleetLines = useMemo(
     () => (deckData?.fleet ?? []).reduce((sum, a) => sum + (a.activeLines || 0), 0),
     [deckData],
   );
-  const dialsPerDay = capacityLines * 60;
-  const transfersPerDay = Math.round(dialsPerDay * 0.08);
+  const totalLiveTransfersToday = useMemo(
+    () => (deckData?.fleet ?? []).reduce((sum, a) => sum + Number(a.transfers ?? 0), 0),
+    [deckData],
+  );
+  const totalSettledRevenueUsd = useMemo(() => {
+    const fleetCleared = (deckData?.fleet ?? []).reduce((sum, a) => sum + Number(a.clearedBalance ?? 0), 0);
+    const clearedSettlements = (deckData?.settlements ?? [])
+      .filter((s) => s.status === "cleared" || s.status === "approved")
+      .reduce((sum, s) => sum + Number(s.amount ?? 0), 0);
+    return Math.max(fleetCleared, clearedSettlements);
+  }, [deckData]);
   const complianceNow = useMemo(() => {
     const isSunday = new Date().getDay() === 0;
     const hour = new Date().getHours();
@@ -847,7 +855,7 @@ function EnterpriseAdmin() {
                           {autopilot?.operationMode === "hyper_aggressive" ||
                           autopilot?.operationMode === "aggressive_scale"
                             ? "Running initial discovery & compliance sweep..."
-                            : "Switch to Aggressive or Hyper mode to activate the 20s hunter heartbeat."}
+                            : "Switch to Hyper mode to activate the 20s hunter heartbeat."}
                         </p>
                       ) : (
                         hunterFeedEvents.slice(0, 8).map((evt) => (
@@ -1202,7 +1210,7 @@ function EnterpriseAdmin() {
               </div>
               <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] tabular-nums">
                 <span className="bento-pill px-3 py-1">
-                  Lines {(totalFleetLines || capacityLines).toLocaleString()}
+                  Fleet Lines {totalFleetLines.toLocaleString()}
                 </span>
                 <span className="bento-pill inline-flex items-center gap-1.5 px-3 py-1">
                   Window{" "}
@@ -1218,11 +1226,7 @@ function EnterpriseAdmin() {
                 </span>
                 <span className="bento-pill px-3 py-1">
                   Mode:{" "}
-                  {effectiveAutopilotMode === "hyper_aggressive"
-                    ? "HYPER"
-                    : effectiveAutopilotMode === "aggressive_scale"
-                      ? "AGGRESSIVE"
-                      : "COMFORT"}
+                  {effectiveAutopilotMode === "comfort" ? "BASIC" : "HYPER"}
                 </span>
                 <span className="bento-pill inline-flex items-center gap-1.5 px-3 py-1 text-white">
                   <span className="h-2 w-2 rounded-full bg-[#10B981]" />
@@ -1330,36 +1334,28 @@ function EnterpriseAdmin() {
                       <div className="rounded-xl border border-[#222222] bg-[#050505] p-3.5">
                         <div className="mb-2 flex items-center justify-between">
                           <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                            Lines &amp; Capacity
+                            Global Fleet Telemetry
                           </h3>
-                          <span className="font-mono text-[10px] text-[#A1A1AA]">10-1,000</span>
+                          <Activity className="h-4 w-4 text-[#A1A1AA]" />
                         </div>
-                        <input
-                          type="range"
-                          min={10}
-                          max={1000}
-                          step={10}
-                          value={capacityLines}
-                          onChange={(e) => setCapacityLines(Number(e.target.value))}
-                          className="w-full accent-white"
-                          aria-label="Self-serve line capacity"
-                        />
-                        <div className="mt-2 flex items-center justify-between font-mono text-xs">
-                          <span className="text-white">{capacityLines} lines</span>
-                          <span className="text-[#A1A1AA]">60 calls/line/day</span>
-                        </div>
-                        <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
-                          <div className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2">
-                            <div className="text-[#A1A1AA]">Dials/Day</div>
-                            <div className="font-mono text-sm font-semibold text-white">
-                              {dialsPerDay.toLocaleString()}
-                            </div>
+                        <div className="space-y-2 text-[11px] font-mono tabular-nums">
+                          <div className="flex items-center justify-between rounded-lg border border-[#222222] bg-[#0E0E10] px-2.5 py-2">
+                            <span className="text-[#A1A1AA]">Subscribed Client Lines</span>
+                            <span className="text-sm font-semibold text-white">
+                              {totalFleetLines.toLocaleString()}
+                            </span>
                           </div>
-                          <div className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2">
-                            <div className="text-[#A1A1AA]">Transfers/Day</div>
-                            <div className="font-mono text-sm font-semibold text-white">
-                              {transfersPerDay.toLocaleString()}
-                            </div>
+                          <div className="flex items-center justify-between rounded-lg border border-[#222222] bg-[#0E0E10] px-2.5 py-2">
+                            <span className="text-[#A1A1AA]">Live Transfers Today</span>
+                            <span className="text-sm font-semibold text-white">
+                              {totalLiveTransfersToday.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between rounded-lg border border-[#222222] bg-[#0E0E10] px-2.5 py-2">
+                            <span className="text-[#A1A1AA]">Settled Revenue</span>
+                            <span className="text-sm font-semibold text-white">
+                              ${totalSettledRevenueUsd.toLocaleString()}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -1375,24 +1371,10 @@ function EnterpriseAdmin() {
                           Custom deposit (min $500, partial unlock floor).
                         </p>
                         <div className="mt-2.5 flex flex-wrap gap-1.5">
-                          <span
-                            className={cn(
-                              "rounded-md border px-2 py-0.5 font-mono text-[10px]",
-                              capacityLines >= 100
-                                ? "border-white bg-white font-semibold text-[#050505]"
-                                : "border-[#222222] bg-[#0E0E10] text-[#A1A1AA]",
-                            )}
-                          >
+                          <span className="rounded-md border border-[#222222] bg-[#0E0E10] px-2 py-0.5 font-mono text-[10px] text-white">
                             $47.50 @ 100
                           </span>
-                          <span
-                            className={cn(
-                              "rounded-md border px-2 py-0.5 font-mono text-[10px]",
-                              capacityLines >= 1000
-                                ? "border-white bg-white font-semibold text-[#050505]"
-                                : "border-[#222222] bg-[#0E0E10] text-[#A1A1AA]",
-                            )}
-                          >
+                          <span className="rounded-md border border-[#222222] bg-[#0E0E10] px-2 py-0.5 font-mono text-[10px] text-white">
                             $45 @ 1k
                           </span>
                           <span className="rounded-md border border-[#222222] bg-[#0E0E10] px-2 py-0.5 font-mono text-[10px] text-[#A1A1AA]">
@@ -1452,16 +1434,19 @@ function EnterpriseAdmin() {
                           <div
                             role="radiogroup"
                             aria-label="Autopilot mode"
-                            className="grid grid-cols-3 gap-1 rounded-full border border-[#222222] bg-[#0E0E10] p-1"
+                            className="grid grid-cols-2 gap-1 rounded-full border border-[#222222] bg-[#0E0E10] p-1"
                           >
                             {(
                               [
-                                { mode: "comfort", label: "Comfort" },
-                                { mode: "aggressive_scale", label: "Aggressive" },
+                                { mode: "comfort", label: "Basic" },
                                 { mode: "hyper_aggressive", label: "Hyper" },
                               ] as const
                             ).map((option) => {
-                              const selected = effectiveAutopilotMode === option.mode;
+                              const selected =
+                                option.mode === "comfort"
+                                  ? effectiveAutopilotMode === "comfort"
+                                  : effectiveAutopilotMode === "hyper_aggressive" ||
+                                    effectiveAutopilotMode === "aggressive_scale";
                               return (
                                 <button
                                   key={option.mode}
@@ -1486,7 +1471,9 @@ function EnterpriseAdmin() {
                             })}
                           </div>
                           <p className="font-mono text-[10px] text-[#A1A1AA]">
-                            Sunday blackout &amp; 8 AM-8 PM local clock enforced.
+                            {effectiveAutopilotMode === "comfort"
+                              ? "Basic: Safe warmup · 2h retarget · Sunday Blackout & 8 AM-8 PM local."
+                              : "Hyper: 60 dials/line/day · 8% target · 5m retarget · Sunday Blackout."}
                           </p>
                         </div>
                       </div>

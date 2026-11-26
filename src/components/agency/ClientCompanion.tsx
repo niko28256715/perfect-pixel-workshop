@@ -87,35 +87,50 @@ export function ClientCompanion({
   };
 
   return (
-    <section className="glass-card rounded-2xl p-4 shadow-xl" aria-label="Client companion">
-      <div className="mb-3 flex items-center justify-between border-b border-border pb-3">
+    <section
+      className="rounded-xl border border-[#222222] bg-[#0E0E10] p-4 text-white"
+      aria-label="Client companion"
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#222222] pb-3">
         <div className="flex items-center gap-2">
-          <div className="rounded-lg bg-primary/10 p-2 text-primary">
+          <div className="rounded-lg border border-[#222222] bg-[#050505] p-2 text-white">
             <Bot className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-foreground">Agency Desk Co-Pilot</h2>
-            <p className="text-[10px] text-muted-foreground">Agency workspace & strategy intake</p>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
+              Niko Desk Co-Pilot
+            </h2>
+            <p className="text-[10px] text-[#A1A1AA]">
+              Neutral workspace guide &amp; strategy intake
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex rounded-md border border-border p-0.5 text-[10px]">
+          <div className="flex rounded-md border border-[#222222] bg-[#050505] p-0.5 text-[10px]">
             <button
               type="button"
               onClick={() => setMode("chat")}
-              className={`rounded px-2 py-1 ${mode === "chat" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              className={`rounded px-2 py-1 font-medium transition-colors ${
+                mode === "chat"
+                  ? "bg-white text-[#050505]"
+                  : "text-[#A1A1AA] hover:text-white"
+              }`}
             >
               Chat
             </button>
             <button
               type="button"
               onClick={() => setMode("strategy")}
-              className={`rounded px-2 py-1 ${mode === "strategy" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              className={`rounded px-2 py-1 font-medium transition-colors ${
+                mode === "strategy"
+                  ? "bg-white text-[#050505]"
+                  : "text-[#A1A1AA] hover:text-white"
+              }`}
             >
               Submit Strategy
             </button>
           </div>
-          <span className="rounded-full border border-border px-2 py-1 text-[9px] font-mono text-muted-foreground">
+          <span className="rounded-md border border-[#222222] bg-[#050505] px-2 py-1 font-mono text-[9px] text-[#A1A1AA]">
             Neutral assistant voice
           </span>
         </div>
@@ -123,7 +138,7 @@ export function ClientCompanion({
 
       {mode === "chat" ? (
         <>
-          <div className="max-h-64 space-y-2 overflow-y-auto" aria-live="polite">
+          <div className="max-h-56 space-y-2 overflow-y-auto pr-1" aria-live="polite">
             {messages.map((message, index) => (
               <div
                 key={`${message.role}-${index}`}
@@ -132,8 +147,8 @@ export function ClientCompanion({
                 <div
                   className={`max-w-[90%] rounded-xl px-3 py-2 text-xs leading-relaxed ${
                     message.role === "user"
-                      ? "bg-primary/15 text-foreground"
-                      : "border border-border bg-background/60 text-muted-foreground"
+                      ? "border border-[#222222] bg-[#161618] text-white"
+                      : "border border-[#222222] bg-[#050505] text-[#A1A1AA]"
                   }`}
                 >
                   {message.text}
@@ -142,7 +157,7 @@ export function ClientCompanion({
                       type="button"
                       aria-label="Play companion response"
                       onClick={() => void playAssistantVoice(message.text)}
-                      className="ml-2 inline-flex align-middle text-primary hover:text-accent"
+                      className="ml-2 inline-flex align-middle text-white hover:text-[#A1A1AA]"
                     >
                       <Volume2 className="h-3.5 w-3.5" />
                     </button>
@@ -157,12 +172,12 @@ export function ClientCompanion({
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Ask about stats or the script…"
               aria-label="Ask the companion"
-              className="h-9 text-xs"
+              className="h-9 border-[#222222] bg-[#050505] text-xs text-white placeholder:text-[#A1A1AA]"
             />
             <Button
               type="submit"
               size="icon"
-              className="h-9 w-9 shrink-0"
+              className="h-9 w-9 shrink-0 bg-white text-[#050505] hover:bg-neutral-200"
               aria-label="Send message"
             >
               <Send className="h-4 w-4" />
@@ -171,8 +186,8 @@ export function ClientCompanion({
         </>
       ) : (
         <form onSubmit={submitStrategy} className="space-y-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-            <Lightbulb className="h-3.5 w-3.5 text-primary" />
+          <div className="flex items-center gap-1.5 text-xs font-medium text-white">
+            <Lightbulb className="h-3.5 w-3.5 text-white" />
             Submit Carrier Note or Strategy Requirement to Super-Admin
           </div>
           <Input
@@ -180,14 +195,14 @@ export function ClientCompanion({
             placeholder="Strategy Title (e.g. Mutual of Omaha Term Rate Exception)"
             value={propTitle}
             onChange={(e) => setPropTitle(e.target.value)}
-            className="text-xs"
+            className="border-[#222222] bg-[#050505] text-xs text-white placeholder:text-[#A1A1AA]"
           />
           <Textarea
             required
             placeholder="Detail / Carrier Notes / Objection Strategy..."
             value={propDetail}
             onChange={(e) => setPropDetail(e.target.value)}
-            className="text-xs h-20"
+            className="h-20 border-[#222222] bg-[#050505] text-xs text-white placeholder:text-[#A1A1AA]"
           />
           <div className="flex items-center justify-between gap-2">
             <select
@@ -202,7 +217,7 @@ export function ClientCompanion({
                     | "general",
                 )
               }
-              className="rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground"
+              className="rounded-md border border-[#222222] bg-[#050505] px-2 py-1.5 text-xs text-white"
             >
               <option value="general">General Strategy</option>
               <option value="rate_creep">Rate Creep & Renewal</option>
@@ -210,14 +225,18 @@ export function ClientCompanion({
               <option value="mileage_bridge">Mileage & Usage Bridge</option>
               <option value="compliance_audit">Compliance Audit Note</option>
             </select>
-            <Button type="submit" size="sm" className="text-xs">
+            <Button
+              type="submit"
+              size="sm"
+              className="bg-white text-xs font-semibold text-[#050505] hover:bg-neutral-200"
+            >
               Send to Admin Queue
             </Button>
           </div>
         </form>
       )}
 
-      <p className="mt-2 text-[10px] text-muted-foreground">
+      <p className="mt-2 text-[10px] text-[#A1A1AA]">
         Submitted strategies are reviewed live by Master Super-Admin.
       </p>
     </section>

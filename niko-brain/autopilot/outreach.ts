@@ -12,7 +12,7 @@ export const AGGRESSIVE_TOUCH_TARGETS = {
 export const HYPER_AGGRESSIVE_TOUCH_TARGETS = {
   minDailyTouches: 5_000,
   maxDailyTouches: 25_000,
-  retargetingDelayMs: 30 * 60 * 1_000, // 30 minutes
+  retargetingDelayMs: 5 * 60 * 1_000, // 5 minutes in Hyper mode
   concurrencyMultiplier: 2.5,
 } as const;
 
@@ -63,8 +63,8 @@ export interface BehavioralRetargetingAction {
   triggerReason:
     | "invite_visit_no_call_2h"
     | "email_open_no_call_2h"
-    | "invite_visit_no_call_30m"
-    | "email_open_no_call_30m";
+    | "invite_visit_no_call_5m"
+    | "email_open_no_call_5m";
   channels: ["email", "linkedin"] | ["email", "linkedin", "social_dm"];
   sequenceSteps?: string[];
   subject: string;
@@ -191,7 +191,7 @@ export function buildOutreachSchedule(input: {
     combinedDailyTouchCapacity,
     concurrencyMultiplier,
     acceleratedTouchCapacity,
-    retargetingDelayMinutes: isHyper ? 30 : 120,
+    retargetingDelayMinutes: isHyper ? 5 : 120,
     callingHoursLocal: "08:00-20:00",
     meetsAggressiveScaleTarget:
       (input.operationMode === "aggressive_scale" &&
@@ -207,8 +207,8 @@ export function buildOutreachSchedule(input: {
 
 /**
  * Behavioral Retargeting Webhook Evaluator:
- * - Standard Aggressive Scale: queues Email + LinkedIn after 2 hours without launching the live closer call.
- * - HYPER-AGGRESSIVE Mode: triggers 30-minute multi-touch sequence (Email -> LinkedIn DM -> Social Comment/DM).
+ * - Basic mode: queues Email + LinkedIn after 2 hours without launching the live closer call.
+ * - Hyper mode: triggers 5-minute multi-touch blitz (Email -> LinkedIn DM -> Social Comment/DM).
  */
 export function evaluateBehavioralRetargeting(
   events: BehavioralTouchEvent[],
@@ -236,8 +236,8 @@ export function evaluateBehavioralRetargeting(
 
     const triggerReason = isHyper
       ? visitStale
-        ? "invite_visit_no_call_30m"
-        : "email_open_no_call_30m"
+        ? "invite_visit_no_call_5m"
+        : "email_open_no_call_5m"
       : visitStale
         ? "invite_visit_no_call_2h"
         : "email_open_no_call_2h";
@@ -254,7 +254,7 @@ export function evaluateBehavioralRetargeting(
       channels: isHyper ? ["email", "linkedin", "social_dm"] : ["email", "linkedin"],
       ...(isHyper
         ? {
-            sequenceSteps: ["Email (0m)", "LinkedIn DM (+10m)", "Social Comment/DM (+20m)"],
+            sequenceSteps: ["Email (0m)", "LinkedIn DM (+2m)", "Social Comment/DM (+5m)"],
             socialDmBody: `Hey ${firstName}, dropped your private 10-free-transfer link for ${ev.agencyName} — hear the live closer calculate your daily transfer ROI in 3 min: ${inviteUrl}`,
           }
         : {}),

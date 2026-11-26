@@ -27,8 +27,10 @@ export const OPENAI_VOICES: Record<string, string> = {
   marcus: "sage",
   elena: "coral",
   assistant: "alloy",
+  closer: "fable",
   niko: "onyx",
   hermes: "echo",
+  growth_director: "echo",
 };
 
 export const ELEVENLABS_VOICES: Record<string, string> = {
@@ -38,8 +40,10 @@ export const ELEVENLABS_VOICES: Record<string, string> = {
   marcus: "ODq5zmih8GrVes37Dizd",
   elena: "MF3mGyEYCl7XYWbV9V6O",
   assistant: "AZnzlk1XvdvUeBnXmlld",
+  closer: "onwK4e9ZLuTAKqWW03F9",
   niko: "VR6AewLTigWG4xSOukaG",
   hermes: "TxGEqnHWrfWFTfGW9XjX",
+  growth_director: "TxGEqnHWrfWFTfGW9XjX",
 };
 
 const EASYVOICE_VOICES: Record<string, string> = {
@@ -49,19 +53,23 @@ const EASYVOICE_VOICES: Record<string, string> = {
   marcus: "am_michael",
   elena: "af_nicole",
   assistant: "af_sky",
+  closer: "am_adam",
   niko: "bm_george",
   hermes: "bm_daniel",
+  growth_director: "bm_daniel",
 };
 
 const VOICE_SPEEDS: Record<string, number> = {
-  james: 1.18,
-  sophia: 1.2,
-  ava: 1.22,
-  marcus: 1.0,
-  elena: 1.0,
+  james: 1.02,
+  sophia: 1.02,
+  ava: 1.02,
+  marcus: 1.02,
+  elena: 1.02,
+  closer: 1.02,
   assistant: 1.0,
   niko: 0.94,
   hermes: 1.05,
+  growth_director: 1.05,
 };
 
 export const GEMINI_VOICES: Record<string, string> = {
@@ -76,19 +84,25 @@ export const GEMINI_VOICES: Record<string, string> = {
   prospect: "Puck",
 };
 
-// Natural-language delivery direction: High-velocity life insurance closing (<400ms target)
+// Natural-language delivery direction: Persuasive Senior Closer inflection & distinct Admin/Growth profiles
 const GEMINI_STYLE: Record<string, string> = {
-  ava: "Say this with crisp high-energy conviction, rapid pacing, punchy and articulate, authoritative executive closer on life insurance review desk",
+  ava: "Say this with persuasive senior closer warmth, natural human inflection, crisp confidence, and smooth conversational rhythm",
   james:
-    "Say this with deep baritone senior underwriting authority, steady cadence, crisp and definitive, zero hesitation",
+    "Say this with warm baritone senior underwriting authority, persuasive natural inflection, steady conversational cadence, zero hesitation",
   sophia:
-    "Say this with clear strategic confidence, high articulation, empathetic yet direct family legacy protection consultant",
-  marcus: "Say this with a calm, neutral, concise client operations voice",
-  elena: "Say this with an empathetic, warm, and reassuring client voice",
+    "Say this with persuasive senior closer clarity, warm human inflection, empathetic yet direct family protection authority",
+  marcus:
+    "Say this with persuasive senior advisor confidence, warm human inflection, natural pacing and institutional poise",
+  elena:
+    "Say this with persuasive empathetic closer warmth, natural human inflection, reassuring and articulate delivery",
+  closer:
+    "Say this as an energetic, persuasive enterprise sales closer with warm human inflection and executive conviction",
   assistant: "Speak in a neutral, clear, non-sales in-app assistant voice",
   niko: "Say this with sharp executive director command, commanding and succinct, high-level operations authority",
   hermes:
-    "Say this with sharp executive director command, commanding and succinct, high-level operations authority",
+    "Say this with sharp, analytical growth director precision, clear executive urgency, distinct from master baritone",
+  growth_director:
+    "Say this with sharp, analytical growth director precision, clear executive urgency, distinct from master baritone",
   prospect:
     "Say this like an ordinary busy American customer answering their phone, casual and natural",
 };
@@ -122,9 +136,11 @@ export const generateNeuralVoice = createServerFn({ method: "POST" })
         "ava",
         "marcus",
         "elena",
+        "closer",
         "assistant",
         "niko",
         "hermes",
+        "growth_director",
         "prospect",
       ]),
       text: z.string().trim().min(1).max(4000),
@@ -133,7 +149,7 @@ export const generateNeuralVoice = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    if (data.voiceId === "niko" || data.voiceId === "hermes") {
+    if (data.voiceId === "niko" || data.voiceId === "hermes" || data.voiceId === "growth_director") {
       await assertAdmin(context);
     }
     const { voiceId, text } = data;

@@ -282,7 +282,7 @@ describe("Three Bug Fixes Regression Suite", () => {
     ).toBe(true);
   });
 
-  it("renders Client Closer Deck with 4 non-repeating views and 5 Client Outbound Voices w/ Preview (excluding Niko Master)", async () => {
+  it("renders Client Closer Deck with streamlined 3-step flow, 5 Client Outbound Voices w/ Preview (excluding Niko Master), and Niko Desk Co-Pilot", async () => {
     render(
       <AgencyWorkspace
         isAdminPreview
@@ -297,32 +297,33 @@ describe("Three Bug Fixes Regression Suite", () => {
       />,
     );
 
-    // View 1: Live Dialer & CSV Intake renders intake & PTT, NOT Agent Studio or Settings
+    // Step 1: CSV Upload + Auto DNC/TCPA Diagnostic & Niko Desk Co-Pilot neutral voice
     expect(await screen.findByText(/Zero-Touch Intake Pipeline/i)).toBeDefined();
-    expect(screen.queryByText(/5 Client Outbound Voices/i)).toBeNull();
-    expect(screen.queryByText(/Carrier SIP Trunk Endpoint URI/i)).toBeNull();
+    expect(screen.getByText(/Niko Desk Co-Pilot/i)).toBeDefined();
+    expect(screen.getByText(/Neutral assistant voice/i)).toBeDefined();
+    expect(screen.queryByText(/5 Client Outbound Voices · Primary/i)).toBeNull();
+    expect(screen.queryByText(/Carrier SIP Trunk URI/i)).toBeNull();
 
-    // Switch to View 2: Agent Studio: Chassis, 5 Voices & Script
-    fireEvent.click(screen.getByRole("button", { name: /2\. Agent Studio/i }));
+    // Switch to Step 2: Select 10-1,000 Lines & 1 Chassis (+ 5 Closer Voices + SIP/DIDs)
+    fireEvent.click(screen.getByRole("button", { name: /2\. Select 10–1,000 Lines & 1 Chassis/i }));
     expect(screen.queryByText(/Zero-Touch Intake Pipeline/i)).toBeNull();
+    expect(screen.getByText(/Lines & Capacity/i)).toBeDefined();
+    expect(screen.getByText(/Whop Wallet & Volume Tiers/i)).toBeDefined();
     expect(screen.getByText(/5 Client Outbound Voices · Primary/i)).toBeDefined();
     expect(screen.getByText(/Custom Objection & Underwriting Knowledge/i)).toBeDefined();
+    expect(screen.getByText(/Carrier SIP Trunk URI/i)).toBeDefined();
     // 5 compliant client voices w/ preview buttons (never Niko Master Baritone)
     for (const voice of ["Ava", "James", "Sophia", "Marcus", "Elena"]) {
       expect(screen.getByRole("button", { name: `Preview ${voice} voice` })).toBeDefined();
     }
     expect(screen.queryByText(/Niko Master Baritone/i)).toBeNull();
 
-    // Switch to View 3: SIP Trunk, DIDs & Alert Channels
-    fireEvent.click(screen.getByRole("button", { name: /3\. SIP Trunk/i }));
-    expect(screen.queryByText(/5 Client Outbound Voices · Primary/i)).toBeNull();
-    expect(screen.queryByText(/Zero-Touch Intake Pipeline/i)).toBeNull();
-    expect(screen.getByText(/Carrier SIP Trunk URI/i)).toBeDefined();
-
-    // Switch to View 4: Performance & EOD Statement
-    fireEvent.click(screen.getByRole("button", { name: /4\. Performance & EOD Statement/i }));
+    // Switch to Step 3: Launch Live Transfers
+    fireEvent.click(screen.getByRole("button", { name: /3\. Launch Live Transfers/i }));
     expect(screen.queryByText(/Zero-Touch Intake Pipeline/i)).toBeNull();
     expect(screen.queryByText(/5 Client Outbound Voices · Primary/i)).toBeNull();
+    expect(screen.getByText(/Autopilot & Compliance Shield/i)).toBeDefined();
+    expect(screen.getByText(/Hyper Autopilot Launch/i)).toBeDefined();
     expect(screen.getAllByText(/Live Transfer Feed/i).length).toBeGreaterThan(0);
   });
 });

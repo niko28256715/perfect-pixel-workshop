@@ -2,10 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAdminSecret, saveAdminSecretField, setAdminSecrets } from "@/lib/admin-vault";
 import {
+  CLOSER_VOICE,
   elevenLabsVoiceForProfile,
   getClientNeuralTtsKey,
   NIKO_PROFILE_VOICES,
   openAiVoiceForProfile,
+  VOICES,
 } from "@/lib/voices";
 import { ELEVENLABS_VOICES, GEMINI_VOICES, OPENAI_VOICES } from "@/lib/tts.functions";
 import { invokeNikoBrain } from "@/lib/niko-brain-client";
@@ -21,6 +23,7 @@ import {
 import { PLAN_LIMITS } from "@/lib/plans";
 import { scanLeadsForTcpaAndDnc } from "@/lib/tcpa-diagnostics";
 import {
+  classifyAgencyLeadSegment,
   extractLeadsAndCraftOutreach,
   runMarketingSubAgentCycle,
   stripCookieAndNavNoise,
@@ -85,13 +88,18 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
       apiKey: "el-test-eleven-vault",
     });
 
-    // Strict 4-tier voice profile routing
+    // Strict 4-tier voice profile routing + Senior Closer 1.02 pacing
     expect(NIKO_PROFILE_VOICES.admin_hermes).toBe("niko");
     expect(NIKO_PROFILE_VOICES.growth_analyst).toBe("hermes");
+    expect(NIKO_PROFILE_VOICES.growth_director).toBe("hermes");
     expect(NIKO_PROFILE_VOICES.demo_roleplay).toBe("assistant");
     expect(NIKO_PROFILE_VOICES.client_copilot).toBe("assistant");
+    expect(CLOSER_VOICE.rate).toBe(1.02);
+    for (const voiceKey of ["ava", "james", "sophia", "marcus", "elena"] as const) {
+      expect(VOICES[voiceKey].rate).toBe(1.02);
+    }
 
-    // All 9 ElevenLabs & OpenAI voice IDs across Admin, Sub-Agent, Closer, Co-Pilot, and 5 outbound agents are distinct
+    // All ElevenLabs & OpenAI voice IDs across Admin, Sub-Agent, Closer, Co-Pilot, and 5 outbound agents are distinct
     const profiles = [
       "admin_hermes",
       "growth_analyst",
@@ -108,6 +116,9 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
     const openAiIds = profiles.map((p) => openAiVoiceForProfile(p));
     expect(new Set(elevenIds).size).toBe(profiles.length);
     expect(new Set(openAiIds).size).toBe(profiles.length);
+    expect(elevenLabsVoiceForProfile("growth_director")).not.toBe(
+      elevenLabsVoiceForProfile("admin_hermes"),
+    );
 
     // Server TTS voice registry matches the exact 4-tier isolation
     expect(ELEVENLABS_VOICES.niko).toBe(elevenLabsVoiceForProfile("admin_hermes"));
@@ -211,6 +222,17 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
     });
     expect(onReload).toHaveBeenCalled();
 
+    // Inline niko_learning: directive bypasses disclaimers and immediately locks into agent_memory
+    fireEvent.change(input, {
+      target: {
+        value: "niko_learning: Always confirm beneficiary protection before quoting term pricing.",
+      },
+    });
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => {
+      expect(screen.getByText(/Learned & locked into permanent memory/i)).toBeDefined();
+    });
+
     const onApproveDeploy = vi.fn();
     render(
       <SystemMutationsPanel
@@ -303,15 +325,23 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
     expect(leadsOut[0]?.agencyName).toBe("Apex Final Expense Partners");
     expect(leadsOut[0]?.customHook).toContain("NIKO2026");
 
+    expect(classifyAgencyLeadSegment({ text: "Independent Solo Producer - Jordan Hale" }).segment).toBe("Solo Broker");
+    expect(classifyAgencyLeadSegment({ text: "Apex Final Expense Partners", activeLinesEstimate: 14 }).segment).toBe("Small Agency");
+    expect(classifyAgencyLeadSegment({ text: "National Liberty IMO Group", activeLinesEstimate: 100 }).segment).toBe("Large IMO/FMO");
+
     const cycle = runMarketingSubAgentCycle({
       mode: "hyper_aggressive",
       gmailConfigured: true,
       socialConfigured: true,
       prospectsCount: 50,
+      conversionsSettled: 1,
     });
     expect(cycle.gmailInboxesActive).toBe(11);
     expect(cycle.queuedEmails).toBe(11 * 45 * 4);
     expect(cycle.sipWaitlistTagged).toBe(4);
+    expect(cycle.segmentBreakdown.soloBrokers + cycle.segmentBreakdown.smallAgencies + cycle.segmentBreakdown.largeImos).toBe(50);
+    expect(cycle.escalatedToMasterBrain).toContain("+94741520966");
+    expect(cycle.escalatedToMasterBrain).toContain("$2,500");
 
     // 1,000-lead Apollo CSV scrub with DNC deduplication & NAIC warnings
     const csvBatch = Array.from({ length: 1_000 }, (_, idx) => ({

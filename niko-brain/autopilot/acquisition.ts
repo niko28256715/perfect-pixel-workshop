@@ -41,7 +41,7 @@ export function buildAcquisitionCycle(input: {
         : 0,
     dayOfWeek: input.dayOfWeek,
     outboundCallsAllowed: input.dayOfWeek !== 0,
-    retargetingWindowMinutes: hyper ? 30 : 120,
+    retargetingWindowMinutes: hyper ? 5 : 120,
     channels: aggressive ? ["email", "linkedin", "social", "discovery"] : [],
     demoUrl: demoUrl.toString(),
     requiresContactPermission: true,

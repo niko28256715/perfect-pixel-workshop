@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isSuperAdminEmail } from "./admin-identity";
 
 const conversationSchema = z.object({
-  mode: z.enum(["admin_hermes", "growth_analyst", "client_copilot", "demo_roleplay"]),
+  mode: z.enum(["admin_hermes", "growth_analyst", "growth_director", "client_copilot", "demo_roleplay"]),
   history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) })).max(40),
   message: z.string().trim().min(1).max(4000),
   context: z.string().max(10000).default(""),
@@ -21,7 +21,7 @@ export const authenticatedConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => conversationSchema.parse(data))
   .handler(async ({ data, context }) => {
-    if (data.mode === "admin_hermes" || data.mode === "growth_analyst") {
+    if (data.mode === "admin_hermes" || data.mode === "growth_analyst" || data.mode === "growth_director") {
       const { data: admin, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
       if (error || admin !== true || !isSuperAdminEmail(context.claims.email)) throw new Error("Admin access required.");
     }

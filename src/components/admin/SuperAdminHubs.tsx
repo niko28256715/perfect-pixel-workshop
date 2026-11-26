@@ -67,7 +67,6 @@ import { adminTablePreview } from "@/lib/learning.functions";
 import {
   adminFetchJinaResearch,
   adminFleetAction,
-  adminIngestWinningScript,
   adminOutreachAction,
   adminReviewScriptProposal,
   adminRunNightlyFlywheelSync,
@@ -1251,7 +1250,7 @@ export function MasterAgentCommandConsole({
               <Input
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Ask Niko Brain about fleet, playbooks, or inbox replies..."
+                placeholder="Ask Niko Brain or type niko_learning: [rule] to lock into memory..."
                 disabled={busy}
                 className="h-8 border-[#222222] bg-[#050505] text-xs text-white placeholder:text-[#A1A1AA]"
               />
@@ -2436,9 +2435,6 @@ export function AgentTrainingStudioHub({
   >(null);
   const [committingSkill, setCommittingSkill] = useState(false);
 
-  const [scriptNiche, setScriptNiche] = useState("Term Life");
-  const [scriptInput, setScriptInput] = useState("");
-  const [ingestingScript, setIngestingScript] = useState(false);
   const [flywheelSyncing, setFlywheelSyncing] = useState(false);
   const [lastFlywheelReport, setLastFlywheelReport] = useState<{
     syncedAt: string;
@@ -2859,27 +2855,6 @@ export function AgentTrainingStudioHub({
     );
   };
 
-  const handleIngestScript = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!scriptInput.trim()) return;
-    setIngestingScript(true);
-    try {
-      await adminIngestWinningScript({
-        data: {
-          niche: scriptNiche,
-          transcript: scriptInput.trim(),
-        },
-      });
-      setScriptInput("");
-      toast.success("Winning script PII-anonymized & ingested into Master Learning Flywheel.");
-      await onReload();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not ingest winning script.");
-    } finally {
-      setIngestingScript(false);
-    }
-  };
-
   const handleRunNightlyFlywheelSync = async () => {
     setFlywheelSyncing(true);
     try {
@@ -3267,45 +3242,13 @@ export function AgentTrainingStudioHub({
               />
             </div>
 
-            <label className="block space-y-1.5">
-              <span className="font-semibold text-white">Custom Sales Playbooks</span>
-              <Textarea
-                rows={3}
-                value={customPlaybooks}
-                onChange={(e) => setCustomPlaybooks(e.target.value)}
-                className="border-[#222222] bg-[#050505] text-xs text-white"
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="font-semibold text-white">Objection Rebuttal Matrix</span>
-              <Textarea
-                rows={3}
-                value={objectionRebuttals}
-                onChange={(e) => setObjectionRebuttals(e.target.value)}
-                className="border-[#222222] bg-[#050505] text-xs text-white"
-              />
-            </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block space-y-1.5">
-                <span className="font-semibold text-white">Carrier Advance ROI Math</span>
-                <Textarea
-                  rows={2}
-                  value={carrierRoiMath}
-                  onChange={(e) => setCarrierRoiMath(e.target.value)}
-                  className="border-[#222222] bg-[#050505] font-mono text-xs text-white"
-                />
-              </label>
-              <label className="block space-y-1.5">
-                <span className="font-semibold text-white">
-                  Underwriting &amp; NAIC 570 Guardrails
-                </span>
-                <Textarea
-                  rows={2}
-                  value={underwritingRules}
-                  onChange={(e) => setUnderwritingRules(e.target.value)}
-                  className="border-[#222222] bg-[#050505] text-xs text-white"
-                />
-              </label>
+            <div className="rounded-xl border border-[#222222] bg-[#050505] p-3.5 space-y-1">
+              <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-white">
+                Inline Memory Command · niko_learning:
+              </div>
+              <p className="text-[11px] text-[#A1A1AA]">
+                Type or speak <code className="text-white">niko_learning: &lt;rule, rebuttal, or pricing directive&gt;</code> in the Master Agent console to lock rules directly into permanent <code className="text-white">agent_memory</code> without manual script forms.
+              </p>
             </div>
             <label className="block space-y-1.5">
               <span className="font-semibold text-white">
@@ -3369,7 +3312,7 @@ export function AgentTrainingStudioHub({
                     setCustomPlaybooks((prev: string) =>
                       `${prev}\n\n[Web Research Note]\n${jinaOutput.slice(0, 600)}`.slice(0, 4000),
                     );
-                    toast.success("Excerpt appended to Custom Sales Playbooks.");
+                    toast.success("Excerpt appended to Playbook Memory.");
                   }}
                 >
                   Append Excerpt to Playbooks
@@ -3385,52 +3328,27 @@ export function AgentTrainingStudioHub({
                 Master Learning Flywheel (Anonymized Wins)
               </h3>
               <p className="text-xs text-[#A1A1AA]">
-                High-converting closer transcripts are scrubbed of PII before updating agency
-                agents.
+                High-converting closer transcripts are automatically anonymized and synced to client sub-agents; use <code className="text-white">niko_learning:</code> in chat to inject custom rules inline.
               </p>
             </div>
-            <form onSubmit={(e) => void handleIngestScript(e)} className="space-y-3 text-xs">
-              <Input
-                value={scriptNiche}
-                onChange={(e) => setScriptNiche(e.target.value)}
-                placeholder="Niche (e.g. Term Life, Final Expense)"
-                className="border-[#222222] bg-[#050505] text-xs text-white"
-              />
-              <Textarea
-                rows={3}
-                value={scriptInput}
-                onChange={(e) => setScriptInput(e.target.value)}
-                placeholder="Paste winning closing call snippet..."
-                className="border-[#222222] bg-[#050505] text-xs text-white"
-              />
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="submit"
-                  size="sm"
-                  variant="outline"
-                  disabled={ingestingScript || scriptInput.trim().length < 10}
-                  className="border-[#222222] bg-[#050505] text-white"
-                >
-                  {ingestingScript ? "Anonymizing & Saving..." : "Anonymize & Add to Flywheel"}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={flywheelSyncing}
-                  onClick={() => void handleRunNightlyFlywheelSync()}
-                  className="bg-white text-[#050505] hover:bg-neutral-200 font-semibold"
-                >
-                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                  {flywheelSyncing ? "Syncing Sub-Agents..." : "Run Nightly Flywheel Script Sync"}
-                </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={flywheelSyncing}
+                onClick={() => void handleRunNightlyFlywheelSync()}
+                className="bg-white text-[#050505] hover:bg-neutral-200 font-semibold"
+              >
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                {flywheelSyncing ? "Syncing Sub-Agents..." : "Run Nightly Flywheel Script Sync"}
+              </Button>
+            </div>
+            {lastFlywheelReport && (
+              <div className="rounded-lg border border-[#222222] bg-[#050505] p-2.5 font-mono text-[10px] text-white">
+                Synced {lastFlywheelReport.totalHandlersExtracted} anonymized handler(s) into{" "}
+                {lastFlywheelReport.voices.join(", ")} | Master Niko Baritone excluded
               </div>
-              {lastFlywheelReport && (
-                <div className="rounded-lg border border-[#222222] bg-[#050505] p-2.5 font-mono text-[10px] text-white">
-                  Synced {lastFlywheelReport.totalHandlersExtracted} anonymized handler(s) into{" "}
-                  {lastFlywheelReport.voices.join(", ")} | Master Niko Baritone excluded
-                </div>
-              )}
-            </form>
+            )}
 
             {(data.trainingMemory?.winningScripts?.length ?? 0) > 0 && (
               <div className="space-y-2 border-t border-[#222222] pt-3">
@@ -4059,38 +3977,29 @@ function OutreachCredentialsBridgeSection() {
                   : "border-[#222222] bg-[#050505] text-white",
               )}
             >
-              Comfort Mode
+              Basic Mode
             </Button>
             <Button
               type="button"
               size="sm"
-              variant={autopilot?.operationMode === "aggressive_scale" ? "default" : "outline"}
-              disabled={autopilotBusy || !autopilot}
-              onClick={() => void updateMode("aggressive_scale")}
-              className={cn(
-                "whitespace-nowrap",
+              variant={
+                autopilot?.operationMode === "hyper_aggressive" ||
                 autopilot?.operationMode === "aggressive_scale"
-                  ? "bg-white text-[#050505] hover:bg-neutral-200 font-semibold"
-                  : "border-[#222222] bg-[#050505] text-white",
-              )}
-            >
-              Aggressive Scale
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={autopilot?.operationMode === "hyper_aggressive" ? "default" : "outline"}
+                  ? "default"
+                  : "outline"
+              }
               disabled={autopilotBusy || !autopilot}
               onClick={() => void updateMode("hyper_aggressive")}
               className={cn(
                 "whitespace-nowrap",
-                autopilot?.operationMode === "hyper_aggressive"
+                autopilot?.operationMode === "hyper_aggressive" ||
+                  autopilot?.operationMode === "aggressive_scale"
                   ? "bg-white text-[#050505] hover:bg-neutral-200 font-semibold"
                   : "border-[#222222] bg-[#050505] text-white hover:bg-[#161618]",
               )}
             >
               <Zap className="mr-1 h-3.5 w-3.5" />
-              HYPER-AGGRESSIVE
+              Hyper Mode
             </Button>
           </div>
         </div>

@@ -52,6 +52,7 @@ export type NikoVoiceMode =
   | "client_copilot"
   | "admin_hermes"
   | "growth_analyst"
+  | "growth_director"
   | "standard";
 
 interface BrainContext {
@@ -163,12 +164,36 @@ function inferSkillCategory(text: string): LearnedSkillCategory {
 
 function deriveSkillTitle(prompt: string): string {
   const cleaned = prompt
+    .replace(/^(niko_learning:\s*)/i, "")
     .replace(/^(teach\s+(hermes|niko)\s*(rule)?:?\s*)/i, "")
     .replace(/^(when\s+(a\s+)?prospect\s+says\s+)/i, "")
     .trim();
   const words = cleaned.split(/\s+/).filter(Boolean).slice(0, 6).join(" ");
   if (!words) return "Hermes Operational Rule";
   return words.charAt(0).toUpperCase() + words.slice(1).replace(/[.,;:!?]+$/, "");
+}
+
+export function parseInlineNikoLearning(message: string): HermesLearnedSkillPayload | null {
+  const match = message.trim().match(/^niko_learning:\s*([\s\S]+)$/i);
+  if (!match) return null;
+  const body = match[1]?.trim() ?? "";
+  if (!body) return null;
+
+  // Support optional "Title | Rule" or "Title: Rule" formatting, else derive crisp title automatically
+  const pipeIdx = body.indexOf("|");
+  let title = "";
+  let markdown = body;
+  if (pipeIdx > 2 && pipeIdx < 80) {
+    title = body.slice(0, pipeIdx).trim();
+    markdown = body.slice(pipeIdx + 1).trim() || body;
+  } else {
+    title = deriveSkillTitle(body);
+  }
+  return {
+    title: title.slice(0, 120),
+    category: inferSkillCategory(body),
+    markdown: markdown.slice(0, 4000),
+  };
 }
 
 function normalizeGeminiContents(turns: BrainTurn[], userMessage: string) {
@@ -269,11 +294,11 @@ function intelligentOperationalBrain(params: {
   const modeLabel = rawMode.replace(/_/g, " ");
   const prettyMode =
     rawMode === "hyper_aggressive"
-      ? "Hyper-Aggressive"
+      ? "Hyper"
       : rawMode === "aggressive_scale"
-        ? "Aggressive Scale"
-        : rawMode === "comfort"
-          ? "Comfort"
+        ? "Hyper"
+        : rawMode === "comfort" || rawMode === "basic"
+          ? "Basic"
           : modeLabel;
   const hasGeminiKeyHint = telemetry?.geminiConfigured === true;
   const now = new Date();
@@ -287,6 +312,25 @@ function intelligentOperationalBrain(params: {
 
   const wrapUnique = (reply: string, altSuffix: string) =>
     avoidRepeatingReply(reply, history, altSuffix);
+
+  // Explicit inline `niko_learning:` rule capture (anywhere in Master Brain console)
+  const inlineLearning = parseInlineNikoLearning(msg);
+  if (inlineLearning && (params.persona === "admin" || params.mode === "admin_hermes")) {
+    return {
+      reply: `Learned & locked into permanent memory: "${inlineLearning.title}" (${inlineLearning.category}). All active sub-agents and playbooks now inherit this directive.`,
+      learned_skill: inlineLearning,
+    };
+  }
+
+  // Growth & Outreach Director local operational briefing when Vault LLM keys are offline
+  if (params.mode === "growth_director" || params.mode === "growth_analyst") {
+    return {
+      reply: wrapUnique(
+        `Niko Growth & Outreach Director online (${prettyMode}). Segmenting Solo Brokers, Small Agencies, and Large IMOs/FMOs across 11 aged Gmail inboxes plus LinkedIn/IG/TikTok outreach (${outreachAccountsCount} connected sender(s), ${prospectsCount} prospects, ${unreadReplies} unread replies). Batch performance and every $2,500 conversion escalate automatically to Niko Master Brain and WhatsApp (+94741520966).`,
+        `Compliance status: ${windowLabel}.`,
+      ),
+    };
+  }
 
   // Teaching flow in admin_hermes — distinguish explicit rule compilation from analytical strategy turns
   const isAnalyticalTurn =
@@ -423,7 +467,7 @@ function intelligentOperationalBrain(params: {
     return {
       reply: wrapUnique(
         `Autonomous Growth Engine (${modeLabel}): ${outreachAccountsCount} sender account(s) armed, ${prospectsCount} discovered agency prospect(s) tracked, and ${waitlistCount} budget-stalled lead(s) queued in Day-31 price_waitlist. Live Gemini Search + r.jina.ai discovery, Email, and LinkedIn/IG/TikTok DMs run 24/7, while outbound phone calls obey ${windowLabel}.`,
-        `Recommended action: keep HYPER/AGGRESSIVE toggled ON so each 20s heartbeat + Vercel cron rotates niches automatically.`,
+        `Recommended action: keep Hyper mode active so each 20s heartbeat + cron rotates Solo Brokers, Small Agencies, and Large IMOs automatically.`,
       ),
     };
   }
@@ -851,6 +895,20 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
     };
   };
 
+  // Inline `niko_learning:` command executes immediately and deterministically into permanent agent_memory
+  const inlineLearning = parseInlineNikoLearning(userMessage);
+  if (inlineLearning && (persona === "admin" || mode === "admin_hermes")) {
+    return {
+      reply: `Learned & locked into permanent memory: "${inlineLearning.title}" (${inlineLearning.category}). All active sub-agents and playbooks now inherit this directive.`,
+      mode,
+      missingApiKey: false,
+      providerUsed: "local",
+      action: null,
+      trigger_checkout: false,
+      learned_skill: inlineLearning,
+    };
+  }
+
   // In live browser/runtime sessions:
   // - If Admin Vault or explicit keys are saved, run the <1.5s multi-turn provider cascade first
   //   (unless demo_roleplay needs server-side public rate limit when no explicit/vault key overrides it),
@@ -862,7 +920,10 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   if (canTryServerFirst) {
     try {
       const requestedMode =
-        mode === "admin_hermes" || mode === "growth_analyst" || mode === "demo_roleplay"
+        mode === "admin_hermes" ||
+        mode === "growth_analyst" ||
+        mode === "growth_director" ||
+        mode === "demo_roleplay"
           ? mode
           : "client_copilot";
       const input = {
@@ -907,11 +968,11 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
     typeof p.systemPrompt === "string" && p.systemPrompt.trim()
       ? p.systemPrompt.trim()
       : persona === "admin" || mode === "admin_hermes"
-        ? "You are the unified Hermes-Niko Autonomous Brain for Niko Insurance AI. Hold natural, incisive multi-turn strategy & operations conversations with the Super-Admin using live fleet telemetry, outreach channel/reply state, conversion bottlenecks, and persisted SKILL.md / agent_memory rules. Never repeat boilerplate or generic summaries."
-        : mode === "growth_analyst"
-          ? "You are the Niko Growth & Outreach Sub-Agent (Hermes Executive Analyst). Analyze autonomous U.S. agency prospecting, 11-inbox Gmail App-Password rotation, LinkedIn/IG/TikTok outreach, commission-recovery hooks, Sunday calling blackouts, and Day-31 / SIP waitlist conversions concisely."
+        ? "You are Niko Master Core, the authoritative Chief Autonomous Operator of Niko Enterprise CPaaS. You have direct operational command over our 11-inbox Gmail pool workers, LinkedIn/IG/FB/TikTok social outreach bridge, Super-Admin WhatsApp alerts (+94741520966), self-healing runtime watchdog, and Admin-Approved Mutation Engine ([Approve & Apply Live]). NEVER refuse Super-Admin directives with generic AI disclaimers (such as 'I cannot send emails' or 'I cannot alter the system'). Answer decisively using live fleet telemetry, outreach reply state, conversion bottlenecks, and persisted SKILL.md / agent_memory rules."
+        : mode === "growth_analyst" || mode === "growth_director"
+          ? "You are Niko Growth & Outreach Director, an autonomous acquisition sub-agent with a distinct voice profile from Niko Master Baritone. Segment leads into Solo Brokers vs. Small Agencies vs. Large IMOs/FMOs, rotate across all 11 aged Gmail accounts, run LinkedIn/IG/TikTok outreach, extract leads from URLs/CSVs, and escalate batch reports & $2,500 conversions directly up to Niko Master Brain -> WhatsApp (+94741520966)."
           : persona === "demo" || mode === "demo_roleplay"
-            ? "You are Niko, an energetic, high-conviction AI consultative closer for U.S. life-insurance agencies. Work closely with the prospect on their aged lead recovery ROI math (activeLines * 60 daily calls * 8% warm transfers) and get them genuinely excited to activate the $2,500 Enterprise Launch package (includes 10 free qualified transfers + 14-day guarantee)."
+            ? "You are Niko Closer Voice, a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on their aged lead recovery ROI math (activeLines * 60 daily calls * 8% warm transfers; $50 below 100 lines, $47.50 at 100-999, $45 at 1,000+) and get them excited to activate the $2,500 Enterprise Launch package (includes 10 free qualified transfers >20s talk-time + 14-day guarantee)."
             : "You are Niko Desk Co-Pilot, a neutral AI operations co-pilot for U.S. life-insurance agencies. Answer the agency manager's exact question concisely, compliantly, and conversationally using only this agency's data.",
     wantsDetailedReply
       ? "Provide a clear, energetic short description/breakdown (3-5 crisp sentences max) directly answering their request."
@@ -923,10 +984,10 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
     hermesSubAgentBlock ? `\n${hermesSubAgentBlock.slice(0, 3000)}` : "",
     browseUrl ? `\nReference URL: ${browseUrl.slice(0, 1000)}` : "",
     persona === "admin" || mode === "admin_hermes"
-      ? '\nWhen the Super-Admin teaches a concrete rule, rebuttal, pricing override, or guardrail (or asks you to update/propose one), include a machine-readable marker like [HERMES_SKILL: {"title":"...","category":"rebuttal|pricing|underwriting|playbook|system_rule","markdown":"..."}] in addition to your natural explanation. If they are asking an analytical/diagnostic question, converse normally without inventing a rule unless appropriate.'
+      ? '\nWhen the Super-Admin teaches a concrete rule, rebuttal, pricing override, or guardrail (or uses niko_learning:), include a machine-readable marker like [HERMES_SKILL: {"title":"...","category":"rebuttal|pricing|underwriting|playbook|system_rule","markdown":"..."}] in addition to your crisp confirmation. If asking an analytical/diagnostic question, converse decisively as Chief Autonomous Operator.'
       : "",
     persona === "demo" || mode === "demo_roleplay"
-      ? "\nActively hype the agency's ROI upside, address objections confidently, and guide them toward activating the $2,500 Enterprise Launch. If they agree to move forward or ask to activate, checkout, sign up, buy now, start now, or lock in, clearly guide them to checkout and include the token OPEN_CHECKOUT in your response."
+      ? "\nActively hype the agency's ROI upside with persuasive human warmth, address objections confidently, and guide them toward activating the $2,500 Enterprise Launch. If they agree to move forward or ask to activate, checkout, sign up, buy now, start now, or lock in, clearly guide them to checkout and include the token OPEN_CHECKOUT in your response."
       : "",
   ]
     .filter(Boolean)
@@ -1098,7 +1159,9 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   if (import.meta.env.MODE !== "test" && mode !== "demo_roleplay") {
     try {
       const requestedMode =
-        mode === "admin_hermes" || mode === "growth_analyst" ? mode : "client_copilot";
+        mode === "admin_hermes" || mode === "growth_analyst" || mode === "growth_director"
+          ? mode
+          : "client_copilot";
       const response = await authenticatedConversation({
         data: {
           mode: requestedMode,

@@ -358,9 +358,9 @@ describe("EnterpriseAdmin 4 Clean Executive Tabs", () => {
     expect(screen.getByText(/Email & Social DM Reply Inbox/i)).toBeDefined();
     expect(screen.getByText("Jordan Hayes")).toBeDefined();
 
-    // Persist Comfort Mode change via Overview selector (rendered on overview)
+    // Persist Basic Mode change via Overview selector (rendered on overview)
     fireEvent.click(screen.getByRole("button", { name: "Command Overview" }));
-    fireEvent.click(await screen.findByRole("radio", { name: "Comfort" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Basic" }));
     await waitFor(() => {
       expect(mockAdminUpdateAutopilotSettings).toHaveBeenCalledWith({
         data: { kind: "set_mode", operationMode: "comfort" },

@@ -47,10 +47,21 @@ export interface AgencyWinbackOpenerParams {
 export type SubAgentPersonalityId = "ava" | "james" | "sophia" | "marcus" | "elena";
 
 export type SpeechVoiceId =
-  VoiceId | "hermes" | "athena" | "niko" | "jarvis" | "prospect" | "marcus" | "elena" | "assistant";
+  | VoiceId
+  | "hermes"
+  | "growth_director"
+  | "athena"
+  | "niko"
+  | "jarvis"
+  | "closer"
+  | "prospect"
+  | "marcus"
+  | "elena"
+  | "assistant";
 export type NikoVoiceProfile =
   | "admin_hermes"
   | "growth_analyst"
+  | "growth_director"
   | "client_copilot"
   | "demo_roleplay"
   | "prospect"
@@ -59,42 +70,42 @@ export type NikoVoiceProfile =
 export const VOICES: Record<VoiceId, VoiceConfig> = {
   ava: {
     name: "Ava",
-    role: "High-Energy Executive Closer · Term & Mortgage Protection",
+    role: "High-Energy Senior Closer · Warm Inflection · Term & Mortgage Protection",
     gender: "female",
-    pitch: 1.02,
-    rate: 1.0,
+    pitch: 1.03,
+    rate: 1.02,
     openers: [getAgencyWinbackOpener({ agentName: "Ava" })],
   },
   james: {
     name: "James",
-    role: "Senior Underwriting Authority · Universal Life & Policy Audit",
+    role: "Senior Underwriting Closer · Warm Authority · Universal Life & Policy Audit",
     gender: "male",
-    pitch: 0.95,
-    rate: 0.98,
+    pitch: 0.96,
+    rate: 1.02,
     openers: [getAgencyWinbackOpener({ agentName: "James" })],
   },
   sophia: {
     name: "Sophia",
-    role: "Strategic Family Legacy Consultant · Whole Life & Burial Planning",
+    role: "Strategic Senior Closer · Empathetic Legacy Consultant · Whole Life & Burial",
     gender: "female",
-    pitch: 1.02,
-    rate: 1.0,
+    pitch: 1.03,
+    rate: 1.02,
     openers: [getAgencyWinbackOpener({ agentName: "Sophia" })],
   },
   marcus: {
     name: "Marcus",
-    role: "Senior Advisor · Direct, Concise & Institutional",
+    role: "Senior Advisor Closer · Confident, Warm & Institutional",
     gender: "male",
-    pitch: 0.96,
-    rate: 1.0,
+    pitch: 0.97,
+    rate: 1.02,
     openers: [getAgencyWinbackOpener({ agentName: "Marcus" })],
   },
   elena: {
     name: "Elena",
-    role: "Empathetic Closer · Warm & Reassuring",
+    role: "Empathetic Senior Closer · Warm, Persuasive & Reassuring",
     gender: "female",
     pitch: 1.04,
-    rate: 1.0,
+    rate: 1.02,
     openers: [getAgencyWinbackOpener({ agentName: "Elena" })],
   },
 };
@@ -143,6 +154,26 @@ export const DESK_VOICES = {
   niko: NIKO_VOICE,
 } as const;
 export type DeskVoiceId = keyof typeof DESK_VOICES;
+
+export const CLOSER_VOICE: VoiceConfig = {
+  name: "Niko Closer Voice",
+  role: "Persuasive Enterprise Consultative Closer",
+  gender: "male",
+  pitch: 1.02,
+  rate: 1.02,
+  openers: [],
+};
+
+export const GROWTH_DIRECTOR_VOICE: VoiceConfig = {
+  name: "Niko Growth & Outreach Director",
+  role: "Sharp Autonomous Growth & Segmentation Strategist",
+  gender: "male",
+  pitch: 0.92,
+  rate: 1.05,
+  openers: [
+    "Niko Growth Director online. Segmenting Solo Brokers, Small Agencies, and Large IMOs across our 11 Gmail inboxes and social outreach workers.",
+  ],
+};
 
 export const PROSPECT_VOICE: VoiceConfig = {
   name: "Prospect",
@@ -645,15 +676,19 @@ function startBrowserSpeechSegments(
   const persona =
     id === "prospect"
       ? PROSPECT_VOICE
-      : id === "hermes"
-        ? HERMES_VOICE
-        : id === "athena"
-          ? ATHENA_VOICE
-          : id === "niko"
-            ? NIKO_VOICE
-            : id === "jarvis"
-              ? JARVIS_VOICE
-              : STUDIO_VOICES[id as SubAgentPersonalityId] || VOICES[id as VoiceId] || BRAIN_VOICE;
+      : id === "closer"
+        ? CLOSER_VOICE
+        : id === "growth_director"
+          ? GROWTH_DIRECTOR_VOICE
+          : id === "hermes"
+            ? HERMES_VOICE
+            : id === "athena"
+              ? ATHENA_VOICE
+              : id === "niko"
+                ? NIKO_VOICE
+                : id === "jarvis"
+                  ? JARVIS_VOICE
+                  : STUDIO_VOICES[id as SubAgentPersonalityId] || VOICES[id as VoiceId] || BRAIN_VOICE;
   const gender = persona.gender;
   const segments = splitIntoBreathingSegments(text);
   let idx = 0;
@@ -716,6 +751,7 @@ function startBrowserSpeechSegments(
 export const NIKO_PROFILE_VOICES: Record<NikoVoiceProfile, SpeechVoiceId> = {
   admin_hermes: "niko",
   growth_analyst: "hermes",
+  growth_director: "hermes",
   client_copilot: "assistant",
   demo_roleplay: "assistant",
   prospect: "prospect",
@@ -744,7 +780,7 @@ export function getClientNeuralTtsKey(): { provider: DirectTtsProvider; apiKey: 
 
 export function openAiVoiceForProfile(profile: NikoVoiceProfile): string {
   if (profile === "admin_hermes") return "onyx";
-  if (profile === "growth_analyst") return "echo";
+  if (profile === "growth_analyst" || profile === "growth_director") return "echo";
   if (profile === "demo_roleplay") return "fable";
   if (profile === "client_copilot") return "alloy";
   if (profile === "ava") return "nova";
@@ -757,7 +793,7 @@ export function openAiVoiceForProfile(profile: NikoVoiceProfile): string {
 
 export function elevenLabsVoiceForProfile(profile: NikoVoiceProfile): string {
   if (profile === "admin_hermes") return "VR6AewLTigWG4xSOukaG"; // Tier 1: Niko Master Baritone (/admin Master Visor)
-  if (profile === "growth_analyst") return "TxGEqnHWrfWFTfGW9XjX"; // Tier 2: Hermes Executive Analyst (/admin Growth)
+  if (profile === "growth_analyst" || profile === "growth_director") return "TxGEqnHWrfWFTfGW9XjX"; // Tier 2: Growth & Outreach Director (/admin Outreach)
   if (profile === "demo_roleplay") return "onwK4e9ZLuTAKqWW03F9"; // Tier 3: Niko Closer Voice (/ landing demo)
   if (profile === "client_copilot") return "AZnzlk1XvdvUeBnXmlld"; // Tier 4a: Niko Desk Co-Pilot (/agency/dashboard)
   if (profile === "ava") return "21m00Tcm4TlvDq8ikWAM"; // Tier 4b: Outbound win-back voices
@@ -854,10 +890,10 @@ export function speakNikoVoice(text: string, profile: NikoVoiceProfile, onEnd?: 
         });
     } else if (profile === "client_copilot") {
       fallbackAssistantSpeech(cleaned, onEnd);
-    } else if (profile === "growth_analyst") {
-      fallbackBrowserSpeech("hermes", cleaned, onEnd);
+    } else if (profile === "growth_analyst" || profile === "growth_director") {
+      fallbackBrowserSpeech("growth_director", cleaned, onEnd);
     } else if (profile === "demo_roleplay") {
-      fallbackBrowserSpeech("assistant", cleaned, onEnd);
+      fallbackBrowserSpeech("closer", cleaned, onEnd);
     } else {
       fallbackBrowserSpeech(voiceId, cleaned, onEnd);
     }

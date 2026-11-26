@@ -615,7 +615,7 @@ describe("Super-Admin Impersonation Bypass, Baritone Voice, Hermes Teaching & En
         onOptimisticDeckPatch={onPatch}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Comfort Mode/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Basic Mode/i }));
     expect(onPatch).toHaveBeenCalledTimes(2);
   });
 
@@ -696,6 +696,7 @@ describe("Super-Admin Impersonation Bypass, Baritone Voice, Hermes Teaching & En
       />,
     );
 
+    fireEvent.click(await screen.findByRole("button", { name: /3\. Launch Live Transfers/i }));
     expect(await screen.findByText(/Hermes Strategy Synced/i)).toBeDefined();
     expect(screen.getByText(/Verify 2026 rate lock discount/i)).toBeDefined();
   });
