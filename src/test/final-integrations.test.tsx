@@ -8,6 +8,7 @@ import {
   evaluateSecondChanceRecovery,
   generateCloserWhisperBrief,
 } from "@/lib/niko-engine";
+import { SUPER_ADMIN_EMAIL } from "@/lib/admin-identity";
 import { assertTenantOwnership, canAccessTenantRow, RLS_POLICY_MANIFEST } from "@/lib/tenant-rls";
 import { syncNightlyFlywheelScripts } from "../../niko-brain/cron/flywheel-sync";
 import { buildAcquisitionCycle } from "../../niko-brain/autopilot/acquisition";
@@ -103,23 +104,33 @@ afterEach(() => {
 });
 
 describe("1. Lemon Squeezy Webhook & Mid-Call Checkout Integration", () => {
-  it("configures lemonsqueezy-webhook with verify_jwt=false and aligns keys + Sentinel/Ava provisioning", () => {
-    const configToml = readFileSync(resolve(process.cwd(), "supabase/config.toml"), "utf-8");
-    expect(configToml).toContain("[functions.lemonsqueezy-webhook]");
-    expect(configToml).toContain("verify_jwt = false");
-
-    const webhookSrc = readFileSync(
-      resolve(process.cwd(), "supabase/functions/lemonsqueezy-webhook/index.ts"),
+  it("wires /api/public/lemonsqueezy-webhook POST handler and aligns Sentinel/Ava provisioning", () => {
+    const routeSrc = readFileSync(
+      resolve(process.cwd(), "src/routes/api/public/lemonsqueezy-webhook.ts"),
       "utf-8",
     );
-    expect(webhookSrc).toContain("LEMONSQUEEZY_WEBHOOK_SECRET");
-    expect(webhookSrc).toContain("niko_wallets_v1");
-    expect(webhookSrc).toContain("niko_locked_leads_queue_v1");
-    expect(webhookSrc).toContain("niko_settlement_requests_v1");
-    expect(webhookSrc).toContain('avatar: "sentinel"');
-    expect(webhookSrc).toContain('agent_voice: "Ava"');
-    expect(webhookSrc).toContain('caller_voices: ["ava"]');
-    expect(webhookSrc).toContain("free_quota: 10");
+    expect(routeSrc).toContain('createFileRoute("/api/public/lemonsqueezy-webhook")');
+    expect(routeSrc).toContain("POST:");
+    expect(routeSrc).toContain("LEMONSQUEEZY_WEBHOOK_SECRET");
+    expect(routeSrc).toContain("LEMONSQUEEZY_STORE_ID");
+    expect(routeSrc).toContain("LEMONSQUEEZY_SETUP_VARIANT_ID");
+    expect(routeSrc).toContain("LEMONSQUEEZY_WALLET_VARIANT_ID");
+    expect(routeSrc).toContain("isValidElevateSignature");
+    expect(routeSrc).toContain("validatePaidOrder");
+    expect(routeSrc).toContain("apply_verified_payment");
+
+    const migrationSql = readFileSync(
+      resolve(
+        process.cwd(),
+        "drizzle/migrations/0001_launch_identity_quota_and_payment_guards.sql",
+      ),
+      "utf-8",
+    );
+    expect(migrationSql).toContain("niko_wallets_v1");
+    expect(migrationSql).toContain("avatar='sentinel'");
+    expect(migrationSql).toContain("agent_voice='Ava'");
+    expect(migrationSql).toContain("caller_voices=ARRAY['ava']");
+    expect(migrationSql).toContain("free_quota=10");
   });
 
   it("parses action='OPEN_CHECKOUT' from invokeNikoBrain direct Gemini response", async () => {
@@ -232,7 +243,7 @@ describe("2. Strict Tenant RLS & Ownership Isolation", () => {
       canAccessTenantRow({
         ownerId: "tenant-a",
         actorUserId: "spoof-id",
-        actorEmail: "nkawindu0729@gmail.com",
+        actorEmail: SUPER_ADMIN_EMAIL,
         hasAdminRole: false,
       }),
     ).toBe(false);
@@ -242,7 +253,7 @@ describe("2. Strict Tenant RLS & Ownership Isolation", () => {
       canAccessTenantRow({
         ownerId: "tenant-a",
         actorUserId: "super-admin-uid",
-        actorEmail: "nkawindu0729@gmail.com",
+        actorEmail: SUPER_ADMIN_EMAIL,
         hasAdminRole: true,
       }),
     ).toBe(true);

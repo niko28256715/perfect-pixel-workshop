@@ -845,13 +845,22 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   };
 
   if (import.meta.env.MODE !== "test") {
-    const requestedMode = mode === "admin_hermes" || mode === "growth_analyst" || mode === "demo_roleplay" ? mode : "client_copilot";
-    const input = { mode: requestedMode, history: priorTurns.slice(-40), message: userMessage, context: contextInfo.text.slice(0, 10000), trainingMemory: trainingMemory.slice(0, 6000) };
-    const response = requestedMode === "demo_roleplay"
-      ? await landingConversation({ data: { ...input, mode: "demo_roleplay" } })
-      : await authenticatedConversation({ data: input });
-    const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });
-    return { reply: stripStructuredMarkers(response.reply), mode, missingApiKey: false, providerUsed: response.providerUsed as BrainReply["providerUsed"], ...checkout };
+    try {
+      const requestedMode = mode === "admin_hermes" || mode === "growth_analyst" || mode === "demo_roleplay" ? mode : "client_copilot";
+      const input = { mode: requestedMode, history: priorTurns.slice(-40), message: userMessage, context: contextInfo.text.slice(0, 10000), trainingMemory: trainingMemory.slice(0, 6000) };
+      const response = requestedMode === "demo_roleplay"
+        ? await landingConversation({ data: { ...input, mode: "demo_roleplay" } })
+        : await authenticatedConversation({ data: input });
+      const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });
+      return { reply: stripStructuredMarkers(response.reply), mode, missingApiKey: false, providerUsed: response.providerUsed as BrainReply["providerUsed"], ...checkout };
+    } catch (error) {
+      if (candidates.length === 0) {
+        return buildLocalBrainReply(true);
+      }
+      if (error instanceof Error && error.message !== "NO_AI_GATEWAY_KEY") {
+        // Proceed to client-configured fallback chain if available
+      }
+    }
   }
 
   if (candidates.length === 0) {

@@ -44,6 +44,9 @@ export async function completeConversation(input: Input) {
     return { reply, providerUsed: provider.provider };
   }
   // Keep the existing project's available managed model as the no-key service.
+  if (!process.env["LOVABLE_API_KEY"]?.trim()) {
+    throw new Error("NO_AI_GATEWAY_KEY");
+  }
   const response = await generateChatCompletion({ model: "openai/gpt-5.4-mini", messages, max_completion_tokens: 420, reasoning_effort: "none" });
   const reply = response.choices[0]?.message.content;
   if (typeof reply !== "string" || !reply.trim()) throw new Error("The AI service returned no reply.");
