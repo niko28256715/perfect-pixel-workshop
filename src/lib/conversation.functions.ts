@@ -1,0 +1,44 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { SUPER_ADMIN_EMAIL } from "./admin-identity";
+
+const conversationSchema = z.object({
+  mode: z.enum(["admin_hermes", "growth_analyst", "client_copilot", "demo_roleplay"]),
+  history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) })).max(40),
+  message: z.string().trim().min(1).max(4000),
+  context: z.string().max(10000).default(""),
+  trainingMemory: z.string().max(6000).default(""),
+});
+type ConversationInput = z.infer<typeof conversationSchema>;
+
+async function generateReply(input: ConversationInput) {
+  const { completeConversation } = await import("./conversation.server");
+  return completeConversation(input);
+}
+
+export const authenticatedConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => conversationSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    if (data.mode === "admin_hermes" || data.mode === "growth_analyst") {
+      const { data: admin, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+      if (error || admin !== true || context.claims.email?.toLowerCase() !== SUPER_ADMIN_EMAIL) throw new Error("Admin access required.");
+    }
+    return generateReply(data);
+  });
+
+/** Public closer: no private reads or administrative tools; durable request quota precedes inference. */
+export const landingConversation = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => conversationSchema.extend({ mode: z.literal("demo_roleplay") }).parse(data))
+  .handler(async ({ data }) => {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const request = getRequest();
+    const ip = request.headers.get("cf-connecting-ip") || "shared-preview";
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+    const subject = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    const { data: allowed, error } = await supabaseAdmin.rpc("consume_public_ai_quota", { p_subject: subject });
+    if (error || allowed !== true) throw new Error("The demo message limit has been reached. Please try again later.");
+    return generateReply({ ...data, context: "Public agency sales demonstration.", trainingMemory: "" });
+  });

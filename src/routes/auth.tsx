@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NikoLogo } from "@/components/NikoLogo";
 import { isValidAccountPassword } from "@/lib/auth-password";
+import { SUPER_ADMIN_EMAIL } from "@/lib/admin-identity";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -122,14 +123,14 @@ function AuthPage() {
     const { data } = await supabase.auth.getUser();
     if (!data.user) return;
     const preservedRedirect =
-      Route.useSearch().redirect ?? readPostAuthRedirect();
+      searchRedirect ?? readPostAuthRedirect();
     const selectedTier = tier || sessionStorage.getItem("niko-checkout-tier");
     if (selectedTier) {
       sessionStorage.setItem("niko-pending-tier-activation", selectedTier);
       sessionStorage.setItem("niko-pending-offer", FOUNDER_BETA_OFFER_ID);
     }
 
-    const isAdminEmail = data.user.email?.trim().toLowerCase() === "nkawindu0729@gmail.com";
+    const isAdminEmail = data.user.email?.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
     if (isAdminEmail) {
       const { data: hasAdminRole } = await supabase.rpc("has_role", {
         _user_id: data.user.id,
@@ -167,10 +168,10 @@ function AuthPage() {
     }
 
     navigate({ to: "/plans", replace: true });
-  }, [navigate, tier]);
+  }, [navigate, tier, searchRedirect]);
 
   useEffect(() => {
-    const redirect = Route.useSearch().redirect;
+    const redirect = searchRedirect;
     if (redirect) rememberPostAuthRedirect(redirect);
     if (searchMode === "reset") setPasswordReset(true);
     if (!passwordReset) void goHome();
@@ -192,7 +193,7 @@ function AuthPage() {
       );
       return;
     }
-    const preservedRedirect = Route.useSearch().redirect ?? readPostAuthRedirect();
+    const preservedRedirect = searchRedirect ?? readPostAuthRedirect();
     if (!preservedRedirect) {
       rememberPostAuthRedirect();
     } else {
@@ -264,7 +265,7 @@ function AuthPage() {
       if (error) throw error;
       if (!data.user) throw new Error("Password updated, but the account session is unavailable.");
       toast.success("Password updated successfully.");
-      const isAdminEmail = data.user.email?.trim().toLowerCase() === "nkawindu0729@gmail.com";
+      const isAdminEmail = data.user.email?.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
       if (isAdminEmail) {
         const { data: hasAdminRole } = await supabase.rpc("has_role", {
           _user_id: data.user.id,

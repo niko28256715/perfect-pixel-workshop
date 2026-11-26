@@ -381,6 +381,59 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_events: {
+        Row: {
+          agency_id: string
+          amount_cents: number
+          created_at: string
+          notified: boolean
+          payment_type: string
+          provider_event_id: string
+        }
+        Insert: {
+          agency_id: string
+          amount_cents: number
+          created_at?: string
+          notified?: boolean
+          payment_type: string
+          provider_event_id: string
+        }
+        Update: {
+          agency_id?: string
+          amount_cents?: number
+          created_at?: string
+          notified?: boolean
+          payment_type?: string
+          provider_event_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_events_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agency_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      public_ai_quota: {
+        Row: {
+          requests: number
+          subject: string
+          window_start: string
+        }
+        Insert: {
+          requests?: number
+          subject: string
+          window_start?: string
+        }
+        Update: {
+          requests?: number
+          subject?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       system_controls: {
         Row: {
           calling_enabled: boolean
@@ -424,6 +477,20 @@ export type Database = {
     Functions: {
       activate_plan: { Args: { _plan: string }; Returns: undefined }
       admin_activate_agency: { Args: { _user_id: string }; Returns: undefined }
+      agency_has_transfer_funding: {
+        Args: { p_agency: string }
+        Returns: boolean
+      }
+      apply_verified_payment: {
+        Args: {
+          p_agency: string
+          p_cents: number
+          p_event_id: string
+          p_type: string
+        }
+        Returns: Json
+      }
+      consume_public_ai_quota: { Args: { p_subject: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

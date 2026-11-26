@@ -6,6 +6,7 @@ import {
   readHermesStrategyFromBridge,
 } from "./hermes/strategy-engine";
 import { safeDecode } from "./utf8-sanitize";
+import { authenticatedConversation, landingConversation } from "./conversation.functions";
 
 export interface BrainTurn {
   role: "user" | "assistant";
@@ -41,7 +42,7 @@ export interface BrainReply {
   retrieval_summary?: string;
   mode?: string;
   missingApiKey?: boolean;
-  providerUsed?: "groq" | "openai" | "gemini" | "local";
+  providerUsed?: "groq" | "openai" | "gemini" | "local" | "lovable";
 }
 
 export type NikoVoiceMode = "landing" | "demo_roleplay" | "client_copilot" | "admin_hermes" | "standard";
@@ -842,6 +843,16 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       ...(local.learned_skill ? { learned_skill: local.learned_skill } : {}),
     };
   };
+
+  if (import.meta.env.MODE !== "test") {
+    const requestedMode = mode === "admin_hermes" || mode === "growth_analyst" || mode === "demo_roleplay" ? mode : "client_copilot";
+    const input = { mode: requestedMode, history: priorTurns.slice(-40), message: userMessage, context: contextInfo.text.slice(0, 10000), trainingMemory: trainingMemory.slice(0, 6000) };
+    const response = requestedMode === "demo_roleplay"
+      ? await landingConversation({ data: { ...input, mode: "demo_roleplay" } })
+      : await authenticatedConversation({ data: input });
+    const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });
+    return { reply: stripStructuredMarkers(response.reply), mode, missingApiKey: false, providerUsed: response.providerUsed as BrainReply["providerUsed"], ...checkout };
+  }
 
   if (candidates.length === 0) {
     return buildLocalBrainReply(true);

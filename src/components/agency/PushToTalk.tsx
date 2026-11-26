@@ -35,6 +35,7 @@ export function PushToTalk({
   chassis = "sentinel",
   stats = "",
   onRespond,
+  voiceMode = "client_copilot",
 }: {
   agentName: string;
   agencyName: string;
@@ -43,6 +44,7 @@ export function PushToTalk({
   niche?: string;
   linesCount?: number;
   onRespond?: (transcript: string) => Promise<string>;
+  voiceMode?: "client_copilot" | "growth_analyst";
 }) {
   const [state, setState] = useState<VisorState>("idle");
   const [busy, setBusy] = useState(false);
@@ -141,7 +143,7 @@ export function PushToTalk({
   const playReply = (reply: string) => {
     stopPlayback();
     setState("speaking");
-    speakNikoReply(reply, "client_copilot", () => setState("idle"));
+    speakNikoReply(reply, voiceMode, () => setState("idle"));
   };
 
   const ask = async (question: string) => {
@@ -154,22 +156,29 @@ export function PushToTalk({
     setLastHeard("");
     setBusy(true);
     setState("alert");
+    let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
-      const reply = onRespond
+      const replyPromise = onRespond
         ? await onRespond(trimmed)
         : (
-            await invokeNikoBrain({
-              mode: "client_copilot",
+            invokeNikoBrain({
+              mode: voiceMode,
               context: `Agency: ${agencyName}. Agent name: ${agentName}. ${stats}`,
               messages: nextHistory,
             })
-          ).reply;
+          ).then(result => result.reply);
+      const reply = await Promise.race([
+        Promise.resolve(replyPromise),
+        new Promise<never>((_, reject) => { deadline = setTimeout(() => reject(new Error("The reply is taking too long. Your message is preserved; please retry when available.")), 35000); }),
+      ]);
       setHistory((h) => [...h, { role: "assistant" as const, content: reply }]);
       playReply(reply);
     } catch (e) {
       setState("idle");
+      setTypedQuery(trimmed);
       toast.error(e instanceof Error ? e.message : `${agentName} couldn't answer right now.`);
     } finally {
+      if (deadline) clearTimeout(deadline);
       setBusy(false);
     }
   };

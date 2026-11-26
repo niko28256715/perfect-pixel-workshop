@@ -376,7 +376,8 @@ export async function ensureAgencyWallet(
   if (existing) return existing;
 
   const usedFree = Math.min(FREE_TRIAL_TRANSFERS_TOTAL, Math.max(0, transfersFallback));
-  const initialBalance = paidFallback ? 500 : 0;
+  // Onboarding is not a wallet top-up. Never mint prepaid credit on a page read.
+  const initialBalance = 0;
   const nowIso = new Date().toISOString();
   const created: WalletRecord = {
     id: crypto.randomUUID(),
@@ -385,7 +386,7 @@ export async function ensureAgencyWallet(
     pending_balance: 0,
     free_transfers_total: FREE_TRIAL_TRANSFERS_TOTAL,
     free_transfers_used: usedFree,
-    is_locked: usedFree >= FREE_TRIAL_TRANSFERS_TOTAL && initialBalance < 50,
+    is_locked: !paidFallback || (usedFree >= FREE_TRIAL_TRANSFERS_TOTAL && initialBalance < 50),
     subscription_renews_at: defaultRenewalIso(),
     updated_at: nowIso,
   };
@@ -411,7 +412,7 @@ export async function readLockedLeadsQueue(agencyId?: string): Promise<LockedLea
 }
 
 export async function writeLockedLeadsQueue(list: LockedLeadRecord[]): Promise<void> {
-  await writeSetting(KEYS.lockedQueue, list.slice(0, 500));
+  await writeSetting(KEYS.lockedQueue, list);
 }
 
 export async function appendLockedLead(record: LockedLeadRecord): Promise<void> {

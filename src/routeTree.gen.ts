@@ -19,6 +19,7 @@ import { Route as ApiAdminDemoCallsRouteImport } from './routes/api/admin/demo-c
 import { Route as ApiCrmProspectsRouteImport } from './routes/api/crm/prospects'
 import { Route as ApiCronNikoAutopilotRouteImport } from './routes/api/cron/niko-autopilot'
 import { Route as ApiPublicElevateWebhookRouteImport } from './routes/api/public/elevate-webhook'
+import { Route as ApiPublicLemonsqueezyWebhookRouteImport } from './routes/api/public/lemonsqueezy-webhook'
 import { Route as ApiVoiceDemoCallRouteImport } from './routes/api/voice/demo-call'
 
 const IndexRoute = IndexRouteImport.update({
@@ -71,6 +72,12 @@ const ApiPublicElevateWebhookRoute = ApiPublicElevateWebhookRouteImport.update({
   path: '/api/public/elevate-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicLemonsqueezyWebhookRoute =
+  ApiPublicLemonsqueezyWebhookRouteImport.update({
+    id: '/api/public/lemonsqueezy-webhook',
+    path: '/api/public/lemonsqueezy-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiVoiceDemoCallRoute = ApiVoiceDemoCallRouteImport.update({
   id: '/api/voice/demo-call',
   path: '/api/voice/demo-call',
@@ -88,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/api/crm/prospects': typeof ApiCrmProspectsRoute
   '/api/cron/niko-autopilot': typeof ApiCronNikoAutopilotRoute
   '/api/public/elevate-webhook': typeof ApiPublicElevateWebhookRoute
+  '/api/public/lemonsqueezy-webhook': typeof ApiPublicLemonsqueezyWebhookRoute
   '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
 }
 export interface FileRoutesByTo {
@@ -101,6 +109,7 @@ export interface FileRoutesByTo {
   '/api/crm/prospects': typeof ApiCrmProspectsRoute
   '/api/cron/niko-autopilot': typeof ApiCronNikoAutopilotRoute
   '/api/public/elevate-webhook': typeof ApiPublicElevateWebhookRoute
+  '/api/public/lemonsqueezy-webhook': typeof ApiPublicLemonsqueezyWebhookRoute
   '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
 }
 export interface FileRoutesById {
@@ -115,6 +124,7 @@ export interface FileRoutesById {
   '/api/crm/prospects': typeof ApiCrmProspectsRoute
   '/api/cron/niko-autopilot': typeof ApiCronNikoAutopilotRoute
   '/api/public/elevate-webhook': typeof ApiPublicElevateWebhookRoute
+  '/api/public/lemonsqueezy-webhook': typeof ApiPublicLemonsqueezyWebhookRoute
   '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
 }
 export interface FileRouteTypes {
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
     | '/api/crm/prospects'
     | '/api/cron/niko-autopilot'
     | '/api/public/elevate-webhook'
+    | '/api/public/lemonsqueezy-webhook'
     | '/api/voice/demo-call'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -143,6 +154,7 @@ export interface FileRouteTypes {
     | '/api/crm/prospects'
     | '/api/cron/niko-autopilot'
     | '/api/public/elevate-webhook'
+    | '/api/public/lemonsqueezy-webhook'
     | '/api/voice/demo-call'
   id:
     | '__root__'
@@ -156,6 +168,7 @@ export interface FileRouteTypes {
     | '/api/crm/prospects'
     | '/api/cron/niko-autopilot'
     | '/api/public/elevate-webhook'
+    | '/api/public/lemonsqueezy-webhook'
     | '/api/voice/demo-call'
   fileRoutesById: FileRoutesById
 }
@@ -170,6 +183,7 @@ export interface RootRouteChildren {
   ApiCrmProspectsRoute: typeof ApiCrmProspectsRoute
   ApiCronNikoAutopilotRoute: typeof ApiCronNikoAutopilotRoute
   ApiPublicElevateWebhookRoute: typeof ApiPublicElevateWebhookRoute
+  ApiPublicLemonsqueezyWebhookRoute: typeof ApiPublicLemonsqueezyWebhookRoute
   ApiVoiceDemoCallRoute: typeof ApiVoiceDemoCallRoute
 }
 
@@ -245,6 +259,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicElevateWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/lemonsqueezy-webhook': {
+      id: '/api/public/lemonsqueezy-webhook'
+      path: '/api/public/lemonsqueezy-webhook'
+      fullPath: '/api/public/lemonsqueezy-webhook'
+      preLoaderRoute: typeof ApiPublicLemonsqueezyWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/voice/demo-call': {
       id: '/api/voice/demo-call'
       path: '/api/voice/demo-call'
@@ -266,6 +287,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCrmProspectsRoute: ApiCrmProspectsRoute,
   ApiCronNikoAutopilotRoute: ApiCronNikoAutopilotRoute,
   ApiPublicElevateWebhookRoute: ApiPublicElevateWebhookRoute,
+  ApiPublicLemonsqueezyWebhookRoute: ApiPublicLemonsqueezyWebhookRoute,
   ApiVoiceDemoCallRoute: ApiVoiceDemoCallRoute,
 }
 export const routeTree = rootRouteImport

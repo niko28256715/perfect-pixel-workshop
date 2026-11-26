@@ -1,6 +1,12 @@
 # Niko roadmap
 
 ## Current — compounding outreach
+- [ ] Correct admin identity while retaining verified role enforcement.
+- [ ] Register the requested admin login securely and require email confirmation before admin access.
+- [ ] Secure shared AI replies and remove browser-secret dependency from live conversations.
+- [ ] Audit payments, tenant lockout, compliance intake, live monitoring, and launch dependencies.
+- [ ] Implement four-way assistant voice separation and client co-pilot naming.
+- [ ] Verify the full test suite, preview, and signed-in admin flow.
 - [ ] Repair Growth Director replies and isolate its reserved voice.
 - [ ] Connect persona-tailored inbox rotation, daily hook evaluation, and truthful delivery reporting.
 - [ ] Surface an approval-only scale directive at $2,500 verified settled revenue.

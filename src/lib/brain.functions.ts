@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { detectOptOut, sanitizeLifeInsurancePitch } from "./compliance";
-import type { ChatRequest } from "@lovable.dev/ai-gateway";
+import type { RequestFor } from "@lovable.dev/ai-gateway";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+type ChatRequest = RequestFor<"chat-completions", "openai/gpt-5.4-mini">;
 import type { AgencyStaff, Lead } from "./store";
 import { configureCallingWindow } from "./cadence";
 import { getHermesActivePlaybook } from "./hermes/settings";
@@ -1251,6 +1253,7 @@ function gatewayText(response: Awaited<ReturnType<typeof callLovableGateway>>): 
 }
 
 export const brainChat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator(
     z.object({
       knowledge: z.array(z.string()).max(200),
@@ -1260,7 +1263,9 @@ export const brainChat = createServerFn({ method: "POST" })
         .max(40),
     }),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { data: admin, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (error || admin !== true) throw new Error("Admin access required.");
     const messages: ChatRequest["messages"] = [
       {
         role: "system",

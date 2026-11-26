@@ -1,7 +1,8 @@
 import { redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 
-export const SUPER_ADMIN_EMAIL = "nkawindu0729@gmail.com";
+import { SUPER_ADMIN_EMAIL } from "./admin-identity";
+export { SUPER_ADMIN_EMAIL } from "./admin-identity";
 
 export class AccessDenied403Error extends Error {
   readonly status = 403;
