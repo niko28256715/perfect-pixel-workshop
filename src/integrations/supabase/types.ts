@@ -241,6 +241,27 @@ export type Database = {
         }
         Relationships: []
       }
+      dnc_registry: {
+        Row: {
+          agency_id: string | null
+          created_at: string
+          phone_number: string
+          reason: string
+        }
+        Insert: {
+          agency_id?: string | null
+          created_at?: string
+          phone_number: string
+          reason: string
+        }
+        Update: {
+          agency_id?: string | null
+          created_at?: string
+          phone_number?: string
+          reason?: string
+        }
+        Relationships: []
+      }
       founder_waitlist: {
         Row: {
           agency_name: string
@@ -360,6 +381,57 @@ export type Database = {
           },
         ]
       }
+      live_call_sessions: {
+        Row: {
+          agency_id: string
+          call_id: string
+          closer_talk_seconds: number
+          connected_at: string | null
+          latency_ms: number | null
+          lead_name: string
+          lead_phone: string
+          provider_updated_at: string
+          sentiment: number | null
+          speaker: string | null
+          started_at: string
+          status: string
+          transcript: string
+          voice: string
+        }
+        Insert: {
+          agency_id: string
+          call_id: string
+          closer_talk_seconds?: number
+          connected_at?: string | null
+          latency_ms?: number | null
+          lead_name?: string
+          lead_phone: string
+          provider_updated_at?: string
+          sentiment?: number | null
+          speaker?: string | null
+          started_at?: string
+          status?: string
+          transcript?: string
+          voice?: string
+        }
+        Update: {
+          agency_id?: string
+          call_id?: string
+          closer_talk_seconds?: number
+          connected_at?: string | null
+          latency_ms?: number | null
+          lead_name?: string
+          lead_phone?: string
+          provider_updated_at?: string
+          sentiment?: number | null
+          speaker?: string | null
+          started_at?: string
+          status?: string
+          transcript?: string
+          voice?: string
+        }
+        Relationships: []
+      }
       objection_playbook: {
         Row: {
           category: string
@@ -380,6 +452,50 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      outreach_hooks: {
+        Row: {
+          created_at: string
+          hook_text: string
+          id: string
+          niche: string
+          parent_id: string | null
+          persona: string
+          positive_replies: number
+          sent: number
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          hook_text: string
+          id?: string
+          niche: string
+          parent_id?: string | null
+          persona: string
+          positive_replies?: number
+          sent?: number
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          hook_text?: string
+          id?: string
+          niche?: string
+          parent_id?: string | null
+          persona?: string
+          positive_replies?: number
+          sent?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_hooks_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "outreach_hooks"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       payment_events: {
         Row: {
@@ -431,6 +547,30 @@ export type Database = {
           requests?: number
           subject?: string
           window_start?: string
+        }
+        Relationships: []
+      }
+      revenue_milestones: {
+        Row: {
+          created_at: string
+          milestone_cents: number
+          notified_at: string | null
+          snapshot: Json | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          milestone_cents: number
+          notified_at?: string | null
+          snapshot?: Json | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          milestone_cents?: number
+          notified_at?: string | null
+          snapshot?: Json | null
+          status?: string
         }
         Relationships: []
       }
@@ -499,7 +639,12 @@ export type Database = {
         Returns: boolean
       }
       is_paid_agency: { Args: never; Returns: boolean }
+      is_phone_suppressed: { Args: { p_phone: string }; Returns: boolean }
       is_platform_admin: { Args: never; Returns: boolean }
+      record_dnc_entry: {
+        Args: { p_agency: string; p_phone: string; p_reason: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "user"

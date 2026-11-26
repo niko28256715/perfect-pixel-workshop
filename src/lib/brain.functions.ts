@@ -3,7 +3,7 @@ import { z } from "zod";
 import { detectOptOut, sanitizeLifeInsurancePitch } from "./compliance";
 import type { RequestFor } from "@lovable.dev/ai-gateway";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-type ChatRequest = RequestFor<"chat-completions", "openai/gpt-5.4-mini">;
+type ChatRequest = Extract<RequestFor<"chat-completions">, { model: "openai/gpt-5.4-mini" }>;
 import type { AgencyStaff, Lead } from "./store";
 import { configureCallingWindow } from "./cadence";
 import { getHermesActivePlaybook } from "./hermes/settings";
@@ -1141,9 +1141,6 @@ type GatewayOptions = {
 };
 
 async function callLovableGateway(messages: ChatRequest["messages"], options: GatewayOptions = {}) {
-  if (!process.env["LOVABLE_API_KEY"]) {
-    throw new Error("Lovable AI Gateway is not configured. Set LOVABLE_API_KEY on the server.");
-  }
   const { generateChatCompletion } = await import("@lovable.dev/ai-gateway");
   const request: ChatRequest = {
     model: LOVABLE_CHAT_MODEL,

@@ -1,5 +1,14 @@
 # Niko roadmap
 
+## Uploaded launch requirements — November 26
+- [ ] Repair AI request typing and verify all existing tests.
+- [ ] Enforce calling hours and persist opt-outs across tenants.
+- [ ] Complete daily hook replacement and settled-revenue milestone alerts.
+- [ ] Verify signed payment processing and transfer funding safeguards.
+- [ ] Add provider-backed active-call telemetry and authorized hangup control.
+- [ ] Report launch checks honestly and verify the signed-in admin experience.
+- [ ] Connect live payment, phone, voice, outreach, and national DNC services (blocked: service credentials and live acceptance).
+
 ## Current — compounding outreach
 - [ ] Correct admin identity while retaining verified role enforcement.
 - [ ] Register the requested admin login securely and require email confirmation before admin access.

@@ -7,6 +7,8 @@ const OPT_OUT_PATTERNS: RegExp[] = [
   /\btake me off\b/i,
   /\bput me on (your|the) (do not call|dnc)\b/i,
   /\bunsubscribe\b/i,
+  /\bnot interested\b/i,
+  /\bwrong number\b/i,
   /\bnever call (me|again)\b/i,
   /\blose my number\b/i,
 ];

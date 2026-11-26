@@ -32,7 +32,7 @@ export function sendJitterMs(random = Math.random()) {
 export interface HookMetric { id: string; sent: number; replies: number; createdAt: string; status: "active" | "deprecated" }
 export function evaluateDailyHooks(hooks: HookMetric[], now = new Date()) {
   return hooks.map(hook => {
-    const mature = now.getTime() - Date.parse(hook.createdAt) >= 86_400_000 && hook.sent >= 100;
+    const mature = now.getTime() - Date.parse(hook.createdAt) >= 86_400_000 && hook.sent > 0;
     const replyRate = hook.sent > 0 ? hook.replies / hook.sent : 0;
     return { ...hook, replyRate, status: mature && replyRate < 0.02 ? "deprecated" as const : hook.status, variantEligible: mature && replyRate >= 0.02 && hook.status === "active" };
   });

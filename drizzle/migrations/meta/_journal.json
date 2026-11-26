@@ -15,6 +15,13 @@
       "when": 1795669619844,
       "tag": "0001_launch_identity_quota_and_payment_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795670348345,
+      "tag": "0002_launch_dnc_telemetry_growth_controls",
+      "breakpoints": true
     }
   ]
 }
