@@ -1,4 +1,5 @@
 import { AgencyWorkspace } from "@/components/agency/AgencyWorkspace";
+import { NotificationChannelsSelector } from "@/components/common/NotificationChannelsSelector";
 import { createFileRoute } from "@tanstack/react-router";
 import { requireAgency } from "@/lib/auth-guard";
 
@@ -33,10 +34,20 @@ export const Route = createFileRoute("/agency/dashboard")({
 function AgencyDashboard() {
   const { impersonateTenantId } = Route.useSearch();
   return (
-    <AgencyWorkspace
-      agencyUserId={impersonateTenantId}
-      impersonateTenantId={impersonateTenantId}
-      isAdminPreview={Boolean(impersonateTenantId)}
-    />
+    <div className="min-h-screen bg-[#050505]">
+      <AgencyWorkspace
+        agencyUserId={impersonateTenantId}
+        impersonateTenantId={impersonateTenantId}
+        isAdminPreview={Boolean(impersonateTenantId)}
+      />
+      <div className="mx-auto max-w-7xl px-4 pb-10 sm:px-6">
+        <NotificationChannelsSelector
+          mode="agency"
+          agencyId={impersonateTenantId}
+          title="Closer Alert Dispatch Preferences"
+          description="Select where Niko sends real-time warm transfer whispers and lead alerts for your closer team."
+        />
+      </div>
+    </div>
   );
 }

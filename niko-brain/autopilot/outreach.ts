@@ -1,6 +1,7 @@
 import type { OperationMode } from "./acquisition";
 import { isPriceWaitlistObjection } from "@/lib/niko-engine";
 import type { OutreachAccountRecord, ProspectRecordDb } from "@/lib/niko-platform.types";
+import { withSelfHealing } from "@/lib/self-healing-watchdog";
 
 export const AGGRESSIVE_TOUCH_TARGETS = {
   minDailyTouches: 2_500,
@@ -83,6 +84,7 @@ export interface EnrichedAgencyProspectDraft {
   phone?: string;
   states: string[];
   tag: "warm" | "price_waitlist";
+  needsSipTrunk?: boolean;
   outcomeSummary: string;
 }
 
@@ -319,14 +321,20 @@ const US_STATE_CODES = new Set([
   "WY",
 ]);
 
+const JINA_COOKIE_BANNER_RE =
+  /(?:we use cookies|cookie policy|cookie settings|accept all cookies|manage consent|privacy preference center|do not sell my personal information|gdpr)[\s\S]{0,600}?(?:accept|decline|save preferences|user id|continue|$)/gi;
+
+const MISSING_SIP_SIGNAL_RE =
+  /\b(?:no sip|need(?:s| a)? sip|don't have(?: a)? sip|without sip|ringcentral|five9|no twilio|no telnyx|lend sip|sip waitlist)\b/i;
+
 /** Parses fetched r.jina.ai markdown from an IMO/FMO/Insurance agency page into a clean prospect draft. */
 export function parseJinaEnrichedProspect(
   markdown: string,
   sourceUrl: string,
 ): EnrichedAgencyProspectDraft {
   const safeUrl = assertPublicHttpsProspectUrl(sourceUrl);
-  const text = markdown.trim();
-  const titleMatch = text.match(/^(?:Title:\s*|#\s+)(.+)$/m);
+  const text = markdown.replace(JINA_COOKIE_BANNER_RE, "\n").trim();
+  const titleMatch = text.match(/^\s*(?:Title:\s*|#\s+)(.+)$/m);
   const rawHeadline = (titleMatch?.[1] ?? safeUrl.hostname.replace(/^www\./, "")).trim();
   const agencyName =
     rawHeadline
@@ -360,6 +368,7 @@ export function parseJinaEnrichedProspect(
   const states = [...new Set(stateMatches.filter((s) => US_STATE_CODES.has(s)))].slice(0, 12);
 
   const hitBudgetWaitlist = isPriceWaitlistObjection(text);
+  const needsSipTrunk = MISSING_SIP_SIGNAL_RE.test(text);
 
   return {
     sourceUrl: safeUrl.toString(),
@@ -371,6 +380,7 @@ export function parseJinaEnrichedProspect(
     ...(phoneMatch?.[0] ? { phone: phoneMatch[0] } : {}),
     states: states.length > 0 ? states : ["TX", "FL"],
     tag: hitBudgetWaitlist ? "price_waitlist" : "warm",
+    ...(needsSipTrunk ? { needsSipTrunk: true } : {}),
     outcomeSummary: `Enriched ${orgType} via r.jina.ai (${safeUrl.hostname}) · Niche: ${niche} · States: ${(states.length ? states : ["TX"]).join(", ")}`,
   };
 }
@@ -382,17 +392,28 @@ export async function fetchJinaEnrichedAgencyProspect(targetUrl: string): Promis
   markdownExcerpt: string;
 }> {
   const safeUrl = assertPublicHttpsProspectUrl(targetUrl);
-  const res = await fetch(`https://r.jina.ai/${safeUrl.toString()}`, {
-    headers: { Accept: "text/markdown, text/plain" },
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!res.ok) {
-    throw new Error(`r.jina.ai enricher returned HTTP ${res.status}.`);
-  }
-  const markdown = (await res.text()).trim();
-  if (!markdown) {
-    throw new Error("r.jina.ai returned empty page content.");
-  }
+  const markdown = await withSelfHealing(
+    {
+      scope: "scraper",
+      operation: "jina_enrich",
+      maxAttempts: 2,
+      baseDelayMs: 300,
+    },
+    async () => {
+      const res = await fetch(`https://r.jina.ai/${safeUrl.toString()}`, {
+        headers: { Accept: "text/markdown, text/plain" },
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!res.ok) {
+        throw new Error(`r.jina.ai enricher returned HTTP ${res.status}.`);
+      }
+      const body = (await res.text()).trim();
+      if (!body) {
+        throw new Error("r.jina.ai returned empty page content.");
+      }
+      return body;
+    },
+  );
 
   const draft = parseJinaEnrichedProspect(markdown, safeUrl.toString());
   const prospectRecord: ProspectRecordDb = {
@@ -430,10 +451,12 @@ export function normalizeExternalCampaignWebhook(payload: {
   agencyName: string;
   leadName: string;
   routeToPriceWaitlist: boolean;
+  routeToSipWaitlist: boolean;
   retargetingCandidate: boolean;
 } {
   const replyText = payload.replyText?.trim() ?? "";
   const routeToPriceWaitlist = replyText ? isPriceWaitlistObjection(replyText) : false;
+  const routeToSipWaitlist = replyText ? MISSING_SIP_SIGNAL_RE.test(replyText) : false;
   const normalizedEvent = payload.eventType.trim().toLowerCase();
   const retargetingCandidate =
     normalizedEvent === "email_opened" ||
@@ -446,6 +469,7 @@ export function normalizeExternalCampaignWebhook(payload: {
     agencyName: payload.agencyName?.trim() || "Insurance Agency Prospect",
     leadName: payload.leadName?.trim() || payload.leadEmail.split("@")[0] || "Principal",
     routeToPriceWaitlist,
+    routeToSipWaitlist,
     retargetingCandidate,
   };
 }

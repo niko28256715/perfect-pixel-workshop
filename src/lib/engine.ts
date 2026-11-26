@@ -38,7 +38,7 @@ import {
 import { getApprovedCounterPlays } from "./objections";
 import { extractMemoryFactsFromTranscript } from "./harness";
 import { toast } from "sonner";
-import { generateCloserWhisperBrief } from "./niko-engine";
+import { evaluateDialPolicy, generateCloserWhisperBrief, shouldDropForAmd } from "./niko-engine";
 
 const OUTCOMES: Outcome[] = [
   "no_answer",
@@ -400,10 +400,15 @@ export async function placeCall(lead: Lead, force = false): Promise<Outcome> {
 
   // Insurable Interest & Moral Hazard Verification
   const interestCheck = verifyInsurableInterest(lead.relationship || "self");
-  let outcome = initialOutcome;
-  let rejectionReason = r.rejection_reason ?? "";
+  const amdSpeechDurationMs = (r as { amdDurationMs?: number }).amdDurationMs;
+  const amdAutoDropped =
+    typeof amdSpeechDurationMs === "number" && shouldDropForAmd(amdSpeechDurationMs);
+  let outcome = amdAutoDropped ? ("voicemail" as Outcome) : initialOutcome;
+  let rejectionReason = amdAutoDropped
+    ? "AMD <= 1.5s voicemail auto-drop executed"
+    : (r.rejection_reason ?? "");
 
-  if (initialOutcome === "interested" && !interestCheck.valid) {
+  if (outcome === "interested" && !interestCheck.valid) {
     outcome = "rejected";
     rejectionReason = interestCheck.reason;
     toast.error(`Transfer Blocked: ${interestCheck.reason}`);
@@ -620,6 +625,35 @@ async function runWaveBatchInternal(max: number): Promise<{ dialed: number; skip
         line.dailyCallsCount < 50 &&
         isLineHealthy(line),
     ).length || (s.didPool.length === 0 ? 1 : 0);
+
+  if (!s.tcpaTestMode) {
+    const startOfDayMs = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    ).getTime();
+    const callsToday = s.calls.filter(
+      (call) => !call.isSimulation && new Date(call.at).getTime() >= startOfDayMs,
+    ).length;
+    const onlineClosers = s.agencyStaff.filter(
+      (stf) => stf.status === "online" && stf.role === "closer",
+    ).length;
+    const activeBridged = s.didPool.filter((l) => Boolean(l.activeVoice)).length;
+    const avgDialsPerLineToday = Math.floor(callsToday / Math.max(1, activeLineCount));
+    const lowestDidCallsToday =
+      s.didPool.length > 0 ? Math.min(...s.didPool.map((l) => l.dailyCallsCount)) : 0;
+
+    const dialPolicy = evaluateDialPolicy({
+      dayOfWeek: now.getUTCDay(),
+      callsOnLineToday: avgDialsPerLineToday,
+      dialsOnDidToday: lowestDidCallsToday,
+      activeBridgedCalls: activeBridged,
+      availableClosers:
+        s.agencyStaff.length > 0 ? Math.max(1, onlineClosers) : Math.max(1, activeLineCount),
+    });
+    if (!dialPolicy.allowed) {
+      return { dialed: 0, skippedTcpa: candidates.length };
+    }
+  }
+
   const oneHourAgo = now.getTime() - 60 * 60 * 1000;
   const previousCallsThisHour = s.calls.filter(
     (call) => !call.isSimulation && new Date(call.at).getTime() >= oneHourAgo,

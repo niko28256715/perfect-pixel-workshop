@@ -8,7 +8,7 @@ import {
   evaluateSecondChanceRecovery,
   generateCloserWhisperBrief,
 } from "@/lib/niko-engine";
-import { SUPER_ADMIN_EMAIL } from "@/lib/admin-identity";
+import { SUPER_ADMIN_EMAILS } from "@/lib/admin-identity";
 import { assertTenantOwnership, canAccessTenantRow, RLS_POLICY_MANIFEST } from "@/lib/tenant-rls";
 import { syncNightlyFlywheelScripts } from "../../niko-brain/cron/flywheel-sync";
 import { buildAcquisitionCycle } from "../../niko-brain/autopilot/acquisition";
@@ -238,25 +238,27 @@ describe("2. Strict Tenant RLS & Ownership Isolation", () => {
       }),
     ).toBe(false);
 
-    // Spoofing admin email without DB has_role fails closed
-    expect(
-      canAccessTenantRow({
-        ownerId: "tenant-a",
-        actorUserId: "spoof-id",
-        actorEmail: SUPER_ADMIN_EMAIL,
-        hasAdminRole: false,
-      }),
-    ).toBe(false);
+    // Spoofing either admin email without DB has_role fails closed
+    for (const adminEmail of SUPER_ADMIN_EMAILS) {
+      expect(
+        canAccessTenantRow({
+          ownerId: "tenant-a",
+          actorUserId: "spoof-id",
+          actorEmail: adminEmail,
+          hasAdminRole: false,
+        }),
+      ).toBe(false);
 
-    // Verified Super-Admin has cross-tenant read/write access
-    expect(
-      canAccessTenantRow({
-        ownerId: "tenant-a",
-        actorUserId: "super-admin-uid",
-        actorEmail: SUPER_ADMIN_EMAIL,
-        hasAdminRole: true,
-      }),
-    ).toBe(true);
+      // Verified Super-Admin has cross-tenant read/write access
+      expect(
+        canAccessTenantRow({
+          ownerId: "tenant-a",
+          actorUserId: "b66d6f49-339d-47b4-b111-7d5ac019c62b",
+          actorEmail: adminEmail,
+          hasAdminRole: true,
+        }),
+      ).toBe(true);
+    }
 
     expect(() =>
       assertTenantOwnership({
@@ -275,6 +277,7 @@ describe("2. Strict Tenant RLS & Ownership Isolation", () => {
         "hot_transfers",
         "agency_feedback",
         "founder_waitlist",
+        "sip_needed_waitlist",
         "app_settings",
       ]),
     );

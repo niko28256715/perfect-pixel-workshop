@@ -218,7 +218,7 @@ export function ClientCompanion({
       )}
 
       <p className="mt-2 text-[10px] text-muted-foreground">
-        Submitted strategies are reviewed live by Master Super-Admin (nkawindu0729@gmail.com).
+        Submitted strategies are reviewed live by Master Super-Admin.
       </p>
     </section>
   );

@@ -38,6 +38,7 @@ import {
 } from "@/lib/hermes/strategy-engine";
 import { invokeNikoBrain, speakNikoVoice } from "@/lib/niko-brain-client";
 import { buildLemonSqueezyCheckoutUrl } from "@/routes/plans";
+import { ByoSipTrunkGate } from "@/components/common/ByoSipTrunkGate";
 import { cn } from "@/lib/utils";
 import { stopSpeaking, unlockBrowserAudio } from "@/lib/voices";
 
@@ -1202,34 +1203,51 @@ export function DemoCallCard() {
               ))}
             </ul>
 
-            <div className="flex flex-col gap-2">
-              {lemonSqueezyInstantUrl ? (
-                <a
-                  href={lemonSqueezyInstantUrl}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-center text-xs font-semibold text-[#050505] hover:bg-neutral-200"
-                >
-                  Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)
-                  <ArrowRight className="h-4 w-4 shrink-0" />
-                </a>
-              ) : (
-                <Link
-                  to="/plans"
-                  onClick={() => setCheckoutModalOpen(false)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-center text-xs font-semibold text-[#050505] hover:bg-neutral-200"
-                >
-                  Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)
-                  <ArrowRight className="h-4 w-4 shrink-0" />
-                </Link>
+            <ByoSipTrunkGate
+              defaultAgencyName={agency}
+              defaultContactName={visitor}
+              defaultEmail={visitorEmail}
+              defaultPhone={phoneNumber}
+              defaultLines={validLines ?? 100}
+              persistSipOnServer={false}
+              compact
+              renderCheckoutAction={({ sipVerified }) => (
+                <div className="flex flex-col gap-2">
+                  {sipVerified ? (
+                    lemonSqueezyInstantUrl ? (
+                      <a
+                        href={lemonSqueezyInstantUrl}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-center text-xs font-semibold text-[#050505] hover:bg-neutral-200"
+                      >
+                        Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)
+                        <ArrowRight className="h-4 w-4 shrink-0" />
+                      </a>
+                    ) : (
+                      <Link
+                        to="/plans"
+                        onClick={() => setCheckoutModalOpen(false)}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-center text-xs font-semibold text-[#050505] hover:bg-neutral-200"
+                      >
+                        Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)
+                        <ArrowRight className="h-4 w-4 shrink-0" />
+                      </Link>
+                    )
+                  ) : (
+                    <p className="rounded-lg border border-[#27272A] bg-[#0E0E10] px-3 py-2 text-center text-[11px] text-[#A1A1AA]">
+                      Verify your active SIP Trunk above to unlock $2,500 Enterprise Launch checkout.
+                    </p>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="border-[#222222] bg-[#050505] text-white hover:bg-[#161618]"
+                    onClick={() => setCheckoutModalOpen(false)}
+                  >
+                    Keep Speaking Live With Niko
+                  </Button>
+                </div>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                className="border-[#222222] bg-[#050505] text-white hover:bg-[#161618]"
-                onClick={() => setCheckoutModalOpen(false)}
-              >
-                Keep Speaking Live With Niko
-              </Button>
-            </div>
+            />
           </div>
         </DialogContent>
       </Dialog>

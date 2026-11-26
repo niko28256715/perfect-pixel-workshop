@@ -20,6 +20,7 @@ type Row = {
 export function FounderWaitlistDesk() {
   const [rows, setRows] = useState<Row[]>([]);
   const load = async () => {
+    if (typeof supabase?.from !== "function") return;
     const { data, error } = await supabase.from("founder_waitlist").select("*").order("created_at");
     if (error) toast.error(error.message);
     else setRows(data ?? []);

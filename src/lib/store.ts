@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isSuperAdminEmail } from "./admin-identity";
 import { safeDecode } from "./utf8-sanitize";
 import {
   extractAreaCode,
@@ -2539,11 +2540,11 @@ export function deleteTenant(
   id: string,
   authorizedByEmail?: string,
 ): { success: boolean; reason?: string } {
-  if (authorizedByEmail !== "nkawindu0729@gmail.com") {
+  if (!isSuperAdminEmail(authorizedByEmail)) {
     return {
       success: false,
       reason:
-        "🔒 Legal Hold: Agency records are immutable under FINRA/NAIC recordkeeping rules. Only Master Super-Admin (nkawindu0729@gmail.com) authorization can archive or purge records.",
+        "🔒 Legal Hold: Agency records are immutable under FINRA/NAIC recordkeeping rules. Only Master Super-Admin (nkawindu0729@gmail.com / niko.supportt@gmail.com) authorization can archive or purge records.",
     };
   }
   setState((s) => ({

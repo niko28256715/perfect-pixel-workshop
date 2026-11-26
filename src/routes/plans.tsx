@@ -1,13 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowRight, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import { ArrowRight, Clock, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { requireUser } from "@/lib/auth-guard";
 import { notifySetupPaymentSubmitted } from "@/lib/platform.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FOUNDER_BETA_PLAN } from "@/lib/beta-plan";
+import { ByoSipTrunkGate, type VerifiedSipTrunk } from "@/components/common/ByoSipTrunkGate";
 
 export const Route = createFileRoute("/plans")({
   ssr: false,
@@ -72,6 +73,7 @@ function PlansPage() {
   const [busy, setBusy] = useState(false);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [userMeta, setUserMeta] = useState<{ id: string; email: string } | null>(null);
+  const [verifiedSip, setVerifiedSip] = useState<VerifiedSipTrunk | null>(null);
   const [form, setForm] = useState({
     owner_name: "",
     agency_name: "",
@@ -114,6 +116,10 @@ function PlansPage() {
 
   const reserve = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!verifiedSip) {
+      toast.error("Verify your active BYO SIP trunk above before launching checkout.");
+      return;
+    }
     const phone = form.phone.replace(/[^\d+]/g, "");
     if (!/^\+?1?\d{10}$/.test(phone)) {
       toast.error("Enter a valid US phone number.");
@@ -198,15 +204,25 @@ function PlansPage() {
               Your $2,500 rate is locked with 10 free warm transfers and a 14-day guarantee. Your
               Closer Deck unlocks automatically the moment settlement clears.
             </p>
-            {lemonSqueezyUrl && (
-              <a
-                href={lemonSqueezyUrl}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#050505] hover:bg-neutral-200"
-              >
-                Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </a>
-            )}
+            <div className="text-left">
+              <ByoSipTrunkGate
+                defaultAgencyName={entry.agency_name}
+                defaultEmail={userMeta?.email ?? ""}
+                defaultLines={form.target_lines}
+                onSipVerified={setVerifiedSip}
+                renderCheckoutAction={({ sipVerified }) =>
+                  lemonSqueezyUrl && sipVerified ? (
+                    <a
+                      href={lemonSqueezyUrl}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#050505] hover:bg-neutral-200"
+                    >
+                      Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)
+                      <ArrowRight className="h-4 w-4 shrink-0" />
+                    </a>
+                  ) : null
+                }
+              />
+            </div>
             <p className="text-xs text-[#A1A1AA]">
               Reserved {new Date(entry.created_at).toLocaleDateString()} · Status: {entry.status}
             </p>
@@ -268,15 +284,29 @@ function PlansPage() {
                 className="mt-1 border-[#222222] bg-[#050505] font-mono text-white"
               />
             </label>
-            <Button
-              type="submit"
-              className="w-full bg-white py-3 text-sm font-semibold text-[#050505] hover:bg-neutral-200"
-              disabled={busy}
-            >
-              {busy
-                ? "Activating Launch…"
-                : "Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)"}
-            </Button>
+
+            <ByoSipTrunkGate
+              defaultAgencyName={form.agency_name}
+              defaultContactName={form.owner_name}
+              defaultEmail={userMeta?.email ?? ""}
+              defaultPhone={form.phone || form.whatsapp}
+              defaultLines={form.target_lines}
+              onSipVerified={setVerifiedSip}
+              renderCheckoutAction={({ sipVerified }) => (
+                <Button
+                  type="submit"
+                  className="w-full bg-white py-3 text-sm font-semibold text-[#050505] hover:bg-neutral-200 disabled:opacity-50"
+                  disabled={busy || !sipVerified}
+                >
+                  {busy
+                    ? "Activating Launch…"
+                    : sipVerified
+                      ? "Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)"
+                      : "Verify BYO SIP Trunk Above to Unlock $2,500 Checkout"}
+                </Button>
+              )}
+            />
+
             <p className="flex items-center justify-center gap-1.5 text-center text-xs text-[#A1A1AA]">
               <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
               Instant auto-provisioning upon settlement · Alerts Super-Admin desk automatically.

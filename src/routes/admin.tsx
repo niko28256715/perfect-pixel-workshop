@@ -29,6 +29,11 @@ import {
   Zap,
 } from "lucide-react";
 import { ApiSecretsVault } from "@/components/admin/ApiSecretsVault";
+import { FounderWaitlistDesk } from "@/components/admin/FounderWaitlistDesk";
+import { LaunchReadiness } from "@/components/admin/LaunchReadiness";
+import { SipWaitlistDesk } from "@/components/admin/SipWaitlistDesk";
+import { NotificationChannelsSelector } from "@/components/common/NotificationChannelsSelector";
+import { SUPER_ADMIN_EMAILS } from "@/lib/admin-identity";
 import {
   CashDeskHub,
   FleetOperationsHub,
@@ -956,9 +961,19 @@ function EnterpriseAdmin() {
     switch (activeView) {
       case "fleet":
         return (
-          <AdminHubErrorBoundary key="fleet-detail">
-            <FleetOperationsHub data={deckData} onReload={loadCommandDeck} />
-          </AdminHubErrorBoundary>
+          <div className="space-y-2.5">
+            <AdminHubErrorBoundary key="fleet-detail">
+              <FleetOperationsHub data={deckData} onReload={loadCommandDeck} />
+            </AdminHubErrorBoundary>
+            <div className="grid gap-2.5 xl:grid-cols-2">
+              <AdminHubErrorBoundary key="founder-waitlist-desk">
+                <FounderWaitlistDesk />
+              </AdminHubErrorBoundary>
+              <AdminHubErrorBoundary key="sip-waitlist-desk">
+                <SipWaitlistDesk />
+              </AdminHubErrorBoundary>
+            </div>
+          </div>
         );
       case "cash":
         return (
@@ -1164,7 +1179,7 @@ function EnterpriseAdmin() {
             <header className="bento-tile flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
               <div className="min-w-0">
                 <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#A1A1AA]">
-                  Super-Admin | nkawindu0729@gmail.com
+                  Super-Admin | {SUPER_ADMIN_EMAILS.join(" · ")}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="truncate text-base font-semibold text-white">{activeLabel}</h1>
@@ -1217,11 +1232,19 @@ function EnterpriseAdmin() {
             </header>
 
             {activeView === "vault" ? (
-              <section className="bento-tile p-4">
-                <AdminHubErrorBoundary key="api-secrets-vault">
-                  <ApiSecretsVault />
+              <div className="space-y-2.5">
+                <section className="bento-tile p-4">
+                  <AdminHubErrorBoundary key="api-secrets-vault">
+                    <ApiSecretsVault />
+                  </AdminHubErrorBoundary>
+                </section>
+                <AdminHubErrorBoundary key="admin-alert-channels">
+                  <NotificationChannelsSelector mode="admin" />
                 </AdminHubErrorBoundary>
-              </section>
+                <AdminHubErrorBoundary key="launch-readiness">
+                  <LaunchReadiness />
+                </AdminHubErrorBoundary>
+              </div>
             ) : loading && !deckData ? (
               <div className="bento-tile p-10 text-center text-sm text-muted-foreground">
                 Loading live command telemetry...

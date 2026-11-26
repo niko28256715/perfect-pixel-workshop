@@ -1,8 +1,8 @@
 export type PlanId = "basic" | "enterprise" | "custom";
 
 export const PLAN_LIMITS: Record<PlanId, { states: number; voices: number; label: string }> = {
-  basic: { states: 3, voices: 3, label: "Basic" },
-  enterprise: { states: 5, voices: 5, label: "Enterprise" },
+  basic: { states: 5, voices: 3, label: "Basic" },
+  enterprise: { states: 50, voices: 5, label: "Enterprise" },
   custom: { states: 50, voices: 5, label: "Custom" },
 };
 

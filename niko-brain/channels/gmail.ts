@@ -1,6 +1,8 @@
 import { prospectDiscoveryEngine } from "../discovery/prospects";
 import { isPriceWaitlistObjection } from "@/lib/niko-engine";
 
+export const GMAIL_ELEVEN_INBOX_POOL_SIZE = 11;
+
 export interface GmailAccountPool {
   id: string;
   email: string;
@@ -11,45 +13,39 @@ export interface GmailAccountPool {
   paused: boolean;
 }
 
+const SIP_OBJECTION_RE =
+  /\b(?:no sip|need(?: a)? sip|don't have(?: a)? sip|without sip|no twilio|no telnyx|lend sip|sip waitlist|using ringcentral)\b/i;
+
+function buildDefaultElevenInboxPool(): GmailAccountPool[] {
+  return Array.from({ length: GMAIL_ELEVEN_INBOX_POOL_SIZE }, (_, idx) => ({
+    id: `gmail_${idx + 1}`,
+    email: `outreach${idx + 1}@niko-insurance.ai`,
+    sentToday: (idx * 3) % 16,
+    dailyCap: 45,
+    bounceRate: idx % 3 === 0 ? 0.01 : 0.005,
+    authWarning: false,
+    paused: false,
+  }));
+}
+
 export class GmailWarmupManager {
-  private accounts: GmailAccountPool[] = [
-    {
-      id: "gmail_1",
-      email: "outreach1@niko-insurance.ai",
-      sentToday: 12,
-      dailyCap: 45,
-      bounceRate: 0.01,
-      authWarning: false,
-      paused: false,
-    },
-    {
-      id: "gmail_2",
-      email: "outreach2@niko-insurance.ai",
-      sentToday: 8,
-      dailyCap: 45,
-      bounceRate: 0.005,
-      authWarning: false,
-      paused: false,
-    },
-    {
-      id: "gmail_3",
-      email: "outreach3@niko-insurance.ai",
-      sentToday: 15,
-      dailyCap: 45,
-      bounceRate: 0.02,
-      authWarning: false,
-      paused: false,
-    },
-    {
-      id: "gmail_4",
-      email: "outreach4@niko-insurance.ai",
-      sentToday: 4,
-      dailyCap: 45,
-      bounceRate: 0.0,
-      authWarning: false,
-      paused: false,
-    },
-  ];
+  private accounts: GmailAccountPool[] = buildDefaultElevenInboxPool();
+
+  ensureElevenInboxPool(): GmailAccountPool[] {
+    while (this.accounts.length < GMAIL_ELEVEN_INBOX_POOL_SIZE) {
+      const nextNum = this.accounts.length + 1;
+      this.accounts.push({
+        id: `gmail_${nextNum}`,
+        email: `outreach${nextNum}@niko-insurance.ai`,
+        sentToday: 0,
+        dailyCap: 45,
+        bounceRate: 0.0,
+        authWarning: false,
+        paused: false,
+      });
+    }
+    return this.accounts;
+  }
 
   registerAccount(email: string): GmailAccountPool {
     const acc: GmailAccountPool = {
@@ -69,6 +65,10 @@ export class GmailWarmupManager {
     return isPriceWaitlistObjection(replyBody);
   }
 
+  detectSipNeededObjection(replyBody: string): boolean {
+    return SIP_OBJECTION_RE.test(replyBody);
+  }
+
   processIncomingReply(
     prospectEmail: string,
     replyText: string,
@@ -79,6 +79,14 @@ export class GmailWarmupManager {
         action: "price_waitlist",
         replyMessage:
           "Thank you for your candid feedback. We have placed you on our priority waitlist for the upcoming Basic Tier launch, and we will notify you automatically on Day 31.",
+      };
+    }
+
+    if (this.detectSipNeededObjection(replyText)) {
+      return {
+        action: "sip_needed_waitlist",
+        replyMessage:
+          "Thanks for letting us know! We have queued your agency on the Priority SIP Lending Waitlist and notified Super-Admin while you connect your Telnyx or Twilio trunk.",
       };
     }
 

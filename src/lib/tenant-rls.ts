@@ -1,6 +1,11 @@
-import { AccessDenied403Error, SUPER_ADMIN_EMAIL } from "./auth-guard";
+import {
+  AccessDenied403Error,
+  isSuperAdminEmail,
+  SUPER_ADMIN_EMAIL,
+  SUPER_ADMIN_EMAILS,
+} from "./auth-guard";
 
-export { SUPER_ADMIN_EMAIL };
+export { isSuperAdminEmail, SUPER_ADMIN_EMAIL, SUPER_ADMIN_EMAILS };
 
 export interface TenantRlsTableSpec {
   table:
@@ -9,6 +14,7 @@ export interface TenantRlsTableSpec {
     | "hot_transfers"
     | "agency_feedback"
     | "founder_waitlist"
+    | "sip_needed_waitlist"
     | "user_roles"
     | "demo_calls"
     | "app_settings";
@@ -49,6 +55,12 @@ export const RLS_POLICY_MANIFEST: ReadonlyArray<TenantRlsTableSpec> = [
     superAdminAccess: "full_read_write",
   },
   {
+    table: "sip_needed_waitlist",
+    ownershipColumn: "admin_only",
+    clientAccess: "denied",
+    superAdminAccess: "full_read_write",
+  },
+  {
     table: "user_roles",
     ownershipColumn: "user_id",
     clientAccess: "owner_read_only",
@@ -67,10 +79,6 @@ export const RLS_POLICY_MANIFEST: ReadonlyArray<TenantRlsTableSpec> = [
     superAdminAccess: "service_role_rpc",
   },
 ];
-
-export function isSuperAdminEmail(email?: string | null): boolean {
-  return (email ?? "").trim().toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
-}
 
 export function canAccessTenantRow(params: {
   ownerId: string | null | undefined;

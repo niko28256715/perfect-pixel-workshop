@@ -1,8 +1,8 @@
 import { redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 
-import { SUPER_ADMIN_EMAIL } from "./admin-identity";
-export { SUPER_ADMIN_EMAIL } from "./admin-identity";
+import { isSuperAdminEmail } from "./admin-identity";
+export { isSuperAdminEmail, SUPER_ADMIN_EMAIL, SUPER_ADMIN_EMAILS } from "./admin-identity";
 
 export class AccessDenied403Error extends Error {
   readonly status = 403;
@@ -23,10 +23,10 @@ export async function requireUser(redirectTo: string) {
   return data.user;
 }
 
-/** Strict Super-Admin guard: requires exact email identity and a server-verified admin role. */
+/** Strict Super-Admin guard: requires whitelisted email identity and a server-verified admin role. */
 export async function requireAdmin() {
   const user = await requireUser("/admin");
-  if (user.email?.trim().toLowerCase() !== SUPER_ADMIN_EMAIL) {
+  if (!isSuperAdminEmail(user.email)) {
     throw new AccessDenied403Error();
   }
 
@@ -43,7 +43,7 @@ export async function requireAdmin() {
 /** Agency workspace requires a valid Supabase session + settled $2,500 onboarding (paid === true). */
 export async function requireAgency() {
   const user = await requireUser("/agency/dashboard");
-  if (user.email?.trim().toLowerCase() === SUPER_ADMIN_EMAIL) {
+  if (isSuperAdminEmail(user.email)) {
     const { data: isAdmin } = await supabase.rpc("has_role", {
       _user_id: user.id,
       _role: "admin",

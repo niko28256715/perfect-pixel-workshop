@@ -576,7 +576,11 @@ export function speak(id: SpeechVoiceId, text: string, onEnd?: () => void) {
             ? "sophia"
             : id === "assistant"
               ? "ava"
-              : id === "james" || id === "sophia" || id === "ava" || id === "niko" || id === "prospect"
+              : id === "james" ||
+                  id === "sophia" ||
+                  id === "ava" ||
+                  id === "niko" ||
+                  id === "prospect"
                 ? id
                 : "ava";
 
@@ -709,8 +713,8 @@ function startBrowserSpeechSegments(
   speakNext();
 }
 
-const NIKO_PROFILE_VOICES: Record<NikoVoiceProfile, SpeechVoiceId> = {
-  admin_hermes: "hermes",
+export const NIKO_PROFILE_VOICES: Record<NikoVoiceProfile, SpeechVoiceId> = {
+  admin_hermes: "niko",
   growth_analyst: "hermes",
   client_copilot: "assistant",
   demo_roleplay: "assistant",
@@ -724,41 +728,44 @@ const NIKO_PROFILE_VOICES: Record<NikoVoiceProfile, SpeechVoiceId> = {
 
 type DirectTtsProvider = "openai" | "elevenlabs";
 
-function getClientNeuralTtsKey(): { provider: DirectTtsProvider; apiKey: string } | null {
-  const vaultOpenAi = getAdminSecret("OPENAI_API_KEY")?.trim();
-  const openAi = vaultOpenAi || (import.meta.env["VITE_OPENAI_API_KEY"] as string | undefined)?.trim();
-  if (openAi) return { provider: "openai", apiKey: openAi };
-
+export function getClientNeuralTtsKey(): { provider: DirectTtsProvider; apiKey: string } | null {
   const vaultEleven = getAdminSecret("ELEVENLABS_API_KEY")?.trim();
-  if (vaultEleven) return { provider: "elevenlabs", apiKey: vaultEleven };
-  const eleven = (import.meta.env["VITE_ELEVENLABS_API_KEY"] as string | undefined)?.trim();
+  const eleven =
+    vaultEleven || (import.meta.env["VITE_ELEVENLABS_API_KEY"] as string | undefined)?.trim();
   if (eleven) return { provider: "elevenlabs", apiKey: eleven };
+
+  const vaultOpenAi = getAdminSecret("OPENAI_API_KEY")?.trim();
+  const openAi =
+    vaultOpenAi || (import.meta.env["VITE_OPENAI_API_KEY"] as string | undefined)?.trim();
+  if (openAi) return { provider: "openai", apiKey: openAi };
 
   return null;
 }
 
-function openAiVoiceForProfile(profile: NikoVoiceProfile): string {
+export function openAiVoiceForProfile(profile: NikoVoiceProfile): string {
   if (profile === "admin_hermes") return "onyx";
   if (profile === "growth_analyst") return "echo";
-  if (profile === "client_copilot" || profile === "ava") return "nova";
   if (profile === "demo_roleplay") return "fable";
-  if (profile === "james") return "echo";
+  if (profile === "client_copilot") return "alloy";
+  if (profile === "ava") return "nova";
+  if (profile === "james") return "ash";
   if (profile === "sophia") return "shimmer";
-  if (profile === "marcus") return "echo";
-  if (profile === "elena") return "nova";
-  return "nova";
+  if (profile === "marcus") return "sage";
+  if (profile === "elena") return "coral";
+  return "alloy";
 }
 
-function elevenLabsVoiceForProfile(profile: NikoVoiceProfile): string {
-  if (profile === "admin_hermes") return "ErXwobaYiN019PkySvjV"; // Antoni / deep baritone-style
-  if (profile === "growth_analyst") return "TxGEqnHWrfWFTfGW9XjX";
-  if (profile === "ava" || profile === "client_copilot") return "EXAVITQu4vr4xnSDxMaL";
-  if (profile === "demo_roleplay") return "21m00Tcm4TlvDq8ikWAM";
+export function elevenLabsVoiceForProfile(profile: NikoVoiceProfile): string {
+  if (profile === "admin_hermes") return "VR6AewLTigWG4xSOukaG"; // Tier 1: Niko Master Baritone (/admin Master Visor)
+  if (profile === "growth_analyst") return "TxGEqnHWrfWFTfGW9XjX"; // Tier 2: Hermes Executive Analyst (/admin Growth)
+  if (profile === "demo_roleplay") return "onwK4e9ZLuTAKqWW03F9"; // Tier 3: Niko Closer Voice (/ landing demo)
+  if (profile === "client_copilot") return "AZnzlk1XvdvUeBnXmlld"; // Tier 4a: Niko Desk Co-Pilot (/agency/dashboard)
+  if (profile === "ava") return "21m00Tcm4TlvDq8ikWAM"; // Tier 4b: Outbound win-back voices
   if (profile === "james") return "pNInz6obpgDQGcFmaJgB";
-  if (profile === "sophia") return "21m00Tcm4TlvDq8ikWAM";
-  if (profile === "marcus") return "TxGEqnHWrfWFTfGW9XjX";
+  if (profile === "sophia") return "EXAVITQu4vr4xnSDxMaL";
+  if (profile === "marcus") return "ODq5zmih8GrVes37Dizd";
   if (profile === "elena") return "MF3mGyEYCl7XYWbV9V6O";
-  return "EXAVITQu4vr4xnSDxMaL";
+  return "AZnzlk1XvdvUeBnXmlld";
 }
 
 async function tryClientNeuralTts(

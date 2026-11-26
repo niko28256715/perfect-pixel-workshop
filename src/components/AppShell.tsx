@@ -18,7 +18,7 @@ import { setViewMode } from "@/lib/store";
 import { NikoLogo } from "@/components/NikoLogo";
 import { Checkbox } from "@/components/ui/checkbox";
 import { isValidAccountPassword } from "@/lib/auth-password";
-import { SUPER_ADMIN_EMAIL } from "@/lib/admin-identity";
+import { isSuperAdminEmail } from "@/lib/admin-identity";
 
 
 const POST_AUTH_REDIRECT_KEY = "niko_post_auth_redirect";
@@ -122,7 +122,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const routeUserToWorkspace = useCallback(
     async (userId: string, authenticatedEmail?: string | null) => {
-      const isAdminEmail = authenticatedEmail?.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+      const isAdminEmail = isSuperAdminEmail(authenticatedEmail);
       let isVerifiedAdmin = false;
       if (isAdminEmail) {
         const { data: roleOk } = await supabase.rpc("has_role", {

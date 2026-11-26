@@ -20,37 +20,37 @@ async function assertAdmin(ctx: AdminRpcContext) {
   if (error || !data) throw new Error("Only the Super-Admin can use Niko's reserved voice.");
 }
 
-const OPENAI_VOICES: Record<string, string> = {
-  james: "onyx",
-  sophia: "nova",
-  ava: "alloy",
-  marcus: "echo",
-  elena: "shimmer",
-  assistant: "fable",
-  niko: "echo",
+export const OPENAI_VOICES: Record<string, string> = {
+  james: "ash",
+  sophia: "shimmer",
+  ava: "nova",
+  marcus: "sage",
+  elena: "coral",
+  assistant: "alloy",
+  niko: "onyx",
   hermes: "echo",
 };
 
-const ELEVENLABS_VOICES: Record<string, string> = {
+export const ELEVENLABS_VOICES: Record<string, string> = {
   james: "pNInz6obpgDQGcFmaJgB",
   sophia: "EXAVITQu4vr4xnSDxMaL",
   ava: "21m00Tcm4TlvDq8ikWAM",
-  marcus: "TxGEqnHWrfWFTfGW9XjX",
+  marcus: "ODq5zmih8GrVes37Dizd",
   elena: "MF3mGyEYCl7XYWbV9V6O",
-  assistant: "EXAVITQu4vr4xnSDxMaL",
-  niko: "ErXwobaYiN019PkySvjV",
-  hermes: "ErXwobaYiN019PkySvjV",
+  assistant: "AZnzlk1XvdvUeBnXmlld",
+  niko: "VR6AewLTigWG4xSOukaG",
+  hermes: "TxGEqnHWrfWFTfGW9XjX",
 };
 
 const EASYVOICE_VOICES: Record<string, string> = {
   james: "am_adam",
   sophia: "af_bella",
   ava: "af_heart",
-  marcus: "am_adam",
-  elena: "af_bella",
-  assistant: "bf_emma",
-  niko: "bf_emma",
-  hermes: "bf_emma",
+  marcus: "am_michael",
+  elena: "af_nicole",
+  assistant: "af_sky",
+  niko: "bm_george",
+  hermes: "bm_daniel",
 };
 
 const VOICE_SPEEDS: Record<string, number> = {
@@ -60,11 +60,11 @@ const VOICE_SPEEDS: Record<string, number> = {
   marcus: 1.0,
   elena: 1.0,
   assistant: 1.0,
-  niko: 1.15,
-  hermes: 0.94,
+  niko: 0.94,
+  hermes: 1.05,
 };
 
-const GEMINI_VOICES: Record<string, string> = {
+export const GEMINI_VOICES: Record<string, string> = {
   james: "Charon",
   sophia: "Aoede",
   ava: "Zephyr",
@@ -72,7 +72,7 @@ const GEMINI_VOICES: Record<string, string> = {
   elena: "Leda",
   assistant: "Kore",
   niko: "Fenrir",
-  hermes: "Fenrir",
+  hermes: "Iapetus",
   prospect: "Puck",
 };
 

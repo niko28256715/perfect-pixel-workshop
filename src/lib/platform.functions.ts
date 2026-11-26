@@ -955,7 +955,7 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
           }),
         )
         .min(1)
-        .max(250),
+        .max(2000),
       tcpaConsentConfirmed: z.boolean(),
     }),
   )
@@ -973,7 +973,7 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
         .from("agency_leads")
         .select("phone, status")
         .eq("agency_id", targetAgencyId)
-        .limit(500),
+        .limit(2500),
       supabaseAdmin
         .from("agency_profiles")
         .select("agency_name, transfers, paid")
@@ -995,6 +995,7 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
     let naicSanitizedCount = 0;
     let queuedLockedCount = 0;
     const nowIso = new Date().toISOString();
+    const rowsToInsert: Array<ReturnType<typeof sanitizeWritePayload>> = [];
 
     for (const draft of data.leads) {
       const blockedByDnc = isBlacklisted(draft.phone, dncList);
@@ -1006,17 +1007,19 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
 
       if (blockedByDnc) {
         dncBlockedCount += 1;
-        await supabaseAdmin.from("agency_leads").insert(sanitizeWritePayload({
-          agency_id: targetAgencyId,
-          user_id: targetAgencyId,
-          name: draft.name,
-          phone: draft.phone,
-          state: (draft.state || "TX").toUpperCase(),
-          previous_plan: naicPlan.sanitizedText || null,
-          unsubscribe_reason: naicReason.sanitizedText || null,
-          status: "dnc",
-          tcpa_consent_confirmed: true,
-        }));
+        rowsToInsert.push(
+          sanitizeWritePayload({
+            agency_id: targetAgencyId,
+            user_id: targetAgencyId,
+            name: draft.name,
+            phone: draft.phone,
+            state: (draft.state || "TX").toUpperCase(),
+            previous_plan: naicPlan.sanitizedText || null,
+            unsubscribe_reason: naicReason.sanitizedText || null,
+            status: "dnc",
+            tcpa_consent_confirmed: true,
+          }),
+        );
         continue;
       }
 
@@ -1039,18 +1042,25 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
         });
       } else {
         importedCount += 1;
-        await supabaseAdmin.from("agency_leads").insert(sanitizeWritePayload({
-          agency_id: targetAgencyId,
-          user_id: targetAgencyId,
-          name: draft.name,
-          phone: draft.phone,
-          state: (draft.state || "TX").toUpperCase(),
-          previous_plan: naicPlan.sanitizedText || null,
-          unsubscribe_reason: naicReason.sanitizedText || null,
-          status: "queued",
-          tcpa_consent_confirmed: true,
-        }));
+        rowsToInsert.push(
+          sanitizeWritePayload({
+            agency_id: targetAgencyId,
+            user_id: targetAgencyId,
+            name: draft.name,
+            phone: draft.phone,
+            state: (draft.state || "TX").toUpperCase(),
+            previous_plan: naicPlan.sanitizedText || null,
+            unsubscribe_reason: naicReason.sanitizedText || null,
+            status: "queued",
+            tcpa_consent_confirmed: true,
+          }),
+        );
       }
+    }
+
+    for (let i = 0; i < rowsToInsert.length; i += 100) {
+      const chunk = rowsToInsert.slice(i, i + 100);
+      await supabaseAdmin.from("agency_leads").insert(chunk as never);
     }
 
     if (queuedLockedCount > 0) {
@@ -1406,12 +1416,35 @@ export const adminUpdateAutopilotSettings = createServerFn({ method: "POST" })
         kind: z.literal("set_payment_rail"),
         paymentRail: z.enum(["elevate_ach", "mercury_fedwire", "stripe_auto"]),
       }),
+      z.object({
+        kind: z.literal("persist_mcp_tool_log"),
+        toolName: z.string().trim().max(120),
+        payload: z.record(z.string(), z.unknown()).optional(),
+      }),
     ]),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const repo = await import("./niko-platform.server");
     const settings = await repo.readAutopilotSettings();
+
+    if (data.kind === "persist_mcp_tool_log") {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await (supabaseAdmin as any).from("live_feed_events").insert(
+          sanitizeWritePayload({
+            event_type: data.toolName,
+            source: "admin_mutation_queue",
+            message: `[APPROVED LIVE MUTATION] ${data.toolName}: ${JSON.stringify(data.payload ?? {}).slice(0, 400)}`,
+            payload: data.payload ?? {},
+            created_at: new Date().toISOString(),
+          }),
+        );
+      } catch {
+        // non-fatal audit log
+      }
+      return settings;
+    }
 
     if (data.kind === "set_mode") {
       settings.operationMode = data.operationMode;
@@ -1658,6 +1691,23 @@ export const adminOutreachAction = createServerFn({ method: "POST" })
           },
           ...waitlist,
         ]);
+      }
+      if (enriched.draft.needsSipTrunk) {
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          await supabaseAdmin.from("sip_needed_waitlist").insert({
+            agency_name: enriched.draft.agencyName,
+            contact_name: enriched.draft.principalName,
+            email: enriched.draft.email || "pending@enriched-agency.ai",
+            phone: enriched.draft.phone || "+10000000000",
+            desired_lines: 100,
+            current_telephony_provider: "Needs BYO SIP Trunk",
+            status: "pending",
+            notes: `Auto-tagged from web enrichment (${enriched.draft.sourceUrl})`,
+          });
+        } catch {
+          // non-fatal when SIP table isn't provisioned yet
+        }
       }
       return { ok: true, enrichedDraft: enriched.draft, prospect: enriched.prospectRecord };
     }

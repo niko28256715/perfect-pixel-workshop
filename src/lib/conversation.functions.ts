@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { SUPER_ADMIN_EMAIL } from "./admin-identity";
+import { isSuperAdminEmail } from "./admin-identity";
 
 const conversationSchema = z.object({
   mode: z.enum(["admin_hermes", "growth_analyst", "client_copilot", "demo_roleplay"]),
@@ -23,7 +23,7 @@ export const authenticatedConversation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (data.mode === "admin_hermes" || data.mode === "growth_analyst") {
       const { data: admin, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-      if (error || admin !== true || context.claims.email?.toLowerCase() !== SUPER_ADMIN_EMAIL) throw new Error("Admin access required.");
+      if (error || admin !== true || !isSuperAdminEmail(context.claims.email)) throw new Error("Admin access required.");
     }
     return generateReply(data);
   });

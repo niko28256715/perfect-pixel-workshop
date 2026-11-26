@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NikoLogo } from "@/components/NikoLogo";
 import { isValidAccountPassword } from "@/lib/auth-password";
-import { SUPER_ADMIN_EMAIL } from "@/lib/admin-identity";
+import { isSuperAdminEmail } from "@/lib/admin-identity";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -130,7 +130,7 @@ function AuthPage() {
       sessionStorage.setItem("niko-pending-offer", FOUNDER_BETA_OFFER_ID);
     }
 
-    const isAdminEmail = data.user.email?.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+    const isAdminEmail = isSuperAdminEmail(data.user.email);
     if (isAdminEmail) {
       const { data: hasAdminRole } = await supabase.rpc("has_role", {
         _user_id: data.user.id,
@@ -265,7 +265,7 @@ function AuthPage() {
       if (error) throw error;
       if (!data.user) throw new Error("Password updated, but the account session is unavailable.");
       toast.success("Password updated successfully.");
-      const isAdminEmail = data.user.email?.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+      const isAdminEmail = isSuperAdminEmail(data.user.email);
       if (isAdminEmail) {
         const { data: hasAdminRole } = await supabase.rpc("has_role", {
           _user_id: data.user.id,

@@ -32,15 +32,18 @@ describe("Multi-Agency Platform Architecture", () => {
     it("locks tenant deletion when no email is provided", () => {
       const res = deleteTenant("tenant-apex-101");
       expect(res.success).toBe(false);
-      expect(res.reason).toContain("Master Super-Admin (nkawindu0729@gmail.com)");
+      expect(res.reason).toContain("Master Super-Admin (nkawindu0729@gmail.com / niko.supportt@gmail.com)");
     });
 
-    it("authorizes tenant deletion only when master super-admin nkawindu0729@gmail.com approves", () => {
+    it("authorizes tenant deletion when either whitelisted master super-admin approves", () => {
       const res = deleteTenant("tenant-vanguard-102", "nkawindu0729@gmail.com");
       expect(res.success).toBe(true);
 
       const tenant = getState().tenants.find((t) => t.id === "tenant-vanguard-102");
       expect(tenant).toBeUndefined();
+
+      const resPrimary = deleteTenant("tenant-apex-101", "niko.supportt@gmail.com");
+      expect(resPrimary.success).toBe(true);
     });
   });
 

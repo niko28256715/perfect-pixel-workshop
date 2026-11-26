@@ -74,6 +74,7 @@ export const DAY31_PLAN_TIERS: ReadonlyArray<{
   lineRange: string;
   minLines: number;
   maxLines: number | null;
+  maxStates: 5 | 50;
   rateLabel: string;
   summary: string;
 }> = [
@@ -83,6 +84,7 @@ export const DAY31_PLAN_TIERS: ReadonlyArray<{
     lineRange: "10–99 Lines",
     minLines: 10,
     maxLines: 99,
+    maxStates: 5,
     rateLabel: "$50.00 / transfer",
     summary: "Standard CPaaS win-back desk with TCPA firewall & local DID pool.",
   },
@@ -92,6 +94,7 @@ export const DAY31_PLAN_TIERS: ReadonlyArray<{
     lineRange: "100–1,000 Lines",
     minLines: 100,
     maxLines: 1_000,
+    maxStates: 50,
     rateLabel: "$47.50 / transfer · $22k/day block",
     summary:
       "Full multi-voice rotation, 100+ line volume pricing, and daily block savings ($2k/day).",
@@ -102,6 +105,7 @@ export const DAY31_PLAN_TIERS: ReadonlyArray<{
     lineRange: "1,000+ Lines",
     minLines: 1_000,
     maxLines: null,
+    maxStates: 50,
     rateLabel: "$45.00 / transfer · $200k/day block",
     summary:
       "Super-Admin custom trunk allocation ($16,000/day block savings) & dedicated SIP lanes.",
@@ -881,12 +885,18 @@ export function diagnoseCsvListCapacity(input: {
   };
 }
 
-export function pickNightlyWinningObjectionScripts<T extends { rebuttal_script?: string; objection_pattern?: string; updated_at?: string; created_at?: string }>(
-  scripts: readonly T[],
-  limit = 3,
-): T[] {
+export function pickNightlyWinningObjectionScripts<
+  T extends {
+    rebuttal_script?: string;
+    objection_pattern?: string;
+    updated_at?: string;
+    created_at?: string;
+  },
+>(scripts: readonly T[], limit = 3): T[] {
   const sorted = [...scripts].sort((a, b) =>
-    String(b.updated_at || b.created_at || "").localeCompare(String(a.updated_at || a.created_at || "")),
+    String(b.updated_at || b.created_at || "").localeCompare(
+      String(a.updated_at || a.created_at || ""),
+    ),
   );
   const seen = new Set<string>();
   const deduped: T[] = [];

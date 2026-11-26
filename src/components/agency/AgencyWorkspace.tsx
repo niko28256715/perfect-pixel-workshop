@@ -79,12 +79,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { isSuperAdminEmail } from "@/lib/admin-identity";
 import {
   inspectWinbackLeadCsv,
   normalizeUsPhoneE164,
   type CsvColumnMappingReport,
   type WinbackLeadDraft,
 } from "@/lib/lead-intake";
+import { scanLeadsForTcpaAndDnc } from "@/lib/tcpa-diagnostics";
 import {
   getAgencyExtendedSettings,
   saveAgencyExtendedSettings,
@@ -229,7 +231,7 @@ export function AgencyWorkspace({
         if (active) setVerifiedImpersonation(false);
         return;
       }
-      if (user.email?.trim().toLowerCase() !== "nkawindu0729@gmail.com") {
+      if (!isSuperAdminEmail(user.email)) {
         if (active) setVerifiedImpersonation(false);
         return;
       }
@@ -324,6 +326,19 @@ export function AgencyWorkspace({
         niche: previewAgencyMeta.niche ?? "Term Life",
         knowledge: previewAgencyMeta.knowledge ?? "",
         sip_trunk: previewAgencyMeta.sip_trunk ?? null,
+        sip_trunk_host: previewAgencyMeta.sip_trunk_host ?? null,
+        sip_trunk_port: previewAgencyMeta.sip_trunk_port ?? 5060,
+        sip_trunk_username: previewAgencyMeta.sip_trunk_username ?? null,
+        sip_trunk_password: previewAgencyMeta.sip_trunk_password ?? null,
+        sip_trunk_uri: previewAgencyMeta.sip_trunk_uri ?? null,
+        has_active_sip: previewAgencyMeta.has_active_sip ?? false,
+        alert_preferences: previewAgencyMeta.alert_preferences ?? {
+          destination: "",
+          channels: ["whatsapp_message"],
+          updated_at: null,
+        },
+        alert_destination: previewAgencyMeta.alert_destination ?? null,
+        alert_channels: previewAgencyMeta.alert_channels ?? ["whatsapp_message"],
         whatsapp_closer: previewAgencyMeta.whatsapp_closer ?? null,
         whatsapp_ai: previewAgencyMeta.whatsapp_ai ?? null,
         auto_calling: previewAgencyMeta.auto_calling ?? false,
@@ -375,6 +390,19 @@ export function AgencyWorkspace({
         niche: previewAgencyMeta.niche ?? "Term Life",
         knowledge: previewAgencyMeta.knowledge ?? "",
         sip_trunk: previewAgencyMeta.sip_trunk ?? null,
+        sip_trunk_host: previewAgencyMeta.sip_trunk_host ?? null,
+        sip_trunk_port: previewAgencyMeta.sip_trunk_port ?? 5060,
+        sip_trunk_username: previewAgencyMeta.sip_trunk_username ?? null,
+        sip_trunk_password: previewAgencyMeta.sip_trunk_password ?? null,
+        sip_trunk_uri: previewAgencyMeta.sip_trunk_uri ?? null,
+        has_active_sip: previewAgencyMeta.has_active_sip ?? false,
+        alert_preferences: previewAgencyMeta.alert_preferences ?? {
+          destination: "",
+          channels: ["whatsapp_message"],
+          updated_at: null,
+        },
+        alert_destination: previewAgencyMeta.alert_destination ?? null,
+        alert_channels: previewAgencyMeta.alert_channels ?? ["whatsapp_message"],
         whatsapp_closer: previewAgencyMeta.whatsapp_closer ?? null,
         whatsapp_ai: previewAgencyMeta.whatsapp_ai ?? null,
         auto_calling: previewAgencyMeta.auto_calling ?? false,
@@ -447,6 +475,19 @@ export function AgencyWorkspace({
       niche: "Term Life",
       knowledge: "",
       sip_trunk: null,
+      sip_trunk_host: null,
+      sip_trunk_port: 5060,
+      sip_trunk_username: null,
+      sip_trunk_password: null,
+      sip_trunk_uri: null,
+      has_active_sip: false,
+      alert_preferences: {
+        destination: "",
+        channels: ["whatsapp_message"],
+        updated_at: null,
+      },
+      alert_destination: null,
+      alert_channels: ["whatsapp_message"],
       whatsapp_closer: null,
       whatsapp_ai: null,
       auto_calling: false,
@@ -1249,7 +1290,7 @@ function LeadDeskSection({
       const res = await scrubAndImportLeads({
         data: {
           agencyId: agency.user_id,
-          leads: stagedDrafts.slice(0, 250).map((d) => ({
+          leads: stagedDrafts.slice(0, 1000).map((d) => ({
             name: d.name,
             phone: d.phone,
             state: d.state || "TX",
@@ -1443,14 +1484,25 @@ function LeadDeskSection({
                 {(() => {
                   const activeLinesForDiag = Math.max(10, Number((agency as any)?.active_lines) || 10);
                   const d = diagnoseCsvListCapacity({ leadCount: mappingReport.rowCount, activeLines: activeLinesForDiag });
+                  const tcpaDiag = scanLeadsForTcpaAndDnc(
+                    stagedDrafts.map((item) => ({
+                      phone: item.phone,
+                      state: item.state || "TX",
+                      consent: tcpaConsent,
+                    })),
+                  );
+                  const naicWarnings = tcpaDiag.issues.filter((i) => i.severity === "WARNING").length;
                   return (
-                    <div className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2.5 text-[11px] text-white">
+                    <div className="rounded-lg border border-[#222222] bg-[#0E0E10] p-2.5 text-[11px] text-white space-y-1">
                       <div className="font-semibold text-white">Sub-Agent CSV Auto-Diagnosis</div>
-                      <div className="mt-1 font-mono">
+                      <div className="font-mono">
                         Projected daily transfers: {d.projectedDailyTransfers.toLocaleString()} ({d.activeLines} lines × 60 × 0.08) · {d.projectedDailyDials.toLocaleString()} dials/day
                       </div>
-                      <div className="mt-1 text-[#A1A1AA]">
+                      <div className="text-[#A1A1AA]">
                         Recommended human closer headcount: {d.recommendedHumanClosers} so the Closer Concurrency Governor never stalls ({d.governorStatus}, {d.concurrencyUtilizationPct}%).
+                      </div>
+                      <div className="font-mono text-[#A1A1AA]">
+                        DNC/TCPA Pre-Scrub: {tcpaDiag.cleanCount} clean · {tcpaDiag.blockedCount} blocked{naicWarnings > 0 ? ` · ${naicWarnings} NAIC Reg 570/#613 warnings` : ""}{tcpaDiag.isSundayBlackout ? " · Sunday Calling Blackout Active" : ""}
                       </div>
                     </div>
                   );

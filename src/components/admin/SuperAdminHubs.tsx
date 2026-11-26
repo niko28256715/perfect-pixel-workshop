@@ -516,7 +516,7 @@ export function SystemMutationsPanel({
           </div>
           {staged.status !== "approved_applied" ? (
             <Button type="button" size="sm" onClick={() => onApproveDeploy(staged.id)} className="h-8 bg-white text-[#050505] hover:bg-neutral-200 font-semibold">
-              [Approve &amp; Deploy Mutation]
+              [Approve &amp; Apply Live]
             </Button>
           ) : (
             <div className="text-[#A1A1AA]">
@@ -805,7 +805,7 @@ export function MasterAgentCommandConsole({
       }
       const keyReadyNow = hasConfiguredLlmKey();
       setHasLlmKey(keyReadyNow);
-      const { reply, missingApiKey } = await invokeNikoBrain({
+      const { reply, missingApiKey, learned_skill } = await invokeNikoBrain({
         persona: "admin",
         mode: "admin_hermes",
         context: `Live Super-Admin telemetry: ${JSON.stringify(res.telemetry)}. Strategy conversion: ${strategySnap?.conversionRatePct ?? 8}%. Priority niches: ${(strategySnap?.prioritizedNiches ?? []).slice(0, 2).join(" | ")}. Bottlenecks: ${(strategySnap?.bottlenecks ?? []).join(" ; ")}. Actions executed: ${res.actionsExecuted.join(" ") || "none"}.`,
@@ -814,6 +814,42 @@ export function MasterAgentCommandConsole({
       });
       setLastReplyMissingKey(Boolean(missingApiKey));
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      if (learned_skill && typeof learned_skill === "object" && "markdown" in learned_skill) {
+        const skillPayload = learned_skill as HermesLearnedSkillPayload;
+        try {
+          const saved = await adminSaveLearnedSkill({
+            data: {
+              title: skillPayload.title || "Hermes Master Directive",
+              category: skillPayload.category || "system_rule",
+              markdownContent: skillPayload.markdown,
+            },
+          });
+          if (saved?.memory) {
+            syncAgentMemoryToLocalStorage(saved.memory);
+          }
+          toast.success(
+            `Hermes rule "${skillPayload.title}" persisted to agent_memory & synced to all sub-agents.`,
+          );
+          await onReload();
+        } catch {
+          // fallback local bridge sync even when offline/unmocked
+          if (data?.trainingMemory) {
+            const localSkill: VersionedSkillRecord = {
+              id: `skill-${Date.now()}`,
+              version: (data.trainingMemory.versionedSkills?.length ?? 0) + 1,
+              title: skillPayload.title,
+              category: skillPayload.category,
+              markdownContent: skillPayload.markdown,
+              createdAt: new Date().toISOString(),
+            };
+            syncAgentMemoryToLocalStorage({
+              ...data.trainingMemory,
+              versionedSkills: [localSkill, ...(data.trainingMemory.versionedSkills ?? [])],
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        }
+      }
       const replyProposal = inferMutationProposalFromText(reply);
       if (replyProposal && /(propos|recommend|optimization|change|update|deploy)/i.test(reply)) {
         stageProposal({

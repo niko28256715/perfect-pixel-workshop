@@ -1,5 +1,5 @@
 
-import { getAdminSecret } from "./admin-secrets-vault";
+import { getAdminSecret } from "./admin-vault";
 import {
   buildHermesSubAgentPromptBlock,
   readAgentMemoryFromLocalStorage,
@@ -7,6 +7,7 @@ import {
 } from "./hermes/strategy-engine";
 import { safeDecode } from "./utf8-sanitize";
 import { authenticatedConversation, landingConversation } from "./conversation.functions";
+import { logWatchdogRecovery } from "./self-healing-watchdog";
 
 export interface BrainTurn {
   role: "user" | "assistant";
@@ -45,7 +46,13 @@ export interface BrainReply {
   providerUsed?: "groq" | "openai" | "gemini" | "local" | "lovable";
 }
 
-export type NikoVoiceMode = "landing" | "demo_roleplay" | "client_copilot" | "admin_hermes" | "standard";
+export type NikoVoiceMode =
+  | "landing"
+  | "demo_roleplay"
+  | "client_copilot"
+  | "admin_hermes"
+  | "growth_analyst"
+  | "standard";
 
 interface BrainContext {
   trainingFiles?: string[];
@@ -844,21 +851,45 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
     };
   };
 
-  if (import.meta.env.MODE !== "test") {
+  // In live browser/runtime sessions:
+  // - If Admin Vault or explicit keys are saved, run the <1.5s multi-turn provider cascade first
+  //   (unless demo_roleplay needs server-side public rate limit when no explicit/vault key overrides it),
+  //   falling back to the authenticated/landing server gateway only if client providers fail or no vault key is saved.
+  const canTryServerFirst =
+    import.meta.env.MODE !== "test" &&
+    (candidates.length === 0 || mode === "demo_roleplay");
+
+  if (canTryServerFirst) {
     try {
-      const requestedMode = mode === "admin_hermes" || mode === "growth_analyst" || mode === "demo_roleplay" ? mode : "client_copilot";
-      const input = { mode: requestedMode, history: priorTurns.slice(-40), message: userMessage, context: contextInfo.text.slice(0, 10000), trainingMemory: trainingMemory.slice(0, 6000) };
-      const response = requestedMode === "demo_roleplay"
-        ? await landingConversation({ data: { ...input, mode: "demo_roleplay" } })
-        : await authenticatedConversation({ data: input });
+      const requestedMode =
+        mode === "admin_hermes" || mode === "growth_analyst" || mode === "demo_roleplay"
+          ? mode
+          : "client_copilot";
+      const input = {
+        mode: requestedMode,
+        history: priorTurns.slice(-40),
+        message: userMessage,
+        context: contextInfo.text.slice(0, 10000),
+        trainingMemory: trainingMemory.slice(0, 6000),
+      };
+      const response =
+        requestedMode === "demo_roleplay"
+          ? await landingConversation({ data: { ...input, mode: "demo_roleplay" } })
+          : await authenticatedConversation({ data: input });
       const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });
-      return { reply: stripStructuredMarkers(response.reply), mode, missingApiKey: false, providerUsed: response.providerUsed as BrainReply["providerUsed"], ...checkout };
+      return {
+        reply: stripStructuredMarkers(response.reply),
+        mode,
+        missingApiKey: false,
+        providerUsed: response.providerUsed as BrainReply["providerUsed"],
+        ...checkout,
+      };
     } catch (error) {
       if (candidates.length === 0) {
         return buildLocalBrainReply(true);
       }
       if (error instanceof Error && error.message !== "NO_AI_GATEWAY_KEY") {
-        // Proceed to client-configured fallback chain if available
+        // Proceed to client-configured vault fallback chain
       }
     }
   }
@@ -877,12 +908,14 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       ? p.systemPrompt.trim()
       : persona === "admin" || mode === "admin_hermes"
         ? "You are the unified Hermes-Niko Autonomous Brain for Niko Insurance AI. Hold natural, incisive multi-turn strategy & operations conversations with the Super-Admin using live fleet telemetry, outreach channel/reply state, conversion bottlenecks, and persisted SKILL.md / agent_memory rules. Never repeat boilerplate or generic summaries."
-        : persona === "demo" || mode === "demo_roleplay"
-          ? "You are Niko, an energetic, high-conviction AI consultative closer for U.S. life-insurance agencies. Work closely with the prospect on their aged lead recovery ROI math (activeLines * 60 daily calls * 8% warm transfers) and get them genuinely excited to activate the $2,500 Enterprise Launch package (includes 10 free qualified transfers + 14-day guarantee)."
-          : "You are Niko, an AI closer and operations copilot for U.S. life-insurance agencies. Answer the user's exact question concisely, compliantly, and conversationally.",
+        : mode === "growth_analyst"
+          ? "You are the Niko Growth & Outreach Sub-Agent (Hermes Executive Analyst). Analyze autonomous U.S. agency prospecting, 11-inbox Gmail App-Password rotation, LinkedIn/IG/TikTok outreach, commission-recovery hooks, Sunday calling blackouts, and Day-31 / SIP waitlist conversions concisely."
+          : persona === "demo" || mode === "demo_roleplay"
+            ? "You are Niko, an energetic, high-conviction AI consultative closer for U.S. life-insurance agencies. Work closely with the prospect on their aged lead recovery ROI math (activeLines * 60 daily calls * 8% warm transfers) and get them genuinely excited to activate the $2,500 Enterprise Launch package (includes 10 free qualified transfers + 14-day guarantee)."
+            : "You are Niko Desk Co-Pilot, a neutral AI operations co-pilot for U.S. life-insurance agencies. Answer the agency manager's exact question concisely, compliantly, and conversationally using only this agency's data.",
     wantsDetailedReply
       ? "Provide a clear, energetic short description/breakdown (3-5 crisp sentences max) directly answering their request."
-      : "Keep every reply ultra-concise (1-3 punchy spoken sentences max) so audio starts instantaneously under 2 seconds.",
+      : "Keep every reply ultra-concise (1-3 punchy spoken sentences max) so audio starts instantaneously under 1.5 seconds.",
     mode ? `Mode: ${mode}.` : "",
     persona ? `Persona: ${persona}.` : "",
     contextInfo.text ? `\nLive Operational Telemetry & Context:\n${contextInfo.text.slice(0, 10000)}` : "",
@@ -925,10 +958,12 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   };
 
   const brainStartedAt = Date.now();
-  const remainingBudgetMs = () => Math.max(450, 1750 - (Date.now() - brainStartedAt));
+  const hardCeilingMs = 2100;
+  const remainingBudgetMs = () => Math.max(400, 1480 - (Date.now() - brainStartedAt));
+  let failedAttempts = 0;
 
   for (const candidate of candidates) {
-    if (Date.now() - brainStartedAt >= 1650) break;
+    if (Date.now() - brainStartedAt >= hardCeilingMs) break;
 
     if (candidate.provider === "groq") {
       const messages = normalizeOpenAiMessages(systemInstruction, priorTurns, userMessage);
@@ -937,15 +972,24 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
         endpoint: "https://api.groq.com/openai/v1/chat/completions",
         model: "llama-3.1-8b-instant",
         messages,
-        timeoutMs: Math.min(750, remainingBudgetMs()),
+        timeoutMs: Math.min(680, remainingBudgetMs()),
       });
       if (res.ok) {
+        if (failedAttempts > 0) {
+          void logWatchdogRecovery({
+            scope: "llm",
+            operation: "invokeNikoBrain:groq",
+            attempts: failedAttempts + 1,
+            message: "Recovered via Groq llama-3.1-8b-instant.",
+          });
+        }
         return finalizeReply(
           res.text,
           "Active Groq Cloud chain hit via llama-3.1-8b-instant (200 OK).",
           "groq",
         );
       }
+      failedAttempts += 1;
       continue;
     }
 
@@ -956,11 +1000,20 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
         endpoint: "https://api.openai.com/v1/chat/completions",
         model: "gpt-4o-mini",
         messages,
-        timeoutMs: Math.min(1400, remainingBudgetMs()),
+        timeoutMs: Math.min(850, remainingBudgetMs()),
       });
       if (res.ok) {
+        if (failedAttempts > 0) {
+          void logWatchdogRecovery({
+            scope: "llm",
+            operation: "invokeNikoBrain:openai",
+            attempts: failedAttempts + 1,
+            message: "Failover recovered via OpenAI gpt-4o-mini.",
+          });
+        }
         return finalizeReply(res.text, "Active OpenAI chain hit via gpt-4o-mini (200 OK).", "openai");
       }
+      failedAttempts += 1;
       continue;
     }
 
@@ -972,10 +1025,10 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
         "gemini-2.5-flash",
       ] as const;
       for (const model of modelsToTry) {
-        if (Date.now() - brainStartedAt >= 1650) break;
+        if (Date.now() - brainStartedAt >= hardCeilingMs) break;
         const attemptWithTools = [true, false];
         for (const includeTools of attemptWithTools) {
-          if (Date.now() - brainStartedAt >= 1650) break;
+          if (Date.now() - brainStartedAt >= hardCeilingMs) break;
           try {
             const payloadBody: Record<string, unknown> = {
               systemInstruction: { parts: [{ text: systemInstruction }] },
@@ -996,10 +1049,11 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payloadBody),
               },
-              Math.min(1400, remainingBudgetMs()),
+              Math.min(750, remainingBudgetMs()),
             );
 
             if (!response.ok) {
+              failedAttempts += 1;
               if (
                 includeTools &&
                 (response.status === 400 || response.status === 404 || response.status === 403)
@@ -1018,11 +1072,21 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
             const payload = await response.json().catch(() => null);
             const rawReply = extractGeminiText(payload);
             if (!rawReply) {
+              failedAttempts += 1;
               break;
             }
 
+            if (failedAttempts > 0) {
+              void logWatchdogRecovery({
+                scope: "llm",
+                operation: `invokeNikoBrain:${model}`,
+                attempts: failedAttempts + 1,
+                message: `Failover recovered via Gemini ${model}.`,
+              });
+            }
             return finalizeReply(rawReply, `Active Gemini chain hit via ${model} (200 OK).`, "gemini");
           } catch {
+            failedAttempts += 1;
             break;
           }
         }
@@ -1030,8 +1094,35 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
     }
   }
 
+  // If client vault failed in browser runtime, try server gateway once before surfacing an explicit provider error
+  if (import.meta.env.MODE !== "test" && mode !== "demo_roleplay") {
+    try {
+      const requestedMode =
+        mode === "admin_hermes" || mode === "growth_analyst" ? mode : "client_copilot";
+      const response = await authenticatedConversation({
+        data: {
+          mode: requestedMode,
+          history: priorTurns.slice(-40),
+          message: userMessage,
+          context: contextInfo.text.slice(0, 10000),
+          trainingMemory: trainingMemory.slice(0, 6000),
+        },
+      });
+      const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });
+      return {
+        reply: stripStructuredMarkers(response.reply),
+        mode,
+        missingApiKey: false,
+        providerUsed: response.providerUsed as BrainReply["providerUsed"],
+        ...checkout,
+      };
+    } catch {
+      // fall through to explicit provider failure error
+    }
+  }
+
   if (candidates.length > 0) {
-    throw new Error("The configured AI provider could not complete the request. Please try again.");
+    throw new Error("The configured AI provider could not complete the request. Please verify your Vault API key.");
   }
   return buildLocalBrainReply(true);
 }

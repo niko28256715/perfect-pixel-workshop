@@ -2,6 +2,10 @@ import type { OperationMode } from "./acquisition";
 import { getAdminSecret } from "@/lib/admin-secrets-vault";
 import { readHermesStrategyFromBridge } from "@/lib/hermes/strategy-engine";
 import { deepSanitizeUtf8, stripInvalidUtf8 } from "@/lib/utf8-sanitize";
+import { withSelfHealing } from "@/lib/self-healing-watchdog";
+import { rotateUnlimitedSendingPool } from "./outreach";
+import { gmailWarmupManager } from "../channels/gmail";
+import { stripCookieAndNavNoise } from "./marketing-agent";
 
 export type HunterMode = OperationMode;
 
@@ -344,13 +348,17 @@ async function discoverNiche(niche: string, apiKey: string): Promise<HunterProsp
     if (p.source_url && /^https?:\/\//i.test(p.source_url)) {
       try {
         const jinaUrl = `https://r.jina.ai/${p.source_url}`;
-        const pageRes = await withRetry(() => fetch(jinaUrl, { headers: { Accept: "text/plain" } }), {
-          retries: 1,
-          baseDelayMs: 300,
-          label: "jina_scrape",
-        });
+        const pageRes = await withSelfHealing(
+          { scope: "scraper", operation: "jina_scrape", maxAttempts: 2, baseDelayMs: 300 },
+          async () => {
+            const res = await fetch(jinaUrl, { headers: { Accept: "text/plain" } });
+            if (!res.ok) throw new Error(`r.jina.ai HTTP ${res.status}`);
+            return res;
+          },
+        );
         if (pageRes.ok) {
-          const pageText = (await pageRes.text()).slice(0, 12000);
+          const rawText = await pageRes.text();
+          const pageText = stripCookieAndNavNoise(rawText).slice(0, 12000);
           if (pageText.trim()) {
             const extractPrompt = [
               `Scrape and identify this agency's exact carriers/products and aged-lead bottlenecks for niche "${niche}".`,
@@ -523,7 +531,28 @@ async function notifySuperAdminWhatsApp(supabase: any, message: string) {
   }
 
   if (!supabase) return;
-  const payload = deepSanitizeUtf8({ to: phone, body: safeMessage, source: "niko_hunter", created_at: now });
+  let configuredChannels = ["WhatsApp Message", "SMS"];
+  let preferredDestination = phone;
+  try {
+    const { data: prefRow } = await supabase
+      .from("app_settings")
+      .select("value")
+      .eq("key", "admin_alert_preferences")
+      .maybeSingle();
+    const prefVal = prefRow?.value as { destination?: string; channels?: string[] } | undefined;
+    if (prefVal?.destination) preferredDestination = stripInvalidUtf8(prefVal.destination);
+    if (Array.isArray(prefVal?.channels) && prefVal.channels.length > 0) {
+      configuredChannels = prefVal.channels;
+    }
+  } catch {}
+
+  const payload = deepSanitizeUtf8({
+    to: preferredDestination,
+    body: safeMessage,
+    channels: configuredChannels,
+    source: "niko_hunter",
+    created_at: now,
+  });
   for (const table of ["whatsapp_notifications", "super_admin_alerts", "outreach_actions"]) {
     try {
       if (table === "outreach_actions") {
@@ -531,8 +560,9 @@ async function notifySuperAdminWhatsApp(supabase: any, message: string) {
           channel: "whatsapp",
           action_type: "notify_super_admin",
           status: token && phoneNumberId ? "sent" : "queued",
-          target_handle: phone,
+          target_handle: preferredDestination,
           body: safeMessage,
+          personalization: { alert_channels: configuredChannels },
           source: "niko_hunter",
           created_at: now,
         }));
@@ -605,10 +635,32 @@ async function tagBudgetObjectionWaitlist(supabase: any, prospect: HunterProspec
       reason: reason || "Budget objection tagged for Day 31 win-back",
       days_elapsed: 0,
       next_followup_day: 31,
-      invite_url: "https://nikov4.vercel.app/?invite=NIKO2026",
+      invite_url: "https://niko-insurance.ai/?invite=NIKO2026",
       created_at: now,
       updated_at: now,
     }));
+  } catch {}
+}
+
+async function tagSipNeededWaitlist(supabase: any, prospect: HunterProspect, reason: string) {
+  if (!supabase) return;
+  const now = new Date().toISOString();
+  try {
+    await supabase.from("sip_needed_waitlist").insert(deepSanitizeUtf8({
+      agency_name: prospect.agency_name || "Unknown Agency",
+      contact_name: prospect.owner_name || null,
+      email: prospect.email || `missing-sip+${Date.now()}@niko.local`,
+      phone: null,
+      desired_lines: prospect.agent_count_hint ? Math.max(10, prospect.agent_count_hint * 2) : 10,
+      current_telephony_provider: "None / SIP Needed",
+      status: "pending",
+      notes: reason || "Auto-tagged by Outreach Sub-Agent (missing SIP trunk)",
+      created_at: now,
+    }));
+    await notifySuperAdminWhatsApp(
+      supabase,
+      `SIP Needed Waitlist: ${prospect.agency_name || prospect.email} requires SIP trunk assistance (${reason}).`,
+    );
   } catch {}
 }
 
@@ -637,7 +689,7 @@ async function queueBehavioralFollowUp(supabase: any, prospect: HunterProspect, 
 
 async function detectBehavioralSignalsAndQueue(supabase: any, prospect: HunterProspect) {
   if (!supabase) return;
-  // Heuristic: if recent replies/messages indicate budget objection or invite/open behavior, queue follow-ups/tags.
+  // Heuristic: if recent replies/messages indicate budget objection, missing SIP, or invite/open behavior, queue follow-ups/tags.
   try {
     const safeEmail = stripInvalidUtf8(String(prospect.email || "")).replace(/[%]/g, "");
     const safeAgency = stripInvalidUtf8(String(prospect.agency_name || "")).replace(/[%]/g, "");
@@ -656,6 +708,9 @@ async function detectBehavioralSignalsAndQueue(supabase: any, prospect: HunterPr
       .join("\n");
     if (/\b(budget|too expensive|can't afford|not now|next month|price)\b/.test(text)) {
       await tagBudgetObjectionWaitlist(supabase, prospect, "Budget objection detected in reply; tagged for Day 31 win-back.");
+    }
+    if (/\b(no sip|need a sip|don't have sip|without sip|no twilio|no telnyx|lend sip|ringcentral)\b/.test(text)) {
+      await tagSipNeededWaitlist(supabase, prospect, "Missing SIP trunk detected in prospect reply.");
     }
     if (/\b(open|opened)\b/.test(text)) {
       await queueBehavioralFollowUp(supabase, prospect, "email_open");
@@ -676,6 +731,43 @@ async function queueMultiChannelOutreach(
   const { subject, body, hook } = buildOutreachCopy(safeProspect);
   const now = new Date().toISOString();
 
+  // Resolve next healthy Gmail inbox across connected 11-inbox App-Password pool
+  let senderEmail = gmailWarmupManager.getNextAvailableInbox()?.email || "outreach1@niko-insurance.ai";
+  let senderAccountId: string | null = null;
+  try {
+    let rawAccounts: any[] = [];
+    const { data: settingsRow } = await supabase
+      ?.from("app_settings")
+      .select("value")
+      .eq("key", "niko_outreach_accounts_v1")
+      .maybeSingle();
+    if (Array.isArray(settingsRow?.value)) {
+      rawAccounts = settingsRow.value;
+    } else {
+      const { data: tableRows } = await supabase?.from("outreach_accounts").select("*").eq("channel", "gmail");
+      if (Array.isArray(tableRows)) rawAccounts = tableRows;
+    }
+    const gmailAccounts = rawAccounts
+      .filter((a: any) => a?.channel === "gmail")
+      .map((a: any) => ({
+        id: String(a.id || "gmail-pool"),
+        channel: "gmail" as const,
+        identifier: String(a.identifier || a.handle || a.email || senderEmail),
+        sent_today: Number(a.sent_today ?? 0),
+        daily_limit: Number(a.daily_limit ?? 45),
+        bounce_rate: Number(a.bounce_rate ?? 0),
+        status: (a.status || "active") as "active" | "paused" | "warmup_hold",
+        updated_at: String(a.updated_at || now),
+      }));
+    if (gmailAccounts.length > 0) {
+      const picked = rotateUnlimitedSendingPool(gmailAccounts);
+      if (picked) {
+        senderEmail = picked.identifier;
+        senderAccountId = picked.id;
+      }
+    }
+  } catch {}
+
   // Gmail/Workspace + Smartlead/Instantly workers
   if (safeProspect.email) {
     channels.push("gmail", "gmail_workspace");
@@ -688,7 +780,13 @@ async function queueMultiChannelOutreach(
         target_name: safeProspect.owner_name || safeProspect.agency_name || null,
         subject,
         body,
-        personalization: { hook, invite: "NIKO2026", carrier_bottleneck_hook: hook },
+        personalization: {
+          hook,
+          invite: "NIKO2026",
+          carrier_bottleneck_hook: hook,
+          sender_email: senderEmail,
+          sender_account_id: senderAccountId,
+        },
         source: "niko_hunter",
         mode,
         provider: "gmail_workspace",
