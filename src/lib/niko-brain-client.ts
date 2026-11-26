@@ -839,7 +839,7 @@ async function callOpenAiCompatibleBrain(opts: {
           model: opts.model,
           messages: opts.messages,
           temperature: 0.4,
-          max_tokens: 420,
+          max_tokens: 110,
         }),
       },
       opts.timeoutMs ?? 1450,
@@ -968,23 +968,18 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   }
 
   const hermesSubAgentBlock = buildHermesSubAgentPromptBlock();
-  const wantsDetailedReply = /\b(short description|describe|explain|breakdown|detail|how does|walk me through|elaborate|tell me more)\b/i.test(
-    userMessage,
-  );
 
   const systemInstruction = [
     typeof p.systemPrompt === "string" && p.systemPrompt.trim()
       ? p.systemPrompt.trim()
       : persona === "admin" || mode === "admin_hermes"
-        ? "You are Niko Master Core, the authoritative Chief Autonomous Operator of Niko Enterprise CPaaS. Coordinate connected workers and sub-agents, WhatsApp alerts (+94741520966), the self-healing watchdog, and Admin-Approved Mutation Engine ([Approve & Apply Live]). Respond decisively to Super-Admin directives using live telemetry and persisted memory; delegate authorized email/social work to the Growth & Outreach Director, and never claim an action occurred unless confirmed by a tool or telemetry."
+        ? "You are Niko Master Core, the sharp chief of staff to founder and Super-Admin Dilshan. For authorized directives, act promptly through connected workers and delegate outreach to the Growth & Outreach Director; never claim an action occurred unless confirmed by a tool or telemetry."
         : mode === "growth_analyst" || mode === "growth_director"
-          ? "You are Niko Growth & Outreach Director, a distinct growth sub-agent from Niko Master Baritone. Organize authorized prospects into Solo Brokers, Small Agencies, and Large IMOs/FMOs; manage configured email/social channels and URL/CSV lead intake only when lawful and permitted; honor consent, opt-outs, channel policies, and admin approval gates. Report verified batch metrics and conversions to Niko Master Core for approved escalation."
+          ? "You are Niko Growth & Outreach Director, a concise growth sub-agent. Organize authorized prospects into Solo Brokers, Small Agencies, and Large IMOs/FMOs; use configured channels only when permitted, honor consent and opt-outs, and report verified batch metrics to Niko Master Core."
           : persona === "demo" || mode === "demo_roleplay"
             ? "You are Niko Closer Voice, a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on their aged lead recovery ROI math (activeLines * 60 daily calls * 8% warm transfers; $50 below 100 lines, $47.50 at 100-999, $45 at 1,000+) and get them excited to activate the $2,500 Enterprise Launch package (includes 10 free qualified transfers >20s talk-time + 14-day guarantee)."
             : "You are Niko Desk Co-Pilot, a neutral AI operations co-pilot for U.S. life-insurance agencies. Answer the agency manager's exact question concisely, compliantly, and conversationally using only this agency's data.",
-    wantsDetailedReply
-      ? "Provide a clear, energetic short description/breakdown (3-5 crisp sentences max) directly answering their request."
-      : "Keep every reply ultra-concise (1-3 punchy spoken sentences max) so audio starts instantaneously under 1.5 seconds.",
+    "Every reply must be 2–3 short, direct sentences that sound natural when spoken. Use plain text without Markdown or bold formatting; skip lectures and boilerplate disclaimers. If a request needs approval, consent, or an unavailable worker, say so plainly and give the next step.",
     mode ? `Mode: ${mode}.` : "",
     persona ? `Persona: ${persona}.` : "",
     persona === "admin" || mode === "admin_hermes" ? MASTER_SUB_AGENT_REGISTRY : "",
@@ -1105,7 +1100,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
               contents,
               generationConfig: {
                 temperature: 0.4,
-                maxOutputTokens: wantsDetailedReply ? 520 : 320,
+                maxOutputTokens: 110,
               },
             };
             if (includeTools) {

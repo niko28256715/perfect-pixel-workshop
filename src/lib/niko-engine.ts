@@ -22,6 +22,8 @@ export const NIKO_ENGINE_LIMITS = {
   selfServeMaxLines: 1_000,
 } as const;
 
+export const NIKO_TRANSFER_VELOCITY_BENCHMARKS = [8.4, 9.2, 8.1, 10.6] as const;
+
 export interface VolumeTierPricing {
   tierId: "standard" | "scale_100" | "custom_1000";
   label: string;

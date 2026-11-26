@@ -29,6 +29,7 @@ import {
   Zap,
 } from "lucide-react";
 import { ApiSecretsVault } from "@/components/admin/ApiSecretsVault";
+import { ChatHistoryButton } from "@/components/admin/ChatHistoryButton";
 import { FounderWaitlistDesk } from "@/components/admin/FounderWaitlistDesk";
 import { LaunchReadiness } from "@/components/admin/LaunchReadiness";
 import { SipWaitlistDesk } from "@/components/admin/SipWaitlistDesk";
@@ -368,6 +369,10 @@ function EnterpriseAdmin() {
 
   useEffect(() => {
     void loadCommandDeck();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadCommandDeck();
+    }, 60_000);
+    return () => window.clearInterval(timer);
   }, [loadCommandDeck]);
 
   useEffect(() => {
@@ -1100,6 +1105,9 @@ function EnterpriseAdmin() {
   return (
     <div className="space-y-3">
       <span className="sr-only">Niko Command Deck</span>
+      <div className="flex justify-end">
+        <ChatHistoryButton />
+      </div>
       <NikoUrgentCallMonitor />
 
       <div className="bento-frame text-foreground">

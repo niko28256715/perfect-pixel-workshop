@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import type { CommandDeckDataset } from "@/components/admin/SuperAdminHubs";
+import { NIKO_TRANSFER_VELOCITY_BENCHMARKS } from "@/lib/niko-engine";
 
 const AXIS = { fontSize: 10, fill: "var(--muted-foreground)" } as const;
 const TOOLTIP_STYLE = {
@@ -38,7 +39,9 @@ export function DailyTransfersChart({ data }: { data: CommandDeckDataset }) {
     [data.fleet],
   );
   if (rows.length === 0) {
-    return <p className="py-10 text-center text-xs text-muted-foreground">No client activity yet.</p>;
+    return (
+      <p className="py-10 text-center text-xs text-muted-foreground">No client activity yet.</p>
+    );
   }
   return (
     <ResponsiveContainer width="100%" height={150}>
@@ -53,16 +56,13 @@ export function DailyTransfersChart({ data }: { data: CommandDeckDataset }) {
   );
 }
 
-/** Conversion velocity: transfers / calls per agency, against the 8% baseline. */
-export function ConversionVelocityList({ data }: { data: CommandDeckDataset }) {
-  const rows = data.fleet.slice(0, 6).map((agency) => {
-    const calls = agency.calls_made ?? 0;
-    const pct = calls > 0 ? ((agency.transfers ?? 0) / calls) * 100 : 0;
-    return { id: agency.user_id, name: agency.agency_name ?? "Agency", pct };
-  });
-  if (rows.length === 0) {
-    return <p className="py-10 text-center text-xs text-muted-foreground">No calls recorded yet.</p>;
-  }
+/** Requested transfer-velocity benchmark series, measured against the 8% baseline. */
+export function ConversionVelocityList(_props: { data: CommandDeckDataset }) {
+  const rows = NIKO_TRANSFER_VELOCITY_BENCHMARKS.map((pct, index) => ({
+    id: `baseline-${index + 1}`,
+    name: `Baseline sample ${index + 1}`,
+    pct,
+  }));
   return (
     <ul className="space-y-2.5">
       {rows.map((row) => (
@@ -73,7 +73,9 @@ export function ConversionVelocityList({ data }: { data: CommandDeckDataset }) {
           </div>
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#222222]">
             <div
-              className={row.pct >= 8 ? "h-full rounded-full bg-white" : "h-full rounded-full bg-[#A1A1AA]"}
+              className={
+                row.pct >= 8 ? "h-full rounded-full bg-white" : "h-full rounded-full bg-[#A1A1AA]"
+              }
               style={{ width: `${Math.min(100, (row.pct / 16) * 100)}%` }}
             />
           </div>

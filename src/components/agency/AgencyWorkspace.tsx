@@ -898,6 +898,7 @@ export function AgencyWorkspace({
                       <PushToTalk
                         agentName={agency.agent_name || "Ava"}
                         agencyName={agency.agency_name || "Your Agency"}
+                        tenantId={agency.user_id}
                         stats={pushToTalkStats}
                       />
                     </section>
@@ -1293,6 +1294,7 @@ export function AgencyWorkspace({
 
                 <ClientCompanion
                   agencyName={agency.agency_name || "Your Agency"}
+                  tenantId={agency.user_id}
                   calls={agency.calls_made}
                   transfers={agency.transfers}
                   queued={leads.filter((lead) => lead.status === "queued").length}
@@ -2356,6 +2358,7 @@ function AgentStudioSection({
           <PushToTalk
             agentName={agentName || "Ava"}
             agencyName={agency.agency_name || "your agency"}
+            tenantId={agency.user_id}
             stats={`Niche: ${niche}. Voice: ${agentVoice}. States: ${states.join(", ") || "TX, FL"}.${readHermesStrategyFromBridge()?.winningScripts?.[0]?.rebuttal_script || readAgentMemoryFromLocalStorage()?.winningScripts?.[0]?.anonymizedTranscript ? ` Hermes Script: ${(readHermesStrategyFromBridge()?.winningScripts?.[0]?.rebuttal_script ?? readAgentMemoryFromLocalStorage()?.winningScripts?.[0]?.anonymizedTranscript ?? "").slice(0, 120)}` : ""}`}
           />
           <Button

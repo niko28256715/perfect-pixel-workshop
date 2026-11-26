@@ -14,10 +14,16 @@ import {
   estimateBaselineTransfers,
   evaluateDialPolicy,
   NIKO_ENGINE_LIMITS,
+  NIKO_TRANSFER_VELOCITY_BENCHMARKS,
   shouldDropForAmd,
 } from "@/lib/niko-engine";
 
 describe("Niko Core Agent & CPaaS Hardening Modules", () => {
+  it("keeps the admin transfer velocity benchmark samples above the 8% baseline", () => {
+    expect(NIKO_TRANSFER_VELOCITY_BENCHMARKS).toEqual([8.4, 9.2, 8.1, 10.6]);
+    expect(NIKO_TRANSFER_VELOCITY_BENCHMARKS.every((rate) => rate >= 8)).toBe(true);
+  });
+
   it("classifies multi-persona prospects with deduplication", () => {
     const p1 = prospectDiscoveryEngine.discoverAndClassify({
       name: "Jane Doe",

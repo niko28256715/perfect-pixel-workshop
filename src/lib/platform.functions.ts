@@ -431,6 +431,10 @@ export const recordCallOutcome = createServerFn({ method: "POST" })
         details: `Transfer #10 milestone reached (${conversionRatePct}% transfer rate): queued the consent-gated AI voice upgrade briefing and WhatsApp scale-up nudge for the 100-line ($47.50/xfer · $22k/day) and 1,000-line ($45/xfer · $200k/day) tiers.`,
         created_at: nowIso,
       });
+      const { sendSuperAdminEngineAlert } = await import("./whatsapp");
+      await sendSuperAdminEngineAlert(
+        `Transfer #10 reached for ${agencyName} (${conversionRatePct}% conversion). Upgrade tiers: 100 lines at $47.50/transfer or $22k/day; 1,000 lines at $45/transfer or $200k/day.`,
+      );
       if (profile?.whatsapp_closer) {
         const { sendScaleUpNudge } = await import("./whatsapp");
         const nudge = await sendScaleUpNudge(
@@ -1126,6 +1130,11 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
         created_at: nowIso,
       });
     }
+
+    const { sendSuperAdminEngineAlert } = await import("./whatsapp");
+    await sendSuperAdminEngineAlert(
+      `TCPA/DNC CSV diagnostics complete for ${profile?.agency_name ?? "Agency"}: ${data.leads.length} rows, ${dncBlockedCount} DNC-suppressed, ${quarantinedCount} quarantined, ${naicSanitizedCount} script-sanitized.`,
+    );
 
     return {
       ok: true,

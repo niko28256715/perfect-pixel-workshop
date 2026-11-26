@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Bot, Send, Volume2, Lightbulb } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -7,27 +7,34 @@ import { Textarea } from "@/components/ui/textarea";
 import { playAssistantVoice } from "@/lib/play-voice";
 import { setState } from "@/lib/store";
 import { invokeNikoBrain } from "@/lib/niko-brain-client";
+import { ChatHistoryButton } from "@/components/admin/ChatHistoryButton";
+import { appendNikoChatMessage, readNikoChannelTurns } from "@/lib/chat-history";
 
 type Message = { role: "user" | "assistant"; text: string };
+const initialClientGreeting = (agencyName: string) =>
+  `Hello, I'm your neutral agency desk assistant for ${agencyName}. Ask about workspace counters or submit custom carrier strategies to admin.`;
 
 export function ClientCompanion({
   agencyName,
+  tenantId,
   calls,
   transfers,
   queued,
   script,
 }: {
   agencyName: string;
+  tenantId: string;
   calls: number;
   transfers: number;
   queued?: number;
   script: string;
 }) {
+  const channel = `client_copilot_${tenantId}` as const;
   const [mode, setMode] = useState<"chat" | "strategy">("chat");
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
-      text: `Hello, I'm your neutral agency desk assistant for ${agencyName}. Ask about workspace counters or submit custom carrier strategies to admin.`,
+      text: initialClientGreeting(agencyName),
     },
   ]);
   const [draft, setDraft] = useState("");
@@ -38,12 +45,31 @@ export function ClientCompanion({
   >("general");
 
   const [thinking, setThinking] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = readNikoChannelTurns(channel);
+      if (saved.length > 0) {
+        setMessages(saved.slice(-60).map(({ role, content }) => ({ role, text: content })));
+      } else {
+        appendNikoChatMessage(channel, "assistant", initialClientGreeting(agencyName));
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load saved chat history.");
+    }
+  }, [agencyName, channel]);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const question = draft.trim();
     if (!question || thinking) return;
     const next: Message[] = [...messages, { role: "user", text: question }];
     setMessages(next);
+    try {
+      appendNikoChatMessage(channel, "user", question);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save this chat message.");
+    }
     setDraft("");
     setThinking(true);
     try {
@@ -53,6 +79,11 @@ export function ClientCompanion({
         messages: next.slice(-20).map((m) => ({ role: m.role, content: m.text })),
       });
       setMessages((current) => [...current, { role: "assistant", text: reply }]);
+      try {
+        appendNikoChatMessage(channel, "assistant", reply);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not save the assistant reply.");
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "The assistant is unavailable right now.");
     } finally {
@@ -111,9 +142,7 @@ export function ClientCompanion({
               type="button"
               onClick={() => setMode("chat")}
               className={`rounded px-2 py-1 font-medium transition-colors ${
-                mode === "chat"
-                  ? "bg-white text-[#050505]"
-                  : "text-[#A1A1AA] hover:text-white"
+                mode === "chat" ? "bg-white text-[#050505]" : "text-[#A1A1AA] hover:text-white"
               }`}
             >
               Chat
@@ -122,9 +151,7 @@ export function ClientCompanion({
               type="button"
               onClick={() => setMode("strategy")}
               className={`rounded px-2 py-1 font-medium transition-colors ${
-                mode === "strategy"
-                  ? "bg-white text-[#050505]"
-                  : "text-[#A1A1AA] hover:text-white"
+                mode === "strategy" ? "bg-white text-[#050505]" : "text-[#A1A1AA] hover:text-white"
               }`}
             >
               Submit Strategy
@@ -133,6 +160,7 @@ export function ClientCompanion({
           <span className="rounded-md border border-[#222222] bg-[#050505] px-2 py-1 font-mono text-[9px] text-[#A1A1AA]">
             Neutral assistant voice
           </span>
+          <ChatHistoryButton channel={channel} />
         </div>
       </div>
 

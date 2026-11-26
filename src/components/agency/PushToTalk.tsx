@@ -5,6 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { invokeNikoBrain, speakNikoReply } from "@/lib/niko-brain-client";
 import { stopSpeaking } from "@/lib/voices";
+import {
+  appendNikoChatMessage,
+  readNikoChannelTurns,
+  type NikoChatChannel,
+} from "@/lib/chat-history";
 
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -33,6 +38,7 @@ export function PushToTalk({
   stats = "",
   onRespond,
   voiceMode = "client_copilot",
+  tenantId,
 }: {
   agentName: string;
   agencyName: string;
@@ -41,7 +47,14 @@ export function PushToTalk({
   linesCount?: number;
   onRespond?: (transcript: string) => Promise<string>;
   voiceMode?: "client_copilot" | "growth_analyst" | "growth_director";
+  tenantId?: string;
 }) {
+  const channel: NikoChatChannel =
+    voiceMode === "client_copilot" && tenantId
+      ? `client_copilot_${tenantId}`
+      : voiceMode === "client_copilot"
+        ? "client_copilot_unknown"
+        : "growth_subagent";
   const [state, setState] = useState<"idle" | "listening" | "speaking" | "alert">("idle");
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<Turn[]>([]);
@@ -58,6 +71,14 @@ export function PushToTalk({
   const analyserRef = useRef<AnalyserNode | null>(null);
   const rafRef = useRef<number | null>(null);
   const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      setHistory(readNikoChannelTurns(channel));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load saved chat history.");
+    }
+  }, [channel]);
 
   const stopMicCapture = useCallback(() => {
     if (rafRef.current !== null && typeof cancelAnimationFrame !== "undefined") {
@@ -149,6 +170,11 @@ export function PushToTalk({
       -20,
     );
     setHistory(nextHistory);
+    try {
+      appendNikoChatMessage(channel, "user", trimmed);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save this chat message.");
+    }
     setLastHeard("");
     setBusy(true);
     setState("alert");
@@ -157,9 +183,9 @@ export function PushToTalk({
       const replyPromise = onRespond
         ? await onRespond(trimmed)
         : invokeNikoBrain({
-              mode: voiceMode,
-              context: `Agency: ${agencyName}. Agent name: ${agentName}. ${stats}`,
-              messages: nextHistory,
+            mode: voiceMode,
+            context: `Agency: ${agencyName}. Agent name: ${agentName}. ${stats}`,
+            messages: nextHistory,
           }).then((result) => result.reply);
       const reply = await Promise.race([
         Promise.resolve(replyPromise),
@@ -176,6 +202,11 @@ export function PushToTalk({
         }),
       ]);
       setHistory((h) => [...h, { role: "assistant" as const, content: reply }]);
+      try {
+        appendNikoChatMessage(channel, "assistant", reply);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not save the assistant reply.");
+      }
       playReply(reply);
     } catch (e) {
       setState("idle");

@@ -730,6 +730,10 @@ export const saveDemoCall = createServerFn({ method: "POST" })
           },
           ...existingWaitlist,
         ]);
+        const { sendSuperAdminEngineAlert } = await import("./whatsapp");
+        await sendSuperAdminEngineAlert(
+          `Price waitlist signup: ${data.agency || "Agency"} tagged for Day 31 follow-up.`,
+        );
       }
     }
 

@@ -150,6 +150,11 @@ export const joinSipWaitlist = createServerFn({ method: "POST" })
       throw new Error(error.message || "Could not submit Priority SIP Waitlist request.");
     }
 
+    const { sendSuperAdminEngineAlert } = await import("./whatsapp");
+    await sendSuperAdminEngineAlert(
+      `SIP waitlist signup: ${data.agency_name} requested capacity for ${data.desired_lines} lines.`,
+    );
+
     return {
       ok: true,
       entry: inserted as unknown as SipWaitlistEntry,

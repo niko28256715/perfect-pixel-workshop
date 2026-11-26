@@ -61,6 +61,18 @@ export function getSuperAdminWhatsAppTarget(): string {
   );
 }
 
+export async function sendSuperAdminEngineAlert(
+  body: string,
+  recipient?: string,
+): Promise<{ success: boolean; message: string }> {
+  const to = recipient || getSuperAdminWhatsAppTarget() || "+94741520966";
+  const result = await sendWhatsAppNotification({ to, body: body.slice(0, 1000) });
+  if (!result.success) {
+    console.error(`Super-Admin WhatsApp alert was not delivered: ${result.message}`);
+  }
+  return result;
+}
+
 export function buildAdminApprovalUrl(siteUrl?: string): string {
   const base = (
     siteUrl ||

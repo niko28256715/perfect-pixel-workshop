@@ -500,35 +500,10 @@ async function notifySuperAdminWhatsApp(supabase: any, message: string) {
       process.env.SUPER_ADMIN_WHATSAPP ||
       "+94741520966",
   ).trim();
-  const token = stripInvalidUtf8(getAdminSecret("WHATSAPP_CLOUD_API_TOKEN") || "").trim();
-  const phoneNumberId = ""; // removed from API Vault
   const now = new Date().toISOString();
   const safeMessage = stripInvalidUtf8(message).slice(0, 1000);
-
-  // Best-effort direct Meta WhatsApp Cloud send when credentials are present
-  if (token && phoneNumberId && /^\+?\d{7,15}$/.test(phone.replace(/[\s()-]/g, ""))) {
-    try {
-      await withRetry(
-        () =>
-          fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(phoneNumberId)}/messages`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              messaging_product: "whatsapp",
-              to: phone.replace(/[^\d+]/g, ""),
-              type: "text",
-              text: { body: safeMessage },
-            }),
-          }),
-        { retries: 1, baseDelayMs: 400, label: "whatsapp_notify" },
-      );
-    } catch {
-      // fall through to queue
-    }
-  }
+  const { sendSuperAdminEngineAlert } = await import("@/lib/whatsapp");
+  const delivery = await sendSuperAdminEngineAlert(safeMessage, phone);
 
   if (!supabase) return;
   let configuredChannels = ["WhatsApp Message", "SMS"];
@@ -559,7 +534,7 @@ async function notifySuperAdminWhatsApp(supabase: any, message: string) {
         await supabase.from(table).insert(deepSanitizeUtf8({
           channel: "whatsapp",
           action_type: "notify_super_admin",
-          status: token && phoneNumberId ? "sent" : "queued",
+          status: delivery.success ? "sent" : "queued",
           target_handle: preferredDestination,
           body: safeMessage,
           personalization: { alert_channels: configuredChannels },
@@ -625,7 +600,7 @@ async function tagBudgetObjectionWaitlist(supabase: any, prospect: HunterProspec
   if (!supabase) return;
   const now = new Date().toISOString();
   try {
-    await supabase.from("price_waitlist").insert(deepSanitizeUtf8({
+    const { error } = await supabase.from("price_waitlist").insert(deepSanitizeUtf8({
       agency_name: prospect.agency_name || null,
       contact_name: prospect.owner_name || null,
       email: prospect.email || null,
@@ -639,6 +614,11 @@ async function tagBudgetObjectionWaitlist(supabase: any, prospect: HunterProspec
       created_at: now,
       updated_at: now,
     }));
+    if (error) return;
+    await notifySuperAdminWhatsApp(
+      supabase,
+      `Price waitlist signup: ${prospect.agency_name || "Agency"} tagged for Day 31 follow-up.`,
+    );
   } catch {}
 }
 

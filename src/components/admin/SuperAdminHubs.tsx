@@ -11,6 +11,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { GrowthDirectorConsole } from "@/components/admin/GrowthDirectorConsole";
+import { appendNikoChatMessage, readNikoChannelTurns } from "@/lib/chat-history";
 import {
   deepSanitizeUtf8,
   hasInvalidUtf8,
@@ -667,6 +668,9 @@ function getSpeechRecognitionCtor(): (new () => BrowserSpeechRecognitionInstance
   return win.SpeechRecognition ?? win.webkitSpeechRecognition;
 }
 
+const MASTER_INITIAL_GREETING =
+  "Niko Master Brain online. Connected to Fleet Wallets, Agent Memory playbooks, Email/LinkedIn/IG/FB/TikTok Outreach, and Settlement Ledger. System mutations require Super-Admin approval before apply.";
+
 export function MasterAgentCommandConsole({
   data,
   onReload,
@@ -693,11 +697,7 @@ export function MasterAgentCommandConsole({
   const [hasLlmKey, setHasLlmKey] = useState(() => hasConfiguredLlmKey());
   const [lastReplyMissingKey, setLastReplyMissingKey] = useState(false);
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([
-    {
-      role: "assistant",
-      content:
-        "Niko Master Brain online. Connected to Fleet Wallets, Agent Memory playbooks, Email/LinkedIn/IG/FB/TikTok Outreach, and Settlement Ledger. System mutations require Super-Admin approval before apply.",
-    },
+    { role: "assistant", content: MASTER_INITIAL_GREETING },
   ]);
   const [internalStagedMutations, setInternalStagedMutations] = useState<StagedSystemMutation[]>(
     () => (typeof window === "undefined" ? [] : readStagedMutations()),
@@ -709,6 +709,19 @@ export function MasterAgentCommandConsole({
   const segmentVoiceRef = useRef("");
   const manualVoiceStopRef = useRef(false);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = readNikoChannelTurns("admin_master");
+      if (saved.length > 0) {
+        setMessages(saved.slice(-80));
+      } else {
+        appendNikoChatMessage("admin_master", "assistant", MASTER_INITIAL_GREETING);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load saved chat history.");
+    }
+  }, []);
 
   const stageProposal = useCallback(
     (proposal: Omit<StagedSystemMutation, "id" | "createdAt" | "status">) => {
@@ -856,6 +869,11 @@ export function MasterAgentCommandConsole({
     unlockBrowserAudio();
     const nextHistory = [...messages, { role: "user" as const, content: trimmed }];
     setMessages(nextHistory);
+    try {
+      appendNikoChatMessage("admin_master", "user", trimmed);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save this chat message.");
+    }
     setPrompt("");
     setBusy(true);
     setVisorState("thinking");
@@ -877,6 +895,11 @@ export function MasterAgentCommandConsole({
           ...prev,
           { role: "assistant", content: "Learned & locked into permanent memory" },
         ]);
+        try {
+          appendNikoChatMessage("admin_master", "assistant", "Learned & locked into permanent memory");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not save the assistant reply.");
+        }
         toast.success("Learned & locked into permanent memory");
         await onReload();
         void speakMasterBaritone("Learned & locked into permanent memory");
@@ -936,6 +959,11 @@ export function MasterAgentCommandConsole({
         await onReload();
       }
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      try {
+        appendNikoChatMessage("admin_master", "assistant", reply);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not save the assistant reply.");
+      }
       const replyProposal = inferMutationProposalFromText(reply);
       if (replyProposal && /(propos|recommend|optimization|change|update|deploy)/i.test(reply)) {
         stageProposal({
