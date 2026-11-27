@@ -258,14 +258,20 @@ function avoidRepeatingReply(
     .filter((m) => m.role === "assistant")
     .slice(-6)
     .map((m) => m.content.trim().toLowerCase());
-  if (!recentAssistant.includes(normalizedCandidate)) {
+  const candidateLead = normalizedCandidate.split(/\s+/).slice(0, 8).join(" ");
+  if (
+    !recentAssistant.some(
+      (previous) =>
+        previous === normalizedCandidate || previous.startsWith(candidateLead),
+    )
+  ) {
     return candidate;
   }
-  const expanded = `${candidate} ${fallbackElaboration}`.trim();
-  if (!recentAssistant.includes(expanded.toLowerCase())) {
-    return expanded;
+  const alternate = `${fallbackElaboration} ${candidate}`.trim();
+  if (!recentAssistant.includes(alternate.toLowerCase())) {
+    return alternate;
   }
-  return `${fallbackElaboration} (Turn #${recentAssistant.length + 1} update: ${candidate})`.trim();
+  return `${fallbackElaboration} Update ${recentAssistant.length + 1}: ${candidate}`.trim();
 }
 
 function intelligentOperationalBrain(params: {

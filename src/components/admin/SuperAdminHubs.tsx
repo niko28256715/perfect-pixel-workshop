@@ -3997,7 +3997,7 @@ export function OutreachEngineHub({
         </div>
 
         <div className="grid gap-4 xl:grid-cols-3">
-          <GmailRotationPool accounts={accounts} onReload={onReload} />
+          <GmailRotationPool />
           <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-semibold text-white">Social Outreach Bridge</h4>

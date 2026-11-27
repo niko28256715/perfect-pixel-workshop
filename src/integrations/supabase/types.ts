@@ -331,6 +331,51 @@ export type Database = {
         }
         Relationships: []
       }
+      gmail_rotation_inboxes: {
+        Row: {
+          bounce_rate: number
+          count_date: string
+          daily_limit: number
+          email: string
+          id: string
+          notes: string | null
+          password_ciphertext: string | null
+          sent_today: number
+          smtp_status: string
+          status: string
+          tested_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          bounce_rate?: number
+          count_date?: string
+          daily_limit?: number
+          email: string
+          id: string
+          notes?: string | null
+          password_ciphertext?: string | null
+          sent_today?: number
+          smtp_status?: string
+          status?: string
+          tested_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bounce_rate?: number
+          count_date?: string
+          daily_limit?: number
+          email?: string
+          id?: string
+          notes?: string | null
+          password_ciphertext?: string | null
+          sent_today?: number
+          smtp_status?: string
+          status?: string
+          tested_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       hermes_settings: {
         Row: {
           conversion_baseline: number

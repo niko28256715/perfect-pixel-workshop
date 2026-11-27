@@ -1,296 +1,272 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Edit3, Loader2, Mail, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-import type { OutreachAccountRecord } from "@/lib/niko-platform.types";
-import { adminOutreachAction, testGmailSmtp } from "@/lib/platform.functions";
+import { Switch } from "@/components/ui/switch";
+import { getGmailPool, manageGmailInbox } from "@/lib/gmail-pool.functions";
+import { summarizeGmailPool, type GmailInboxView } from "@/lib/gmail-pool";
 
-const PASSWORDS_KEY = "niko_gmail_rotation_passwords_v1";
-
-function readPasswords(): Record<string, string> {
-  try {
-    const raw = window.localStorage.getItem(PASSWORDS_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, string>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-export function GmailRotationPool({
-  accounts,
-  onReload,
-}: {
-  accounts: OutreachAccountRecord[];
-  onReload: () => Promise<void>;
-}) {
-  const [email, setEmail] = useState("");
-  const [appPassword, setAppPassword] = useState("");
-  const [dailyLimit, setDailyLimit] = useState("50");
-  const [passwords, setPasswords] = useState<Record<string, string>>(readPasswords);
-  const [limits, setLimits] = useState<Record<string, string>>({});
-  const [tests, setTests] = useState<Record<string, { ok: boolean; text: string }>>({});
+export function GmailRotationPool() {
+  const [inboxes, setInboxes] = useState<GmailInboxView[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const gmailAccounts = accounts.filter((account) => account.channel === "gmail");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [dailyLimit, setDailyLimit] = useState(50);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    setPasswords(readPasswords());
+  const load = useCallback(async () => {
+    try {
+      setInboxes(await getGmailPool());
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load inboxes.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const savePassword = (accountId: string, value: string) => {
-    const next = { ...passwords, [accountId]: value };
-    window.localStorage.setItem(PASSWORDS_KEY, JSON.stringify(next));
-    setPasswords(next);
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => void load(), 60_000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const summary = summarizeGmailPool(inboxes);
+
+  const run = async (data: { kind: "test" | "toggle" | "remove"; id: string }) => {
+    if (data.kind === "remove" && !window.confirm("Remove this inbox from the rotation pool?")) {
+      return;
+    }
+    setBusy(data.id);
+    try {
+      const result = await manageGmailInbox({ data });
+      if (data.kind === "test") {
+        setTestResults((previous) => ({ ...previous, [data.id]: result.message }));
+      }
+      if (result.ok) toast.success(result.message);
+      else toast.error(result.message);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Inbox action failed.");
+    } finally {
+      setBusy(null);
+    }
   };
 
-  const addInbox = async (event: FormEvent) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault();
-    const normalizedEmail = email.trim().toLowerCase();
-    const password = appPassword.replace(/\s+/g, "");
-    const limit = Number(dailyLimit);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      toast.error("Enter a valid Gmail or Workspace address.");
-      return;
-    }
-    if (!/^[A-Za-z0-9]{16}$/.test(password)) {
-      toast.error("Google App Password must contain 16 letters or numbers.");
-      return;
-    }
-    if (gmailAccounts.length >= 11) {
-      toast.error("The Gmail rotation pool is limited to 11 inboxes.");
-      return;
-    }
-    if (!Number.isInteger(limit) || limit < 50 || limit > 75) {
-      toast.error("Set the per-inbox send limit between 50 and 75 per day.");
-      return;
-    }
-    setBusy("add");
+    setBusy("save");
     try {
-      const result = await adminOutreachAction({
+      const result = await manageGmailInbox({
         data: {
-          kind: "add_account",
-          channel: "gmail",
-          identifier: normalizedEmail,
-          dailyLimit: limit,
-          notes: "Aged Gmail App-Password rotation inbox",
+          kind: "save",
+          ...(editingId ? { id: editingId } : {}),
+          email,
+          password,
+          dailyLimit,
         },
       });
-      if (!result.account) throw new Error("The Gmail account was not returned after saving.");
-      window.localStorage.setItem(
-        PASSWORDS_KEY,
-        JSON.stringify({ ...passwords, [result.account.id]: password }),
-      );
-      setPasswords((current) => ({ ...current, [result.account.id]: password }));
+      toast.success(result.message);
       setEmail("");
-      setAppPassword("");
-      toast.success(`${normalizedEmail} added to the Gmail rotation pool.`);
-      await onReload();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not add Gmail inbox.");
+      setPassword("");
+      setEditingId(null);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save inbox.");
     } finally {
       setBusy(null);
     }
   };
-
-  const testInbox = async (account: OutreachAccountRecord) => {
-    const password = (passwords[account.id] || "").replace(/\s+/g, "");
-    if (!/^[A-Za-z0-9]{16}$/.test(password)) {
-      setTests((current) => ({
-        ...current,
-        [account.id]: { ok: false, text: "Save a valid 16-character App Password first." },
-      }));
-      return;
-    }
-    setBusy(`test:${account.id}`);
-    try {
-      const result = await testGmailSmtp({ data: { email: account.identifier, appPassword: password } });
-      setTests((current) => ({
-        ...current,
-        [account.id]: { ok: result.ok, text: result.message },
-      }));
-    } catch (error) {
-      setTests((current) => ({
-        ...current,
-        [account.id]: {
-          ok: false,
-          text: error instanceof Error ? error.message : "SMTP authentication failed.",
-        },
-      }));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const updateLimit = async (account: OutreachAccountRecord) => {
-    const limit = Number(limits[account.id] ?? account.daily_limit);
-    if (!Number.isInteger(limit) || limit < 50 || limit > 75) {
-      toast.error("Set the per-inbox send limit between 50 and 75 per day.");
-      return;
-    }
-    setBusy(`limit:${account.id}`);
-    try {
-      await adminOutreachAction({
-        data: { kind: "update_account", accountId: account.id, dailyLimit: limit },
-      });
-      await onReload();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not update Gmail daily limit.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const toggleInbox = async (account: OutreachAccountRecord) => {
-    setBusy(`toggle:${account.id}`);
-    try {
-      await adminOutreachAction({ data: { kind: "toggle_account", accountId: account.id } });
-      await onReload();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not update Gmail inbox status.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const activeCount = gmailAccounts.filter((account) => account.status === "active").length;
-  const dailyCapacity = gmailAccounts
-    .filter((account) => account.status === "active")
-    .reduce((sum, account) => sum + account.daily_limit, 0);
 
   return (
-    <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 space-y-2">
-      <h4 className="text-xs font-semibold text-white">11-Account Aged Gmail Rotation Pool</h4>
-      <p className="text-[10px] text-[#A1A1AA]">
-        50–75 emails per inbox/day · App Passwords stay in this browser and are used only for SMTP verification.
-      </p>
-      <div className="rounded border border-[#222222] p-2 text-[10px] text-white">
-        {gmailAccounts.length}/11 inboxes · {activeCount} active · {dailyCapacity.toLocaleString()} daily capacity
+    <section aria-label="Gmail rotation pool" className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Mail className="h-4 w-4" />
+          Multi-Inbox 11-Gmail Rotation Pool
+        </h4>
+        <span className="font-mono text-xs text-muted-foreground">{summary.total} / 11 inboxes</span>
       </div>
+      <dl className="grid grid-cols-3 gap-3 border-y border-border py-3 text-xs">
+        <div>
+          <dt className="text-muted-foreground">Active inboxes</dt>
+          <dd className="mt-1 font-mono text-lg text-foreground">{summary.active}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Sent today · UTC</dt>
+          <dd className="mt-1 font-mono text-lg text-foreground">{summary.sent}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Daily capacity</dt>
+          <dd className="mt-1 font-mono text-lg text-foreground">{summary.capacity}</dd>
+        </div>
+      </dl>
 
-      <form onSubmit={addInbox} className="space-y-2 rounded border border-[#222222] p-2">
-        <Input
-          type="email"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder="Aged Gmail / Workspace address"
-          aria-label="New Gmail inbox address"
-          className="h-8 border-[#222222] bg-[#0E0E10] text-xs text-white"
-        />
-        <Input
-          type="password"
-          required
-          value={appPassword}
-          onChange={(event) => setAppPassword(event.target.value)}
-          placeholder="16-character Google App Password"
-          aria-label="New Gmail App Password"
-          className="h-8 border-[#222222] bg-[#0E0E10] text-xs text-white"
-        />
-        <div className="flex items-center gap-2">
-          <label className="text-[10px] text-[#A1A1AA]" htmlFor="gmail-daily-limit">
-            Emails/day
-          </label>
-          <Input
-            id="gmail-daily-limit"
-            type="number"
-            min={50}
-            max={75}
-            value={dailyLimit}
-            onChange={(event) => setDailyLimit(event.target.value)}
-            className="h-8 w-20 border-[#222222] bg-[#0E0E10] text-xs text-white"
-          />
-          <Button
-            type="submit"
-            size="sm"
-            disabled={busy === "add" || gmailAccounts.length >= 11}
-            className="h-8 bg-white text-xs text-[#050505]"
-          >
-            {busy === "add" ? "Adding…" : "Add Gmail"}
+      {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Loading inboxes" /> : null}
+      {error ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+          {error}
+          <Button variant="outline" size="sm" onClick={() => void load()}>
+            Retry
           </Button>
         </div>
-      </form>
+      ) : null}
+      {!loading && !error && !inboxes.length ? (
+        <p className="text-xs text-muted-foreground">No inboxes connected.</p>
+      ) : null}
 
-      <div className="max-h-72 space-y-2 overflow-y-auto">
-        {gmailAccounts.map((account) => (
-          <div key={account.id} className="space-y-2 rounded border border-[#222222] p-2">
-            <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span className="min-w-0 truncate font-mono text-white">{account.identifier}</span>
-              <span className="shrink-0 text-[#A1A1AA]">
-                {account.sent_today}/{account.daily_limit} today
-              </span>
-            </div>
-            <Input
-              type="password"
-              value={passwords[account.id] || ""}
-              onChange={(event) => savePassword(account.id, event.target.value)}
-              placeholder="16-character Google App Password"
-              aria-label={`App Password for ${account.identifier}`}
-              className="h-8 border-[#222222] bg-[#0E0E10] text-xs text-white"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1">
-                <Input
-                  type="number"
-                  min={50}
-                  max={75}
-                  value={limits[account.id] ?? String(account.daily_limit)}
-                  onChange={(event) =>
-                    setLimits((current) => ({ ...current, [account.id]: event.target.value }))
-                  }
-                  aria-label={`Daily send limit for ${account.identifier}`}
-                  className="h-7 w-16 border-[#222222] bg-[#0E0E10] px-2 text-[10px] text-white"
+      <div className="divide-y divide-border">
+        {inboxes.map((inbox) => (
+          <div key={inbox.id} className="space-y-2 py-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="break-all font-mono text-xs font-semibold text-foreground">
+                  {inbox.email}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {inbox.sentToday} / {inbox.dailyLimit} sent today · SMTP {inbox.smtpStatus}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Switch
+                  aria-label={`Active inbox ${inbox.email}`}
+                  checked={inbox.status === "active"}
+                  disabled={busy !== null}
+                  onCheckedChange={() => void run({ kind: "toggle", id: inbox.id })}
                 />
+                <span className="w-12 text-xs text-muted-foreground">
+                  {inbox.status === "active" ? "Active" : "Paused"}
+                </span>
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
-                  disabled={busy === `limit:${account.id}`}
-                  onClick={() => void updateLimit(account)}
-                  className="h-7 border-[#222222] px-2 text-[10px]"
-                >
-                  Save cap
-                </Button>
-              </div>
-              <div className="flex gap-1">
-                <Button
-                  type="button"
                   size="sm"
-                  variant="outline"
-                  disabled={busy === `test:${account.id}`}
-                  onClick={() => void testInbox(account)}
-                  className="h-7 border-[#222222] px-2 text-[10px]"
+                  disabled={busy !== null || !inbox.hasPassword}
+                  onClick={() => void run({ kind: "test", id: inbox.id })}
                 >
-                  {busy === `test:${account.id}` ? "Testing…" : "Test SMTP"}
+                  {busy === inbox.id ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                  Test SMTP
                 </Button>
                 <Button
                   type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy === `toggle:${account.id}`}
-                  onClick={() => void toggleInbox(account)}
-                  className="h-7 border-[#222222] px-2 text-[10px]"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Edit ${inbox.email}`}
+                  title="Edit inbox"
+                  onClick={() => {
+                    setEditingId(inbox.id);
+                    setEmail(inbox.email);
+                    setPassword("");
+                    setDailyLimit(inbox.dailyLimit);
+                  }}
                 >
-                  {account.status === "active" ? "Pause" : "Activate"}
+                  <Edit3 className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove ${inbox.email}`}
+                  title="Remove inbox"
+                  disabled={busy !== null}
+                  onClick={() => void run({ kind: "remove", id: inbox.id })}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>
-            {tests[account.id]?.text ? (
-              <p
-                className={cn(
-                  "text-[10px]",
-                  tests[account.id]?.ok ? "text-emerald-400" : "text-red-400",
-                )}
-              >
-                {tests[account.id]?.text}
+            {testResults[inbox.id] ? (
+              <p role="status" className="text-xs text-muted-foreground">
+                {testResults[inbox.id]}
               </p>
             ) : null}
           </div>
         ))}
       </div>
-    </div>
+
+      <form onSubmit={save} className="space-y-3 border-t border-border pt-4">
+        <h5 className="text-xs font-semibold">
+          {editingId ? "Edit inbox" : "Add aged Gmail inbox"}
+        </h5>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-xs text-muted-foreground">
+            Email address
+            <Input
+              type="email"
+              aria-label="Gmail inbox email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              autoComplete="off"
+              className="mt-1 h-9 text-xs"
+            />
+          </label>
+          <label className="space-y-1 text-xs text-muted-foreground">
+            Google App Password
+            <Input
+              type="password"
+              aria-label="Gmail inbox App Password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required={!editingId}
+              autoComplete="new-password"
+              placeholder={editingId ? "Leave blank to keep saved password" : "16-character App Password"}
+              className="mt-1 h-9 text-xs"
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <label className="text-xs text-muted-foreground">
+            Daily send limit
+            <Input
+              type="number"
+              aria-label="Gmail daily send limit"
+              min={50}
+              max={75}
+              value={dailyLimit}
+              onChange={(event) => setDailyLimit(Number(event.target.value))}
+              required
+              className="mt-1 h-9 w-24 text-xs"
+            />
+          </label>
+          <div className="flex gap-2">
+            {editingId ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingId(null);
+                  setEmail("");
+                  setPassword("");
+                }}
+              >
+                Cancel
+              </Button>
+            ) : null}
+            <Button
+              type="submit"
+              size="sm"
+              disabled={
+                busy !== null ||
+                loading ||
+                Boolean(error) ||
+                (!editingId && inboxes.length >= 11)
+              }
+            >
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              {busy === "save" ? "Saving…" : editingId ? "Save Inbox" : "Add Inbox"}
+            </Button>
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          11 inboxes × 50–75 = 550–825 daily capacity.
+        </p>
+      </form>
+    </section>
   );
 }
