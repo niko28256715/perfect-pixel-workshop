@@ -1,4 +1,59 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+
+const UNSUBSCRIBE_SECRET_KEY = "niko_email_unsubscribe_signing_secret_v1";
+
+export async function getEmailUnsubscribeSigningSecret(): Promise<string> {
+  const configured = process.env["EMAIL_UNSUBSCRIBE_SECRET"]?.trim();
+  if (configured) return configured;
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: existing, error: readError } = await supabaseAdmin
+    .from("app_settings")
+    .select("value")
+    .eq("key", UNSUBSCRIBE_SECRET_KEY)
+    .maybeSingle();
+  if (readError) throw new Error("Could not load the persistent unsubscribe signing key.");
+  if (existing) {
+    const secret =
+      typeof existing.value === "object" &&
+      existing.value !== null &&
+      "secret" in existing.value &&
+      typeof existing.value.secret === "string"
+        ? existing.value.secret
+        : "";
+    if (!/^[a-f0-9]{64}$/i.test(secret)) {
+      throw new Error("The persistent unsubscribe signing key is invalid.");
+    }
+    return secret;
+  }
+
+  const secret = randomBytes(32).toString("hex");
+  const { error: insertError } = await supabaseAdmin.from("app_settings").insert({
+    key: UNSUBSCRIBE_SECRET_KEY,
+    value: { secret },
+    updated_at: new Date().toISOString(),
+  });
+  if (insertError && insertError.code !== "23505") {
+    throw new Error("Could not persist the unsubscribe signing key.");
+  }
+
+  const { data: saved, error: savedError } = await supabaseAdmin
+    .from("app_settings")
+    .select("value")
+    .eq("key", UNSUBSCRIBE_SECRET_KEY)
+    .single();
+  const savedSecret =
+    saved?.value &&
+    typeof saved.value === "object" &&
+    "secret" in saved.value &&
+    typeof saved.value.secret === "string"
+      ? saved.value.secret
+      : "";
+  if (savedError || !/^[a-f0-9]{64}$/i.test(savedSecret)) {
+    throw new Error("Could not initialize the persistent unsubscribe signing key.");
+  }
+  return savedSecret;
+}
 
 /** Fixed-host implicit TLS, AUTH only: no test email is sent or counted. */
 export async function testGmailSmtp(email: string, password: string): Promise<boolean> {
@@ -66,8 +121,8 @@ export async function sendGmailPoolEmail(params: {
   subject: string;
   text: string;
   html: string;
-  unsubscribeUrl: string;
-  unsubscribeMailto: string;
+  unsubscribeUrl?: string;
+  unsubscribeMailto?: string;
 }): Promise<void> {
   const nodemailer = await import("nodemailer");
   const transporter = nodemailer.createTransport({
@@ -86,10 +141,14 @@ export async function sendGmailPoolEmail(params: {
       subject: params.subject,
       text: params.text,
       html: params.html,
-      headers: {
-        "List-Unsubscribe": `<${params.unsubscribeMailto}>, <${params.unsubscribeUrl}>`,
-        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-      },
+      ...(params.unsubscribeUrl && params.unsubscribeMailto
+        ? {
+            headers: {
+              "List-Unsubscribe": `<${params.unsubscribeMailto}>, <${params.unsubscribeUrl}>`,
+              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            },
+          }
+        : {}),
     });
     const accepted = result.accepted.some(
       (address: unknown) => {

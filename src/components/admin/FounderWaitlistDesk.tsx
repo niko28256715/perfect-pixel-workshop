@@ -40,7 +40,7 @@ export function FounderWaitlistDesk() {
   return (
     <Section
       title={`Founder Waitlist · ${rows.length} / 50`}
-      desc="Agencies who reserved a spot while checkout is being set up. Activate early if they paid you directly."
+      desc="Agencies who reserved a spot while checkout is being set up. Approve only after independently verifying direct payment."
     >
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No reservations yet.</p>
@@ -75,7 +75,7 @@ export function FounderWaitlistDesk() {
                   <td className="p-2">
                     {r.status !== "activated" && (
                       <Button size="sm" onClick={() => void activate(r)}>
-                        Activate
+                        Approve &amp; Go Live
                       </Button>
                     )}
                   </td>

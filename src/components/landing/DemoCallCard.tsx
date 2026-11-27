@@ -37,7 +37,6 @@ import {
   HERMES_STRATEGY_EVENT,
 } from "@/lib/hermes/strategy-engine";
 import { invokeNikoBrain, speakNikoVoice } from "@/lib/niko-brain-client";
-import { buildLemonSqueezyCheckoutUrl } from "@/routes/plans";
 import { ByoSipTrunkGate } from "@/components/common/ByoSipTrunkGate";
 import { cn } from "@/lib/utils";
 import { stopSpeaking, unlockBrowserAudio } from "@/lib/voices";
@@ -633,14 +632,6 @@ export function DemoCallCard() {
         : "bg-white";
 
   const activeCallStatus = advisorSpeaking || busyTurn ? "Niko Speaking..." : "Listening to you...";
-  const lemonSqueezyInstantUrl = buildLemonSqueezyCheckoutUrl({
-    checkoutBaseUrl: import.meta.env["VITE_LEMONSQUEEZY_CHECKOUT_URL"] as string | undefined,
-    email: visitorEmail,
-    agencyName: agency,
-    ownerName: visitor,
-    paymentType: "setup",
-  });
-
   return (
     <section
       id="demo-call"
@@ -1214,24 +1205,15 @@ export function DemoCallCard() {
               renderCheckoutAction={({ sipVerified }) => (
                 <div className="flex flex-col gap-2">
                   {sipVerified ? (
-                    lemonSqueezyInstantUrl ? (
-                      <a
-                        href={lemonSqueezyInstantUrl}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-center text-xs font-semibold text-[#050505] hover:bg-neutral-200"
-                      >
-                        Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)
-                        <ArrowRight className="h-4 w-4 shrink-0" />
-                      </a>
-                    ) : (
-                      <Link
-                        to="/plans"
-                        onClick={() => setCheckoutModalOpen(false)}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-center text-xs font-semibold text-[#050505] hover:bg-neutral-200"
-                      >
-                        Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)
-                        <ArrowRight className="h-4 w-4 shrink-0" />
-                      </Link>
-                    )
+                    <Link
+                      to="/auth"
+                      search={{ mode: "signup", redirect: "/plans", tier: undefined }}
+                      onClick={() => setCheckoutModalOpen(false)}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-center text-xs font-semibold text-[#050505] hover:bg-neutral-200"
+                    >
+                      Secure your workspace to continue to $2,500 checkout
+                      <ArrowRight className="h-4 w-4 shrink-0" />
+                    </Link>
                   ) : (
                     <p className="rounded-lg border border-[#27272A] bg-[#0E0E10] px-3 py-2 text-center text-[11px] text-[#A1A1AA]">
                       Verify your active SIP Trunk above to unlock $2,500 Enterprise Launch checkout.

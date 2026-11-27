@@ -39,6 +39,14 @@ describe("Niko executive reply constitution", () => {
     expect(reply.split(/[.!?]\s+/).filter(Boolean).length).toBeLessThanOrEqual(3);
   });
 
+  it("supports the Desk Co-Pilot one-to-two sentence reply limit", () => {
+    const reply = conciseExecutiveReply(
+      "The scrub completed. Three eligible leads remain. The rest are held.",
+      2,
+    );
+    expect(reply).toBe("The scrub completed. Three eligible leads remain.");
+  });
+
   it("preserves specific consent and capability requirements", () => {
     const reply = conciseExecutiveReply(
       "I can't send this email because the recipient is not on an approved consent list. Confirm a verified opt-in before outreach.",

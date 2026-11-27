@@ -140,6 +140,191 @@ export const adminListAgencySupportTickets = createServerFn({ method: "GET" })
     return data ?? [];
   });
 
+export const adminSaveWhatsAppWebhookUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ url: z.string().trim().max(2048) }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const email = typeof context.claims["email"] === "string" ? context.claims["email"] : "";
+    if (!isSuperAdminEmail(email)) throw new Error("Only the verified Super-Admin can save this webhook.");
+    if (data.url) validatePublicHttpsUrl(data.url);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("app_settings").upsert(
+      {
+        key: "niko_whatsapp_webhook_url",
+        value: { url: data.url },
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "key" },
+    );
+    if (error) throw new Error(`Could not save the WhatsApp webhook URL: ${error.message}`);
+    return { saved: true };
+  });
+
+export const dispatchSuperAdminWhatsAppReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ report: z.string().trim().min(1).max(4000) }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const email = typeof context.claims["email"] === "string" ? context.claims["email"] : "";
+    if (!isSuperAdminEmail(email)) throw new Error("Only the verified Super-Admin can dispatch WhatsApp reports.");
+
+    const webhookUrl = process.env["WHATSAPP_WEBHOOK_URL"]?.trim();
+    let configuredUrl = webhookUrl;
+    if (!configuredUrl) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: saved, error } = await supabaseAdmin
+        .from("app_settings")
+        .select("value")
+        .eq("key", "niko_whatsapp_webhook_url")
+        .maybeSingle();
+      if (error) throw new Error("Could not load the saved WhatsApp webhook configuration.");
+      const value = saved?.value;
+      configuredUrl =
+        typeof value === "object" &&
+        value !== null &&
+        !Array.isArray(value) &&
+        "url" in value &&
+        typeof value.url === "string"
+          ? value.url.trim()
+          : "";
+    }
+    if (!configuredUrl) return { delivered: false, message: "No WhatsApp webhook URL is configured." };
+
+    const target = validatePublicHttpsUrl(configuredUrl);
+    let response: Response;
+    try {
+      response = await fetch(target, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          to: "+94741520966",
+          text: data.report.slice(0, 1000),
+          source: "niko_master_core",
+        }),
+        redirect: "error",
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch (error) {
+      throw new Error(
+        `WhatsApp webhook delivery failed: ${error instanceof Error ? error.message : "request error"}`,
+      );
+    }
+    if (!response.ok) throw new Error(`WhatsApp webhook returned HTTP ${response.status}.`);
+    return { delivered: true, message: "WhatsApp report webhook accepted the message." };
+  });
+
+const pendingSetupPaymentSchema = z.object({
+  event_id: z.string().min(1),
+  agency_id: z.string().uuid(),
+  amount_cents: z.number().int().positive(),
+  payment_type: z.literal("setup"),
+  provider: z.enum(["lemonsqueezy", "elevate"]),
+  status: z.enum(["pending_approval", "approved"]),
+  created_at: z.string(),
+  receipt_email_status: z.string().optional(),
+  activation_email_status: z.string().optional(),
+});
+
+export const adminListPendingSetupPayments = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const email = typeof context.claims["email"] === "string" ? context.claims["email"] : "";
+    if (!isSuperAdminEmail(email)) throw new Error("Only the verified Super-Admin can review setup payments.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("app_settings")
+      .select("key,value")
+      .like("key", "niko_pending_setup_payment_%")
+      .order("updated_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(`Could not load pending setup payments: ${error.message}`);
+    return (data ?? []).flatMap((row) => {
+      const payment = pendingSetupPaymentSchema.safeParse(row.value);
+      return payment.success
+        ? [{ key: row.key, ...payment.data }]
+        : [];
+    });
+  });
+
+export const adminApproveSetupPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ key: z.string().min(1).max(180) }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const email = typeof context.claims["email"] === "string" ? context.claims["email"] : "";
+    if (!isSuperAdminEmail(email)) throw new Error("Only the verified Super-Admin can approve setup payments.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error: readError } = await supabaseAdmin
+      .from("app_settings")
+      .select("value")
+      .eq("key", data.key)
+      .maybeSingle();
+    if (readError) throw new Error("Could not load the selected setup payment.");
+    const parsed = pendingSetupPaymentSchema.safeParse(row?.value);
+    if (!parsed.success) throw new Error("The selected setup payment record is invalid.");
+    const payment = parsed.data;
+    if (payment.status !== "pending_approval") throw new Error("This setup payment has already been approved.");
+    if (payment.amount_cents !== 250000) throw new Error("Only the verified $2,500 setup payment can be approved here.");
+
+    if (payment.provider === "lemonsqueezy") {
+      const { error } = await supabaseAdmin.rpc("apply_verified_payment", {
+        p_event_id: payment.event_id,
+        p_agency: payment.agency_id,
+        p_cents: payment.amount_cents,
+        p_type: "setup",
+      });
+      if (error) throw new Error(`Could not provision the paid agency: ${error.message}`);
+    } else {
+      const { error } = await supabaseAdmin.rpc("admin_activate_agency", {
+        _user_id: payment.agency_id,
+      });
+      if (error) throw new Error(`Could not activate the paid agency: ${error.message}`);
+    }
+
+    const approvedPayment = {
+      ...payment,
+      status: "approved" as const,
+      approved_at: new Date().toISOString(),
+    };
+    const { error: updateError } = await supabaseAdmin
+      .from("app_settings")
+      .update({ value: approvedPayment, updated_at: new Date().toISOString() })
+      .eq("key", data.key);
+    if (updateError) throw new Error("Agency is live, but the approval record could not be updated.");
+
+    const activationEmail = [
+      "Your Enterprise Node is now live.",
+      "Sign in to your Niko workspace to configure your agency and campaign.",
+    ].join("\n");
+    let activationEmailStatus = "sent";
+    try {
+      const { sendSetupLifecycleEmail } = await import("./setup-payment-email.server");
+      await sendSetupLifecycleEmail({
+        agencyId: payment.agency_id,
+        subject: "Your Niko Enterprise Node is live",
+        text: activationEmail,
+        html: "<p>Your Enterprise Node is now live.</p><p>Sign in to your Niko workspace to configure your agency and campaign.</p>",
+      });
+    } catch (activationError) {
+      activationEmailStatus =
+        activationError instanceof Error ? `failed: ${activationError.message}` : "failed";
+    }
+    const { error: emailStatusError } = await supabaseAdmin
+      .from("app_settings")
+      .update({
+        value: { ...approvedPayment, activation_email_status: activationEmailStatus },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("key", data.key);
+    if (emailStatusError) {
+      throw new Error("Agency is live, but the activation email status could not be saved.");
+    }
+    return { ok: true, activationEmailStatus };
+  });
+
 /**
  * Pillar 2.1: processFundsSettlement (Super-Admin only)
  * Updates wallets.cleared_balance, unlocks paid locked_leads_queue rows into non-dialable quarantine,

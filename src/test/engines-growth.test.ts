@@ -288,6 +288,7 @@ describe("Engine C & D: Lemon Squeezy URLs, Super-Admin WhatsApp & PII Masking",
       agencyName: "Apex IMO",
       ownerName: "David Kim",
       paymentType: "setup",
+      successUrl: "https://niko.example/plans?payment=received",
     });
 
     expect(checkout).not.toBeNull();
@@ -296,6 +297,9 @@ describe("Engine C & D: Lemon Squeezy URLs, Super-Admin WhatsApp & PII Masking",
     expect(parsed.searchParams.get("checkout[custom][tenant_id]")).toBe("tenant-uuid-99");
     expect(parsed.searchParams.get("checkout[custom][agency_name]")).toBe("Apex IMO");
     expect(parsed.searchParams.get("checkout[custom][payment_type]")).toBe("setup");
+    expect(parsed.searchParams.get("checkout[success_url]")).toBe(
+      "https://niko.example/plans?payment=received",
+    );
     expect(
       buildLemonSqueezyCheckoutUrl({
         checkoutBaseUrl: "http://insecure.example.com/buy",

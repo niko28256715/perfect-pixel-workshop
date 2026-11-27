@@ -2,16 +2,21 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { isValidElevateSignature } from "@/lib/webhook-signature";
 import { safeDecode } from "@/lib/utf8-sanitize";
+import {
+  recordPendingSetupPayment,
+  sendSetupLifecycleEmail,
+} from "@/lib/setup-payment-email.server";
 
 const webhookSchema = z.object({
   event: z.string(),
   data: z.object({
+    id: z.string().min(1).optional(),
     user_id: z.string().uuid().optional(),
     customer_email: z.string().email().optional(),
+    amount_cents: z.number().int().positive().optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
   }),
 });
-
 
 export const Route = createFileRoute("/api/public/elevate-webhook")({
   server: {
@@ -48,11 +53,10 @@ export const Route = createFileRoute("/api/public/elevate-webhook")({
         }
 
         const { event, data } = parsed.data;
-        if (
-          event !== "checkout.session.completed" &&
-          event !== "transfer.paid" &&
-          event !== "founder.activated"
-        ) {
+        if (event === "transfer.paid") {
+          return Response.json({ received: true, status: 200, note: "Event ignored" });
+        }
+        if (event !== "checkout.session.completed" && event !== "founder.activated") {
           return Response.json({ received: true, status: 200, note: "Event ignored" });
         }
 
@@ -84,16 +88,77 @@ export const Route = createFileRoute("/api/public/elevate-webhook")({
           );
         }
 
-        const { error: rpcError } = await supabaseAdmin.rpc("admin_activate_agency", {
-          _user_id: targetUserId,
-        });
-
-        if (rpcError) {
-          console.error("Failed to activate agency via elevate webhook:", rpcError);
-          return Response.json({ error: rpcError.message }, { status: 500 });
+        if (data.amount_cents !== 250000 || !data.id) {
+          return Response.json(
+            { error: "A verified $2,500 setup amount and unique event ID are required." },
+            { status: 400 },
+          );
         }
 
-        return Response.json({ received: true, status: 200, activated_user: targetUserId });
+        let pending: Awaited<ReturnType<typeof recordPendingSetupPayment>>;
+        try {
+          pending = await recordPendingSetupPayment({
+            event_id: `elevate:${data.id}`,
+            agency_id: targetUserId,
+            amount_cents: data.amount_cents,
+            payment_type: "setup",
+            provider: "elevate",
+          });
+        } catch (error) {
+          console.error("Could not save Elevate setup payment for approval:", error);
+          return Response.json(
+            { error: "Payment was received but could not be queued for approval." },
+            { status: 503 },
+          );
+        }
+        if (pending.duplicate) {
+          return Response.json({ received: true, duplicate: true, status: "pending_approval" });
+        }
+
+        const confirmationText =
+          "Payment Received — Your Enterprise Node is being provisioned and will be approved within 24 hours (typically under 1 hour). You will receive an activation email the exact second your workspace goes live.";
+        let receiptEmailStatus = "sent";
+        try {
+          await sendSetupLifecycleEmail({
+            agencyId: targetUserId,
+            subject: "Payment received — your Niko Enterprise Node is provisioning",
+            text: confirmationText,
+            html: `<p>${confirmationText}</p>`,
+          });
+        } catch (error) {
+          receiptEmailStatus = error instanceof Error ? `failed: ${error.message}` : "failed";
+          console.error("Could not send Elevate setup payment confirmation email:", error);
+        }
+        const { data: pendingRow } = await supabaseAdmin
+          .from("app_settings")
+          .select("value")
+          .eq("key", pending.key)
+          .maybeSingle();
+        if (
+          pendingRow?.value &&
+          typeof pendingRow.value === "object" &&
+          !Array.isArray(pendingRow.value)
+        ) {
+          const { error: emailStatusError } = await supabaseAdmin
+            .from("app_settings")
+            .update({
+              value: { ...pendingRow.value, receipt_email_status: receiptEmailStatus },
+              updated_at: new Date().toISOString(),
+            })
+            .eq("key", pending.key);
+          if (emailStatusError) {
+            console.error(
+              "Could not save Elevate payment confirmation email status:",
+              emailStatusError,
+            );
+          }
+        }
+
+        return Response.json({
+          received: true,
+          status: "pending_approval",
+          pending_key: pending.key,
+        });
       },
     },
   },

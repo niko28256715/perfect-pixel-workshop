@@ -17,6 +17,7 @@ import {
   buildSuperAdminWhatsAppReportUrl,
   isSuperAdminWhatsAppReportRequest,
 } from "@/lib/admin-whatsapp-report";
+import { dispatchSuperAdminWhatsAppReport } from "@/lib/platform.functions";
 import { NotificationChannelsSelector } from "@/components/common/NotificationChannelsSelector";
 import {
   deepSanitizeUtf8,
@@ -815,9 +816,20 @@ export function MasterAgentCommandConsole({
         );
         await onReload();
       }
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      let visibleReply = reply;
+      if (isSuperAdminWhatsAppReportRequest(trimmed)) {
+        try {
+          const delivery = await dispatchSuperAdminWhatsAppReport({ data: { report: reply } });
+          visibleReply = `${reply}\n\n${delivery.message}`;
+        } catch (deliveryError) {
+          visibleReply = `${reply}\n\nWhatsApp delivery failed: ${
+            deliveryError instanceof Error ? deliveryError.message : "unknown error"
+          }`;
+        }
+      }
+      setMessages((prev) => [...prev, { role: "assistant", content: visibleReply }]);
       try {
-        appendNikoChatMessage("admin_master", "assistant", reply);
+        appendNikoChatMessage("admin_master", "assistant", visibleReply);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not save the assistant reply.");
       }
@@ -825,7 +837,7 @@ export function MasterAgentCommandConsole({
         toast.success(res.actionsExecuted.join(" "));
         await onReload();
       }
-      void speakMasterBaritone(reply);
+      void speakMasterBaritone(visibleReply);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Master Agent Console unavailable.");
       setVisorState("idle");

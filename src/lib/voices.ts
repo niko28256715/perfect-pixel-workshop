@@ -578,6 +578,25 @@ export function speak(id: SpeechVoiceId, text: string, onEnd?: () => void) {
   }
   unlockBrowserAudio();
 
+  const neuralProfile: NikoVoiceProfile | undefined =
+    id === "niko" || id === "hermes" || id === "jarvis"
+      ? "admin_master"
+      : id === "growth_director"
+        ? "growth_director"
+        : id === "closer"
+          ? "landing_closer"
+          : id === "assistant" || id === "athena"
+            ? "desk_copilot"
+            : id === "ava" || id === "james" || id === "sophia" || id === "marcus" || id === "elena"
+              ? id
+              : id === "prospect"
+                ? "prospect"
+                : undefined;
+  if (neuralProfile) {
+    speakNikoVoice(text, neuralProfile, onEnd);
+    return;
+  }
+
   const cleaned = humanizeSpokenText(text);
   if (!cleaned) {
     onEnd?.();
@@ -865,69 +884,45 @@ export function openAiSpeedForProfile(profile: NikoVoiceProfile): number {
   return 1;
 }
 
-async function tryClientNeuralTts(
+async function tryElevenLabsTts(
   text: string,
   profile: NikoVoiceProfile,
   playbackId: number,
 ): Promise<HTMLAudioElement | null> {
   const key = getClientNeuralTtsKey();
-  if (!key) return null;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 1100);
+  const voiceId =
+    profile === "admin_master" || profile === "admin_hermes"
+      ? "niko"
+      : profile === "growth_analyst" || profile === "growth_director"
+        ? "growth_director"
+        : profile === "landing_closer" || profile === "demo_roleplay"
+          ? "closer"
+          : profile === "desk_copilot" || profile === "client_copilot"
+            ? "assistant"
+            : profile;
   try {
-    let response: Response;
-    if (key.provider === "openai") {
-      response = await fetch("https://api.openai.com/v1/audio/speech", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${key.apiKey}`,
-          "Content-Type": "application/json",
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: "gpt-4o-mini-tts",
-          voice: openAiVoiceForProfile(profile),
-          input: text.slice(0, 1200),
-          speed: openAiSpeedForProfile(profile),
-          response_format: "mp3",
-        }),
-      });
-    } else {
-      const voiceId = elevenLabsVoiceForProfile(profile);
-      response = await fetch(
-        `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/stream?optimize_streaming_latency=4&output_format=mp3_44100_128`,
-        {
-          method: "POST",
-          headers: {
-            "xi-api-key": key.apiKey,
-            "Content-Type": "application/json",
-            Accept: "audio/mpeg",
-          },
-          signal: controller.signal,
-          body: JSON.stringify({
-            text: text.slice(0, 1200),
-            model_id: "eleven_multilingual_v2",
-            voice_settings: { speed: openAiSpeedForProfile(profile) },
-          }),
-        },
-      );
-    }
-    if (!response.ok) return null;
-    const blob = await response.blob();
-    if (!blob.size || playbackId !== currentPlaybackId) return null;
-    const audio = new Audio(URL.createObjectURL(blob));
-    audio.onended = () => URL.revokeObjectURL(audio.src);
-    audio.onerror = () => URL.revokeObjectURL(audio.src);
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("ElevenLabs TTS timed out.")), 10_000);
+    });
+    const request = generateNeuralVoice({
+      data: {
+        voiceId,
+        text: text.slice(0, 1200),
+        provider: "elevenlabs",
+        ...(key?.provider === "elevenlabs" ? { apiKey: key.apiKey } : {}),
+      },
+    });
+    const response = await Promise.race([request, timeout]).finally(() => clearTimeout(timer));
+    if (!response.base64Audio || playbackId !== currentPlaybackId) return null;
+    const audio = new Audio(`data:${response.mimeType || "audio/mp3"};base64,${response.base64Audio}`);
     return audio;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
-/** Vault-first neural TTS (OpenAI/ElevenLabs), then high-quality browser neural voices. */
-/** Vault-first neural TTS (OpenAI/ElevenLabs), then high-quality browser neural voices. */
+/** ElevenLabs TTS with profile-specific voice IDs, then distinct browser speech fallbacks. */
 export function speakNikoVoice(text: string, profile: NikoVoiceProfile, onEnd?: () => void): void {
   if (typeof window === "undefined") {
     onEnd?.();
@@ -953,11 +948,7 @@ export function speakNikoVoice(text: string, profile: NikoVoiceProfile, onEnd?: 
   const fallback = () => {
     if (playbackId !== currentPlaybackId) return;
     if (profile === "admin_hermes" || profile === "admin_master") {
-      void speakMasterBaritoneSynthesis(cleaned)
-        .then(onEnd)
-        .catch(() => {
-          fallbackBrowserSpeech("hermes", cleaned, onEnd);
-        });
+      fallbackBrowserSpeech("hermes", cleaned, onEnd);
     } else if (profile === "client_copilot" || profile === "desk_copilot") {
       fallbackBrowserSpeech("assistant", cleaned, onEnd);
     } else if (profile === "growth_analyst" || profile === "growth_director") {
@@ -969,30 +960,22 @@ export function speakNikoVoice(text: string, profile: NikoVoiceProfile, onEnd?: 
     }
   };
 
-  // Vault-first: Admin API Keys & Secrets Vault, then VITE_* env vars.
-  const clientKey = getClientNeuralTtsKey();
-  if (clientKey) {
-    void tryClientNeuralTts(cleaned, profile, playbackId)
-      .then((audio) => {
-        if (playbackId !== currentPlaybackId) return;
-        if (!audio) {
-          fallback();
-          return;
-        }
-        currentAudio = audio;
-        audio.onended = () => {
-          if (currentAudio === audio) currentAudio = null;
-          if (playbackId === currentPlaybackId) onEnd?.();
-        };
-        audio.onerror = fallback;
-        void audio.play().catch(fallback);
-      })
-      .catch(fallback);
-    return;
-  }
-
-  // No client neural key: fall back to high-quality browser neural voices (no server dependency).
-  fallback();
+  void tryElevenLabsTts(cleaned, profile, playbackId)
+    .then((audio) => {
+      if (playbackId !== currentPlaybackId) return;
+      if (!audio) {
+        fallback();
+        return;
+      }
+      currentAudio = audio;
+      audio.onended = () => {
+        if (currentAudio === audio) currentAudio = null;
+        if (playbackId === currentPlaybackId) onEnd?.();
+      };
+      audio.onerror = fallback;
+      void audio.play().catch(fallback);
+    })
+    .catch(fallback);
 }
 /**
  * Browser fallback speech with distinct character pitch/rate settings and GC anchoring

@@ -17,6 +17,7 @@ export const Route = createFileRoute("/auth")({
     redirect: typeof s.redirect === "string" && s.redirect.startsWith("/") ? s.redirect : undefined,
     tier: s.tier === "basic" || s.tier === "pro" || s.tier === "enterprise" ? s.tier : undefined,
     mode: s.mode === "reset" || s.mode === "signup" ? s.mode : undefined,
+    ...(s.payment === "received" ? { payment: "received" as const } : {}),
   }),
   head: () => ({
     meta: [
@@ -86,7 +87,7 @@ function readPostAuthRedirect(): string | null {
 }
 
 function AuthPage() {
-  const { tier, mode: searchMode, redirect: searchRedirect } = Route.useSearch();
+  const { tier, mode: searchMode, redirect: searchRedirect, payment } = Route.useSearch();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signin" | "signup">(
     tier || searchMode === "signup" ? "signup" : "signin",
@@ -174,17 +175,22 @@ function AuthPage() {
     const redirect = searchRedirect;
     if (redirect) rememberPostAuthRedirect(redirect);
     if (searchMode === "reset") setPasswordReset(true);
-    if (!passwordReset) void goHome();
+    if (!passwordReset && payment !== "received") void goHome();
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") {
         setPasswordReset(true);
-      } else if (event === "SIGNED_IN" && !passwordReset && searchMode !== "reset") {
+      } else if (
+        event === "SIGNED_IN" &&
+        !passwordReset &&
+        searchMode !== "reset" &&
+        payment !== "received"
+      ) {
         void goHome();
       }
     });
     return () => sub.subscription.unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [passwordReset, searchMode, goHome]);
+  }, [passwordReset, searchMode, payment, goHome]);
 
   const google = async () => {
     if (mode === "signup" && !allPoliciesAccepted) {
@@ -342,6 +348,25 @@ function AuthPage() {
               {busy ? "Updating password…" : "Update Password"}
             </Button>
           </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (payment === "received") {
+    return (
+      <div className="flex min-h-[80vh] items-center justify-center px-4">
+        <div className="glass-card w-full max-w-xl space-y-4 rounded-2xl p-8 text-center">
+          <NikoLogo size={40} />
+          <h1 className="text-2xl font-semibold text-foreground">Payment Received</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Your Enterprise Node is being provisioned and will be approved within 24 hours
+            (typically under 1 hour). You will receive an activation email the exact second your
+            workspace goes live.
+          </p>
+          <Button type="button" onClick={() => navigate({ to: "/plans" })}>
+            Continue to onboarding status
+          </Button>
         </div>
       </div>
     );

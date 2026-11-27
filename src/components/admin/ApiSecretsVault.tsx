@@ -22,6 +22,7 @@ import {
   saveAdminSecretField,
   type AdminSecretKey,
 } from "@/lib/admin-secrets-vault";
+import { adminSaveWhatsAppWebhookUrl } from "@/lib/platform.functions";
 
 type TestState = "idle" | "testing" | "ok" | "error";
 
@@ -150,6 +151,14 @@ const FIELDS: Array<{
     label: "WHATSAPP_CLOUD_API_TOKEN",
     placeholder: "WhatsApp Cloud API token",
     description: "Meta WhatsApp Cloud API bearer token for Super-Admin alert delivery.",
+    group: "WhatsApp Alerts",
+  },
+  {
+    key: "WHATSAPP_WEBHOOK_URL",
+    label: "WHATSAPP_WEBHOOK_URL (optional)",
+    placeholder: "https://your-public-webhook.example/whatsapp",
+    description:
+      "Server-side webhook for Super-Admin WhatsApp reports. HTTPS public endpoints only; stored in the Admin Secrets Vault.",
     group: "WhatsApp Alerts",
   },
 ];
@@ -454,6 +463,9 @@ export function ApiSecretsVault() {
     updateField(key, { saving: true });
     try {
       await saveAdminSecretField(key, value);
+      if (key === "WHATSAPP_WEBHOOK_URL") {
+        await adminSaveWhatsAppWebhookUrl({ data: { url: value.trim() } });
+      }
       updateField(key, { saving: false, dirty: false });
       toast.success(`${key} saved to Admin Vault (local + best-effort Supabase sync).`);
     } catch (e) {
@@ -483,6 +495,7 @@ export function ApiSecretsVault() {
       "LINKEDIN_ACCOUNT_ID",
       "INSTAGRAM_ACCOUNT_ID",
       "TIKTOK_ACCOUNT_ID",
+      "WHATSAPP_WEBHOOK_URL",
       "UNIPILE_OR_PHANTOMBUSTER_API_KEY",
     ].includes(key);
     if (!value && needsValue) {

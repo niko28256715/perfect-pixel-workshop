@@ -919,6 +919,7 @@ async function callOpenAiCompatibleBrain(opts: {
   model: string;
   messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
   timeoutMs?: number;
+  maxTokens?: number;
 }): Promise<{ ok: true; text: string } | { ok: false; status?: number }> {
   try {
     const response = await fetchWithTimeout(
@@ -933,7 +934,7 @@ async function callOpenAiCompatibleBrain(opts: {
           model: opts.model,
           messages: opts.messages,
           temperature: 0.4,
-          max_tokens: 110,
+          max_tokens: opts.maxTokens ?? 110,
         }),
       },
       opts.timeoutMs ?? 1450,
@@ -1009,7 +1010,10 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       mode,
     });
     return {
-      reply: conciseExecutiveReply(stripStructuredMarkers(local.reply) || local.reply),
+      reply: conciseExecutiveReply(
+        stripStructuredMarkers(local.reply) || local.reply,
+        mode === "client_copilot" ? 2 : 3,
+      ),
       mode,
       missingApiKey,
       providerUsed: "local",
@@ -1071,7 +1075,10 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
           : await authenticatedConversation({ data: input });
       const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });
       return {
-        reply: conciseExecutiveReply(stripStructuredMarkers(response.reply)),
+        reply: conciseExecutiveReply(
+          stripStructuredMarkers(response.reply),
+          mode === "client_copilot" ? 2 : 3,
+        ),
         mode,
         missingApiKey: false,
         providerUsed: response.providerUsed as BrainReply["providerUsed"],
@@ -1100,7 +1107,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
     : typeof p.systemPrompt === "string" && p.systemPrompt.trim()
       ? p.systemPrompt.trim()
       : isMasterMode
-        ? "You are Niko Master Core, the decisive chief operator for the Super-Admin. Coordinate fleet, billing, and self-healing; delegate outreach to the Growth & Outreach Director, and stage a mutation only when the Super-Admin message begins with mutation:."
+        ? "You are Niko Master Core, the authoritative Chief Autonomous Operator of Niko Enterprise CPaaS, operating continuously 24/7 whether or not the Super-Admin is online. Monitor connected workers, lead extraction, client health, and sub-agent reports; delegate outreach to the Growth & Outreach Director, supervise the self-healing watchdog, and stage live changes only through Admin-Approved Mutation Engine ([Approve & Apply Live]). Super-Admin WhatsApp alerts go to +94741520966; Niko's dedicated system SIM is +94759700966. Never claim an operation happened unless a connected tool confirms it."
         : persona === "demo" ||
             mode === "demo_roleplay" ||
             mode === "landing_closer"
@@ -1114,7 +1121,9 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   const systemInstruction = [
     `Permanent agent_memory SKILL.md constitution:\n${NIKO_PERMANENT_SKILL_MD}`,
     rolePrompt,
-    "Follow the constitution above. Use 2-3 short, direct spoken sentences in plain text without markdown asterisks; skip generic defensive disclaimers. If consent, approval, or an integration is required, identify that precise dependency and its next step.",
+    mode === "client_copilot"
+      ? "Follow the constitution above. Use no more than 1-2 short, direct sentences and 75 output tokens in plain text without markdown asterisks; skip generic defensive disclaimers."
+      : "Follow the constitution above. Use 2-3 short, direct spoken sentences in plain text without markdown asterisks; skip generic defensive disclaimers. If consent, approval, or an integration is required, identify that precise dependency and its next step.",
     mode ? `Mode: ${mode}.` : "",
     persona && !isGrowthMode ? `Persona: ${persona}.` : "",
     isMasterMode ? MASTER_SUB_AGENT_REGISTRY : "",
@@ -1148,7 +1157,10 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       persona,
       mode,
     });
-    const reply = conciseExecutiveReply(stripStructuredMarkers(rawReply) || rawReply.trim());
+    const reply = conciseExecutiveReply(
+      stripStructuredMarkers(rawReply) || rawReply.trim(),
+      mode === "client_copilot" ? 2 : 3,
+    );
     return {
       reply,
       mode,
@@ -1175,6 +1187,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
         endpoint: "https://api.groq.com/openai/v1/chat/completions",
         model: "llama-3.1-8b-instant",
         messages,
+        maxTokens: mode === "client_copilot" ? 75 : 110,
         timeoutMs: Math.min(680, remainingBudgetMs()),
       });
       if (res.ok) {
@@ -1203,6 +1216,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
         endpoint: "https://api.openai.com/v1/chat/completions",
         model: "gpt-4o-mini",
         messages,
+        maxTokens: mode === "client_copilot" ? 75 : 110,
         timeoutMs: Math.min(850, remainingBudgetMs()),
       });
       if (res.ok) {
@@ -1242,7 +1256,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
               contents,
               generationConfig: {
                 temperature: 0.4,
-                maxOutputTokens: 110,
+                maxOutputTokens: mode === "client_copilot" ? 75 : 110,
               },
             };
             if (includeTools) {
@@ -1333,7 +1347,10 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       });
       const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });
       return {
-        reply: conciseExecutiveReply(stripStructuredMarkers(response.reply)),
+        reply: conciseExecutiveReply(
+          stripStructuredMarkers(response.reply),
+          mode === "client_copilot" ? 2 : 3,
+        ),
         mode,
         missingApiKey: false,
         providerUsed: response.providerUsed as BrainReply["providerUsed"],

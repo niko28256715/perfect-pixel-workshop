@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   emailSuppressionKey,
+  getEmailUnsubscribeSigningSecret,
   verifyEmailUnsubscribeToken,
 } from "@/lib/gmail-smtp.server";
 
@@ -33,8 +34,13 @@ export const Route = createFileRoute("/api/public/email-unsubscribe")({
         const url = new URL(request.url);
         const email = (url.searchParams.get("email") ?? "").trim().toLowerCase();
         const token = url.searchParams.get("token") ?? "";
-        const secret = process.env["EMAIL_UNSUBSCRIBE_SECRET"]?.trim();
-        if (!secret) return htmlResponse("<h1>Unsubscribe unavailable</h1><p>Please email unsubscribe@niko-winback.ai to opt out.</p>", 503);
+        let secret: string;
+        try {
+          secret = await getEmailUnsubscribeSigningSecret();
+        } catch (error) {
+          console.error("Could not load the email unsubscribe signing key:", error);
+          return htmlResponse("<h1>Unsubscribe unavailable</h1><p>Please email unsubscribe@niko-winback.ai to opt out.</p>", 503);
+        }
         if (!EMAIL_PATTERN.test(email) || !verifyEmailUnsubscribeToken(email, token, secret)) {
           return htmlResponse("<h1>Invalid unsubscribe link</h1><p>Please email unsubscribe@niko-winback.ai to opt out.</p>", 400);
         }
@@ -53,8 +59,13 @@ export const Route = createFileRoute("/api/public/email-unsubscribe")({
           .trim()
           .toLowerCase();
         const token = fields.get("token") ?? requestUrl.searchParams.get("token") ?? "";
-        const secret = process.env["EMAIL_UNSUBSCRIBE_SECRET"]?.trim();
-        if (!secret) return htmlResponse("<h1>Unsubscribe unavailable</h1><p>Please email unsubscribe@niko-winback.ai to opt out.</p>", 503);
+        let secret: string;
+        try {
+          secret = await getEmailUnsubscribeSigningSecret();
+        } catch (error) {
+          console.error("Could not load the email unsubscribe signing key:", error);
+          return htmlResponse("<h1>Unsubscribe unavailable</h1><p>Please email unsubscribe@niko-winback.ai to opt out.</p>", 503);
+        }
         if (!EMAIL_PATTERN.test(email) || !verifyEmailUnsubscribeToken(email, token, secret)) {
           return htmlResponse("<h1>Invalid unsubscribe request</h1>", 400);
         }

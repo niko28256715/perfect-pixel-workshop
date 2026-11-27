@@ -34,6 +34,7 @@ import { FounderWaitlistDesk } from "@/components/admin/FounderWaitlistDesk";
 import { LaunchReadiness } from "@/components/admin/LaunchReadiness";
 import { SipWaitlistDesk } from "@/components/admin/SipWaitlistDesk";
 import { SupportRequestsInbox } from "@/components/admin/SupportRequestsInbox";
+import { SetupPaymentApprovals } from "@/components/admin/SetupPaymentApprovals";
 import { NotificationChannelsSelector } from "@/components/common/NotificationChannelsSelector";
 import { NikoAlgorithmStatus } from "@/components/common/NikoAlgorithmStatus";
 import { SUPER_ADMIN_EMAILS } from "@/lib/admin-identity";
@@ -1506,6 +1507,7 @@ function EnterpriseAdmin() {
                 </div>
 
                 <DailyScalingIntelligence data={deckData} />
+                <SetupPaymentApprovals />
                 <SupportRequestsInbox />
                 <section className="bento-tile space-y-3 p-4">
                   <div>

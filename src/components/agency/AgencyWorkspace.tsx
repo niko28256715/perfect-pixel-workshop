@@ -116,12 +116,7 @@ import {
   type WalletRecord,
 } from "@/lib/niko-platform.types";
 import { playAssistantVoice, playClientVoice, stopVoice } from "@/lib/play-voice";
-import {
-  VOICES,
-  fallbackBrowserSpeech,
-  getAgencyWinbackOpener,
-  unlockBrowserAudio,
-} from "@/lib/voices";
+import { VOICES, getAgencyWinbackOpener, speakNikoVoice, unlockBrowserAudio } from "@/lib/voices";
 
 type Agency = Tables<"agency_profiles">;
 type AgencyLead = Tables<"agency_leads">;
@@ -1370,14 +1365,14 @@ function ActiveAgencySubAgentTeam({
     }
     stopVoice();
     setPreviewingVoice(voiceName);
-    fallbackBrowserSpeech(
-      clientVoiceId(voiceName),
+    speakNikoVoice(
       getAgencyWinbackOpener({
         prospectName: "David",
         agentName: voiceName,
         agencyName: agency.agency_name || "your agency",
         policyType: agency.niche || "Term Life",
       }),
+      clientVoiceId(voiceName),
       () => setPreviewingVoice((current) => (current === voiceName ? null : current)),
     );
   };
@@ -2472,14 +2467,14 @@ function AgentStudioSection({
       return;
     }
     setPreviewingVoice(voiceName);
-    fallbackBrowserSpeech(
-      clientVoiceId(voiceName),
+    speakNikoVoice(
       getAgencyWinbackOpener({
         prospectName: "David",
         agentName: voiceName,
         agencyName: agency.agency_name || "your agency",
         policyType: niche || "Term Life",
       }),
+      clientVoiceId(voiceName),
       () => setPreviewingVoice((cur) => (cur === voiceName ? null : cur)),
     );
   };

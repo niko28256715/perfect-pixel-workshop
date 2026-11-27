@@ -149,7 +149,11 @@ export const generateNeuralVoice = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    if (data.voiceId === "niko" || data.voiceId === "hermes" || data.voiceId === "growth_director") {
+    if (
+      data.voiceId === "niko" ||
+      data.voiceId === "hermes" ||
+      data.voiceId === "growth_director"
+    ) {
       await assertAdmin(context);
     }
     const { voiceId, text } = data;
@@ -264,7 +268,7 @@ export const generateNeuralVoice = createServerFn({ method: "POST" })
             }
           : provider === "openai"
             ? {
-                  model: "gpt-4o-mini-tts",
+                model: "gpt-4o-mini-tts",
                 voice: OPENAI_VOICES[voiceId] || OPENAI_VOICES["james"],
                 input: cleanText,
                 speed: targetSpeed,
@@ -272,10 +276,11 @@ export const generateNeuralVoice = createServerFn({ method: "POST" })
               }
             : {
                 text: cleanText,
-                model_id: "eleven_multilingual_v2",
+                model_id: "eleven_turbo_v2_5",
                 voice_settings: {
-                  stability: 0.52,
+                  stability: 0.42,
                   similarity_boost: 0.82,
+                  style: 0.35,
                   speed: targetSpeed,
                 },
               },

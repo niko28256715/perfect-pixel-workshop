@@ -6,6 +6,7 @@ import {
   createEmailUnsubscribeToken,
   decryptGmailPassword,
   emailSuppressionKey,
+  getEmailUnsubscribeSigningSecret,
   sendGmailPoolEmail,
 } from "./gmail-smtp.server";
 import { sendSuperAdminEngineAlert } from "./whatsapp";
@@ -28,9 +29,8 @@ export const sendGrowthDirectorEmail = createServerFn({ method: "POST" })
     }
 
     const encryptionKey = process.env["GMAIL_POOL_ENCRYPTION_KEY"]?.trim();
-    const unsubscribeSecret = process.env["EMAIL_UNSUBSCRIBE_SECRET"]?.trim();
     if (!encryptionKey) throw new Error("Gmail pool encryption is not configured.");
-    if (!unsubscribeSecret) throw new Error("Email unsubscribe signing is not configured.");
+    const unsubscribeSecret = await getEmailUnsubscribeSigningSecret();
 
     const recipient = data.recipient.toLowerCase();
     const token = createEmailUnsubscribeToken(recipient, unsubscribeSecret);

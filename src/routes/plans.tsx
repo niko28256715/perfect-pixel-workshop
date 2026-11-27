@@ -13,6 +13,8 @@ import { ByoSipTrunkGate, type VerifiedSipTrunk } from "@/components/common/ByoS
 export const Route = createFileRoute("/plans")({
   ssr: false,
   beforeLoad: () => requireUser("/plans"),
+  validateSearch: (search: Record<string, unknown>) =>
+    search["payment"] === "received" ? { payment: "received" as const } : {},
   head: () => ({
     meta: [
       { title: "Activate $2,500 Enterprise Launch · Niko Winback" },
@@ -42,6 +44,7 @@ export function buildLemonSqueezyCheckoutUrl(params: {
   agencyName?: string;
   ownerName?: string;
   paymentType?: "setup" | "wallet_topup";
+  successUrl?: string;
 }): string | null {
   const base = params.checkoutBaseUrl?.trim();
   if (!base) return null;
@@ -62,6 +65,9 @@ export function buildLemonSqueezyCheckoutUrl(params: {
       url.searchParams.set("checkout[custom][agency_name]", params.agencyName.trim());
     }
     url.searchParams.set("checkout[custom][payment_type]", params.paymentType ?? "setup");
+    if (params.successUrl?.startsWith("https://")) {
+      url.searchParams.set("checkout[success_url]", params.successUrl);
+    }
     return url.toString();
   } catch {
     return null;
@@ -69,6 +75,7 @@ export function buildLemonSqueezyCheckoutUrl(params: {
 }
 
 function PlansPage() {
+  const { payment } = Route.useSearch();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [entry, setEntry] = useState<Entry | null>(null);
@@ -112,6 +119,10 @@ function PlansPage() {
     agencyName: form.agency_name || entry?.agency_name,
     ownerName: form.owner_name,
     paymentType: "setup",
+    successUrl:
+      typeof window !== "undefined"
+        ? new URL("/plans?payment=received", window.location.origin).toString()
+        : undefined,
   });
 
   const reserve = async (e: React.FormEvent) => {
@@ -180,138 +191,159 @@ function PlansPage() {
   return (
     <main className="min-h-screen bg-[#050505] px-4 py-16 text-white">
       <div className="mx-auto max-w-xl">
-        <div className="text-center">
-          <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#A1A1AA]">
-            Limited to the first 50 agencies · 14-Day Guarantee
-          </span>
-          <h1 className="mt-2 text-3xl font-bold text-white">Activate $2,500 Enterprise Launch</h1>
-          <p className="mt-2 text-[#A1A1AA]">
-            <span className="line-through opacity-60">$5,000</span>{" "}
-            <span className="font-semibold text-white">
-              ${FOUNDER_BETA_PLAN.betaPriceUsd.toLocaleString()}
-            </span>{" "}
-            for Month 1 · Up to 1,000 lines · 10 Free Warm Transfers
-          </p>
-        </div>
-
-        {entry ? (
-          <div className="mt-10 space-y-4 rounded-2xl border border-[#222222] bg-[#0E0E10] p-7 text-center">
-            <Clock className="mx-auto h-8 w-8 text-white" />
-            <h2 className="text-lg font-semibold text-white">
-              {entry.agency_name} — Ready for Activation
-            </h2>
-            <p className="text-sm text-[#A1A1AA]">
-              Your $2,500 rate is locked with 10 free warm transfers and a 14-day guarantee. Your
-              Closer Deck unlocks automatically the moment settlement clears.
+        {payment === "received" ? (
+          <div className="space-y-4 rounded-2xl border border-[#222222] bg-[#0E0E10] p-8 text-center">
+            <ShieldCheck className="mx-auto h-9 w-9 text-white" />
+            <h1 className="text-2xl font-bold text-white">Payment Received</h1>
+            <p className="text-sm leading-relaxed text-[#D4D4D8]">
+              Your Enterprise Node is being provisioned and will be approved within 24 hours
+              (typically under 1 hour). You will receive an activation email the exact second your
+              workspace goes live.
             </p>
-            <div className="text-left">
-              <ByoSipTrunkGate
-                defaultAgencyName={entry.agency_name}
-                defaultEmail={userMeta?.email ?? ""}
-                defaultLines={form.target_lines}
-                onSipVerified={setVerifiedSip}
-                renderCheckoutAction={({ sipVerified }) =>
-                  lemonSqueezyUrl && sipVerified ? (
-                    <a
-                      href={lemonSqueezyUrl}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#050505] hover:bg-neutral-200"
-                    >
-                      Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)
-                      <ArrowRight className="h-4 w-4 shrink-0" />
-                    </a>
-                  ) : null
-                }
-              />
-            </div>
             <p className="text-xs text-[#A1A1AA]">
-              Reserved {new Date(entry.created_at).toLocaleDateString()} · Status: {entry.status}
+              Access remains gated until the Super-Admin approves your activation.
             </p>
           </div>
         ) : (
-          <form
-            onSubmit={reserve}
-            className="mt-10 space-y-4 rounded-2xl border border-[#222222] bg-[#0E0E10] p-7"
-          >
-            <ul className="space-y-2 text-sm text-white">
-              {[
-                "Up to 1,000 active lines · 60 calls per line per day",
-                "10 complimentary qualified warm transfers included",
-                "100-line ($47.50/xfer) & 1,000-line ($45/xfer) volume discounts",
-                "TCPA & Federal DNC firewall, 8 AM–8 PM local Mon–Sat",
-                "14-Day Performance Guarantee · Zero data loss",
-              ].map((f) => (
-                <li key={f} className="flex items-center gap-2">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#10B981]" />
-                  {f}
-                </li>
-              ))}
-            </ul>
-            <Input
-              required
-              placeholder="Principal / Owner name"
-              value={form.owner_name}
-              onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
-              className="border-[#222222] bg-[#050505] text-white"
-            />
-            <Input
-              required
-              placeholder="Insurance Agency / IMO name"
-              value={form.agency_name}
-              onChange={(e) => setForm({ ...form, agency_name: e.target.value })}
-              className="border-[#222222] bg-[#050505] text-white"
-            />
-            <Input
-              required
-              placeholder="Phone (+1 555 123 4567)"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              className="border-[#222222] bg-[#050505] font-mono text-white"
-            />
-            <Input
-              placeholder="Closer WhatsApp (optional)"
-              value={form.whatsapp}
-              onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
-              className="border-[#222222] bg-[#050505] font-mono text-white"
-            />
-            <label className="block text-xs text-[#A1A1AA]">
-              Self-serve outbound lines (10–1,000)
-              <Input
-                type="number"
-                min={10}
-                max={1000}
-                value={form.target_lines}
-                onChange={(e) => setForm({ ...form, target_lines: Number(e.target.value) })}
-                className="mt-1 border-[#222222] bg-[#050505] font-mono text-white"
-              />
-            </label>
+          <>
+            <div className="text-center">
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#A1A1AA]">
+                Limited to the first 50 agencies · 14-Day Guarantee
+              </span>
+              <h1 className="mt-2 text-3xl font-bold text-white">
+                Activate $2,500 Enterprise Launch
+              </h1>
+              <p className="mt-2 text-[#A1A1AA]">
+                <span className="line-through opacity-60">$5,000</span>{" "}
+                <span className="font-semibold text-white">
+                  ${FOUNDER_BETA_PLAN.betaPriceUsd.toLocaleString()}
+                </span>{" "}
+                for Month 1 · Up to 1,000 lines · 10 Free Warm Transfers
+              </p>
+            </div>
 
-            <ByoSipTrunkGate
-              defaultAgencyName={form.agency_name}
-              defaultContactName={form.owner_name}
-              defaultEmail={userMeta?.email ?? ""}
-              defaultPhone={form.phone || form.whatsapp}
-              defaultLines={form.target_lines}
-              onSipVerified={setVerifiedSip}
-              renderCheckoutAction={({ sipVerified }) => (
-                <Button
-                  type="submit"
-                  className="w-full bg-white py-3 text-sm font-semibold text-[#050505] hover:bg-neutral-200 disabled:opacity-50"
-                  disabled={busy || !sipVerified}
-                >
-                  {busy
-                    ? "Activating Launch…"
-                    : sipVerified
-                      ? "Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)"
-                      : "Verify BYO SIP Trunk Above to Unlock $2,500 Checkout"}
-                </Button>
-              )}
-            />
+            {entry ? (
+              <div className="mt-10 space-y-4 rounded-2xl border border-[#222222] bg-[#0E0E10] p-7 text-center">
+                <Clock className="mx-auto h-8 w-8 text-white" />
+                <h2 className="text-lg font-semibold text-white">
+                  {entry.agency_name} — Ready for Activation
+                </h2>
+                <p className="text-sm text-[#A1A1AA]">
+                  Your $2,500 rate is reserved with 10 free warm transfers and a 14-day guarantee.
+                  Workspace access begins after Super-Admin approval.
+                </p>
+                <div className="text-left">
+                  <ByoSipTrunkGate
+                    defaultAgencyName={entry.agency_name}
+                    defaultEmail={userMeta?.email ?? ""}
+                    defaultLines={form.target_lines}
+                    onSipVerified={setVerifiedSip}
+                    renderCheckoutAction={({ sipVerified }) =>
+                      lemonSqueezyUrl && sipVerified ? (
+                        <a
+                          href={lemonSqueezyUrl}
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#050505] hover:bg-neutral-200"
+                        >
+                          Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)
+                          <ArrowRight className="h-4 w-4 shrink-0" />
+                        </a>
+                      ) : null
+                    }
+                  />
+                </div>
+                <p className="text-xs text-[#A1A1AA]">
+                  Reserved {new Date(entry.created_at).toLocaleDateString()} · Status:{" "}
+                  {entry.status}
+                </p>
+              </div>
+            ) : (
+              <form
+                onSubmit={reserve}
+                className="mt-10 space-y-4 rounded-2xl border border-[#222222] bg-[#0E0E10] p-7"
+              >
+                <ul className="space-y-2 text-sm text-white">
+                  {[
+                    "Up to 1,000 active lines · 60 calls per line per day",
+                    "10 complimentary qualified warm transfers included",
+                    "100-line ($47.50/xfer) & 1,000-line ($45/xfer) volume discounts",
+                    "TCPA & Federal DNC firewall, 8 AM–8 PM local Mon–Sat",
+                    "14-Day Performance Guarantee · Zero data loss",
+                  ].map((f) => (
+                    <li key={f} className="flex items-center gap-2">
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#10B981]" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <Input
+                  required
+                  placeholder="Principal / Owner name"
+                  value={form.owner_name}
+                  onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
+                  className="border-[#222222] bg-[#050505] text-white"
+                />
+                <Input
+                  required
+                  placeholder="Insurance Agency / IMO name"
+                  value={form.agency_name}
+                  onChange={(e) => setForm({ ...form, agency_name: e.target.value })}
+                  className="border-[#222222] bg-[#050505] text-white"
+                />
+                <Input
+                  required
+                  placeholder="Phone (+1 555 123 4567)"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  className="border-[#222222] bg-[#050505] font-mono text-white"
+                />
+                <Input
+                  placeholder="Closer WhatsApp (optional)"
+                  value={form.whatsapp}
+                  onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+                  className="border-[#222222] bg-[#050505] font-mono text-white"
+                />
+                <label className="block text-xs text-[#A1A1AA]">
+                  Self-serve outbound lines (10–1,000)
+                  <Input
+                    type="number"
+                    min={10}
+                    max={1000}
+                    value={form.target_lines}
+                    onChange={(e) => setForm({ ...form, target_lines: Number(e.target.value) })}
+                    className="mt-1 border-[#222222] bg-[#050505] font-mono text-white"
+                  />
+                </label>
 
-            <p className="flex items-center justify-center gap-1.5 text-center text-xs text-[#A1A1AA]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
-              Instant auto-provisioning upon settlement · Alerts Super-Admin desk automatically.
-            </p>
-          </form>
+                <ByoSipTrunkGate
+                  defaultAgencyName={form.agency_name}
+                  defaultContactName={form.owner_name}
+                  defaultEmail={userMeta?.email ?? ""}
+                  defaultPhone={form.phone || form.whatsapp}
+                  defaultLines={form.target_lines}
+                  onSipVerified={setVerifiedSip}
+                  renderCheckoutAction={({ sipVerified }) => (
+                    <Button
+                      type="submit"
+                      className="w-full bg-white py-3 text-sm font-semibold text-[#050505] hover:bg-neutral-200 disabled:opacity-50"
+                      disabled={busy || !sipVerified}
+                    >
+                      {busy
+                        ? "Activating Launch…"
+                        : sipVerified
+                          ? "Activate $2,500 Enterprise Launch (10 Free Transfers + 14-Day Guarantee)"
+                          : "Verify BYO SIP Trunk Above to Unlock $2,500 Checkout"}
+                    </Button>
+                  )}
+                />
+
+                <p className="flex items-center justify-center gap-1.5 text-center text-xs text-[#A1A1AA]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
+                  Payment confirmation is immediate; workspace activation requires Super-Admin
+                  approval.
+                </p>
+              </form>
+            )}
+          </>
         )}
       </div>
     </main>
