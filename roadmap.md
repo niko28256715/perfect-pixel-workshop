@@ -1,5 +1,11 @@
 # Niko roadmap
 
+## Current — three focused fixes
+- [ ] Add a secure 11-inbox Gmail manager with SMTP tests, pause controls, and daily counters.
+- [ ] Limit Niko replies to two natural sentences and require explicit mutation command prefixes.
+- [ ] Show phone/handle and seven alert preferences without a WhatsApp token input.
+- [ ] Verify focused tests, signed-in controls, and automatic compilation.
+
 ## Uploaded launch requirements — November 26
 - [ ] Repair AI request typing and verify all existing tests.
 - [ ] Enforce calling hours and persist opt-outs across tenants.
