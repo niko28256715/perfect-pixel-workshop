@@ -54,7 +54,7 @@ export function GrowthDirectorConsole({
         </div>
         <div className="rounded-lg border border-border bg-background/60 px-3 py-2 text-muted-foreground">
           Escalation:{" "}
-          <span className="text-foreground">$2,500 &amp; Batches -&gt; WhatsApp +94741520966</span>
+          <span className="text-foreground">$2,500 &amp; Batches -&gt; WhatsApp +94759700966</span>
         </div>
       </div>
 

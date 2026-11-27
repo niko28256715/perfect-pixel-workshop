@@ -38,16 +38,21 @@ const agencySaveSchema = alertPreferencesSchema.extend({
   agencyId: z.string().trim().optional(),
 });
 
-const DEFAULT_ADMIN_DESTINATION = "+94741520966";
+const DEFAULT_ADMIN_DESTINATION = "+94759700966";
+const LEGACY_ADMIN_DESTINATION = "+94741520966";
 const DEFAULT_CHANNELS: AlertChannelOption[] = ["WhatsApp Message", "SMS"];
 
 function normalizeAlertPreferences(raw: unknown, fallbackDest = ""): AlertPreferencesPayload {
   const obj =
     raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-  const destination =
+  const storedDestination =
     typeof obj["destination"] === "string" && obj["destination"].trim()
       ? obj["destination"].trim()
       : fallbackDest;
+  const destination =
+    fallbackDest === DEFAULT_ADMIN_DESTINATION && storedDestination === LEGACY_ADMIN_DESTINATION
+      ? DEFAULT_ADMIN_DESTINATION
+      : storedDestination;
   const rawChannels = Array.isArray(obj["channels"]) ? obj["channels"] : [];
   const validSet = new Set<string>(ALERT_CHANNEL_OPTIONS);
   const channels = rawChannels.filter(

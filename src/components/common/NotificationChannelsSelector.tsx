@@ -28,7 +28,7 @@ export function NotificationChannelsSelector({
   description,
   onSaved,
 }: NotificationChannelsSelectorProps) {
-  const [destination, setDestination] = useState(mode === "admin" ? "+94741520966" : "");
+  const [destination, setDestination] = useState(mode === "admin" ? "+94759700966" : "");
   const [channels, setChannels] = useState<AlertChannelOption[]>(["WhatsApp Message", "SMS"]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -43,7 +43,7 @@ export function NotificationChannelsSelector({
           : await getAgencyAlertPreferences({ data: agencyId ? { agencyId } : {} });
       if (prefs) {
         if (typeof prefs.destination === "string") {
-          setDestination(mode === "admin" ? "+94741520966" : prefs.destination);
+          setDestination(mode === "admin" ? "+94759700966" : prefs.destination);
         }
         if (Array.isArray(prefs.channels) && prefs.channels.length > 0) {
           setChannels(prefs.channels);
@@ -76,7 +76,7 @@ export function NotificationChannelsSelector({
 
   const handleSave = async (event: FormEvent) => {
     event.preventDefault();
-    const cleanedDest = mode === "admin" ? "+94741520966" : destination.trim();
+    const cleanedDest = mode === "admin" ? "+94759700966" : destination.trim();
     if (cleanedDest.length < 2) {
       toast.error("Enter a valid phone number, WhatsApp number, or social handle.");
       return;
@@ -169,7 +169,7 @@ export function NotificationChannelsSelector({
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
             readOnly={mode === "admin"}
-            placeholder="+94741520966, @telegram_handle, @ig_handle"
+            placeholder="+94759700966, @telegram_handle, @ig_handle"
             maxLength={250}
             className="border-[#27272A] bg-[#050505] font-mono text-xs text-white placeholder:text-[#A1A1AA]/60"
           />

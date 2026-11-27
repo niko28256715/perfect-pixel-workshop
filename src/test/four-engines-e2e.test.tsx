@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAdminSecret, saveAdminSecretField, setAdminSecrets } from "@/lib/admin-vault";
 import {
   CLOSER_VOICE,
+  DESK_COPILOT_VOICE,
   elevenLabsVoiceForProfile,
+  GROWTH_DIRECTOR_VOICE,
   getClientNeuralTtsKey,
+  NIKO_VOICE,
   NIKO_PROFILE_VOICES,
   openAiVoiceForProfile,
   speakNikoVoice,
@@ -145,6 +148,23 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
       "ash",
       "sage",
     ]);
+
+    const browserVoiceSettings = [
+      NIKO_VOICE,
+      GROWTH_DIRECTOR_VOICE,
+      CLOSER_VOICE,
+      DESK_COPILOT_VOICE,
+      VOICES.ava,
+      VOICES.james,
+      VOICES.sophia,
+      VOICES.marcus,
+      VOICES.elena,
+    ].map(({ pitch, rate }) => ({ pitch, rate }));
+    expect(new Set(browserVoiceSettings.map(({ pitch }) => pitch)).size).toBe(profiles.length);
+    expect(new Set(browserVoiceSettings.map(({ rate }) => rate)).size).toBe(profiles.length);
+    expect(browserVoiceSettings.every(({ pitch, rate }) =>
+      pitch >= 0.8 && pitch <= 1.16 && rate >= 0.92 && rate <= 1.08,
+    )).toBe(true);
 
     // Server TTS voice registry matches the same agent profiles.
     expect(ELEVENLABS_VOICES.niko).toBe(elevenLabsVoiceForProfile("admin_master"));
@@ -400,7 +420,7 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
         cycle.segmentBreakdown.smallAgencies +
         cycle.segmentBreakdown.largeImos,
     ).toBe(50);
-    expect(cycle.escalatedToMasterBrain).toContain("+94741520966");
+    expect(cycle.escalatedToMasterBrain).toContain("+94759700966");
     expect(cycle.escalatedToMasterBrain).toContain("$2,500");
 
     // DNC outcomes come from explicit registry results, never phone-prefix guesses.

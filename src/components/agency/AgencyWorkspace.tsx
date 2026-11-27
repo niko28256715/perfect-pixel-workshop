@@ -2512,7 +2512,7 @@ function AgentStudioSection({
             agencyName={agency.agency_name || "your agency"}
             tenantId={agency.user_id}
             displayName="Niko Desk Co-Pilot"
-            inputPlaceholder="Ask Niko Desk Co-Pilot to scrub leads, rotate closer voices, or launch win-back calls..."
+            inputPlaceholder="Ask Niko Desk Co-Pilot to scrub leads, rotate closers, or launch a compliant win-back, thank-you, or objection-recovery wave..."
             stats={`Niche: ${niche}. Voice: ${agentVoice}. States: ${states.join(", ") || "TX, FL"}.${readHermesStrategyFromBridge()?.winningScripts?.[0]?.rebuttal_script || readAgentMemoryFromLocalStorage()?.winningScripts?.[0]?.anonymizedTranscript ? ` Hermes Script: ${(readHermesStrategyFromBridge()?.winningScripts?.[0]?.rebuttal_script ?? readAgentMemoryFromLocalStorage()?.winningScripts?.[0]?.anonymizedTranscript ?? "").slice(0, 120)}` : ""}`}
           />
           <Button

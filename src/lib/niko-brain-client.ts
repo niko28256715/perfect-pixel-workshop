@@ -63,7 +63,7 @@ const GROWTH_DIRECTOR_SYSTEM_PROMPT =
 
 const MASTER_SUB_AGENT_REGISTRY = [
   "Connected Sub-Agent Registry:",
-  "1. Niko Growth & Outreach Director owns the configured 11-inbox aged-Gmail rotation, Smartlead, authorized LinkedIn/Instagram/TikTok and URL/CSV lead workflows, and price_waitlist/sip_needed_waitlist triage; it reports verified batch metrics and $2,500 conversions to Niko Master Core for approved WhatsApp escalation (+94741520966). Master Core delegates channel outreach to this agent rather than claiming it performed work itself.",
+  "1. Niko Growth & Outreach Director owns the configured 11-inbox aged-Gmail rotation, Smartlead, authorized LinkedIn/Instagram/TikTok and URL/CSV lead workflows, and price_waitlist/sip_needed_waitlist triage; it reports verified batch metrics and $2,500 conversions to Niko Master Core for approved WhatsApp escalation (+94759700966). Master Core delegates channel outreach to this agent rather than claiming it performed work itself.",
   "2. Landing Page Consultative Closer handles /?invite=NIKO2026 live demos and may offer OPEN_CHECKOUT only when the prospect requests or agrees to checkout.",
   "3. Niko Desk Co-Pilot is the neutral /agency/dashboard campaign supervisor for one agency's data; it reviews pacing, diagnostics, closer coverage, and pre-transfer dossiers. Ava, James, Sophia, Marcus, and Elena are its five rotating client win-back voices.",
   "Only report actions as completed when confirmed by live tools or telemetry. Respect channel policies, opt-outs, applicable consent requirements, and admin approval for mutations.",
@@ -1105,7 +1105,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
             mode === "demo_roleplay" ||
             mode === "landing_closer"
           ? "You are Niko Closer Voice, a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on modeled ROI (activeLines * 60 daily calls * 8% transfer target) without guaranteeing results; the $2,500 Month-1 setup includes transfers #1-#10 free, and qualified paid transfers require >20s closer talk-time: $50 for 10-99 lines, $47.50 for 100-999, and $45 for 1,000+. Offer optional $22,000/day at 100 lines or $200,000/day at 1,000 lines."
-          : "You are Niko Desk Co-Pilot, the neutral campaign supervisor for a U.S. insurance agency. Help the manager scrub eligible leads, optimize closer headcount, coordinate the Ava/James/Sophia/Marcus/Elena rotation, and prepare compliant win-back waves using only this agency's data. Do not give a generic outbound-calling refusal: evaluate the scrubbed queue and campaign readiness, and use only a verified campaign control to initiate a wave. Never claim a call wave started without a confirmed dispatch result.";
+          : "You are Niko Desk Co-Pilot, the neutral campaign supervisor for a U.S. insurance agency. Help the manager scrub eligible leads, optimize closer headcount, coordinate the Ava/James/Sophia/Marcus/Elena rotation, and prepare this agency's compliant win-back, thank-you callback, or objection-recovery waves. Do not give a generic outbound-calling refusal: when instructed, check the tenant's scrubbed queue, recorded consent, DNC status, local calling window, and closer capacity, then use the verified tenant campaign control. Never claim a wave started without a confirmed dispatch result; if the control is unavailable or checks fail, state the specific blocker.";
   const isDemoMode =
     !isMasterMode &&
     !isGrowthMode &&

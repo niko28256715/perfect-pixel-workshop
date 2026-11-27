@@ -117,7 +117,7 @@ const FIELDS: Array<{
   {
     key: "SUPER_ADMIN_WHATSAPP",
     label: "SUPER_ADMIN_WHATSAPP",
-    placeholder: "+94741520966",
+    placeholder: "+94759700966",
     description:
       "Super-Admin WhatsApp destination for priority alerts and live sync notifications.",
     group: "WhatsApp Alerts",

@@ -209,12 +209,12 @@ describe("V1.0 Triple Launch Update", () => {
 
   it("4. NotificationChannelsSelector supports all 7 channels and saves multi-channel dispatch preferences", async () => {
     mockGetAdminAlertPreferences.mockResolvedValue({
-      destination: "+94741520966",
+      destination: "+94759700966",
       channels: ["WhatsApp Message", "SMS"],
       updated_at: "2026-11-26T00:00:00.000Z",
     });
     mockSaveAdminAlertPreferences.mockResolvedValue({
-      destination: "@niko_dispatch",
+      destination: "+94759700966",
       channels: ["WhatsApp Message", "SMS", "Telegram", "Instagram DM"],
       updated_at: "2026-11-26T01:00:00.000Z",
     });
@@ -223,21 +223,27 @@ describe("V1.0 Triple Launch Update", () => {
       await import("@/components/common/NotificationChannelsSelector");
     render(<NotificationChannelsSelector mode="admin" />);
 
+    const channelLabels: Record<(typeof ALERT_CHANNEL_OPTIONS)[number], string> = {
+      "WhatsApp Message": "WhatsApp Message",
+      "WhatsApp Call": "WhatsApp Call",
+      "Direct Phone Call": "Direct Call",
+      SMS: "SMS",
+      Telegram: "Telegram",
+      "Instagram DM": "IG DM",
+      "Facebook Messenger": "Messenger",
+    };
     for (const ch of ALERT_CHANNEL_OPTIONS) {
-      expect(screen.getByRole("button", { name: ch })).toBeDefined();
+      expect(screen.getByRole("button", { name: channelLabels[ch] })).toBeDefined();
     }
 
-    fireEvent.change(screen.getByLabelText(/Primary Dispatch Destination/i), {
-      target: { value: "@niko_dispatch" },
-    });
     fireEvent.click(screen.getByRole("button", { name: "Telegram" }));
-    fireEvent.click(screen.getByRole("button", { name: "Instagram DM" }));
+    fireEvent.click(screen.getByRole("button", { name: "IG DM" }));
     fireEvent.click(screen.getByRole("button", { name: /Save Alert Preferences/i }));
 
     await waitFor(() => {
       expect(mockSaveAdminAlertPreferences).toHaveBeenCalledWith({
         data: {
-          destination: "@niko_dispatch",
+          destination: "+94759700966",
           channels: ["WhatsApp Message", "SMS", "Telegram", "Instagram DM"],
         },
       });

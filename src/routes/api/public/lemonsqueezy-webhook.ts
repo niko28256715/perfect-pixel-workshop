@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/public/lemonsqueezy-webhook")({
     const duplicate = typeof data === "object" && data !== null && !Array.isArray(data) && data["duplicate"] === true;
     if (!duplicate) {
       const { sendWhatsAppNotification } = await import("@/lib/whatsapp");
-      const result = await sendWhatsAppNotification({ to: process.env["SUPER_ADMIN_WHATSAPP"] || "+94741520966", body: `NIKO payment verified: $${payment.cents / 100} USD (${payment.type}). Review the admin settlement desk.` });
+      const result = await sendWhatsAppNotification({ to: process.env["SUPER_ADMIN_WHATSAPP"] || "+94759700966", body: `NIKO payment verified: $${payment.cents / 100} USD (${payment.type}). Review the admin settlement desk.` });
       await supabaseAdmin.from("payment_events").update({ notified: result.success }).eq("provider_event_id", payment.eventId);
     }
     return Response.json({ ok: true, duplicate });

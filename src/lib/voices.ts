@@ -188,7 +188,7 @@ export const DESK_COPILOT_VOICE: VoiceConfig = {
   role: "Neutral Campaign Supervisor",
   gender: "female",
   pitch: 1,
-  rate: 1,
+  rate: 1.06,
   openers: ["Niko Desk Co-Pilot ready. I’m reviewing campaign readiness and closer coverage."],
 };
 

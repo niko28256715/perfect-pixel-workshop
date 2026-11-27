@@ -234,12 +234,17 @@ export const generateNeuralVoice = createServerFn({ method: "POST" })
       return { mimeType: "audio/wav", base64Audio: wav.toString("base64") };
     }
 
+    const elevenLabsVoiceId = ELEVENLABS_VOICES[voiceId];
+    if (provider === "elevenlabs" && (!elevenLabsVoiceId || elevenLabsVoiceId.length !== 20)) {
+      throw new Error(`No valid 20-character ElevenLabs voice ID is configured for "${voiceId}".`);
+    }
+
     const endpoint =
       provider === "easyvoice"
         ? "https://easyvoice.ae/api/v1/audio/speech"
         : provider === "openai"
           ? "https://api.openai.com/v1/audio/speech"
-          : `https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICES[voiceId] || ELEVENLABS_VOICES["james"]}?output_format=mp3_44100_128`;
+          : `https://api.elevenlabs.io/v1/text-to-speech/${elevenLabsVoiceId}?output_format=mp3_44100_128`;
     const targetSpeed = VOICE_SPEEDS[voiceId] ?? 1.15;
     const response = await fetch(endpoint, {
       method: "POST",
