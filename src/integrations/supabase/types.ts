@@ -108,9 +108,6 @@ export type Database = {
           agency_name: string | null
           agent_name: string | null
           agent_voice: string | null
-          alert_channels: string[]
-          alert_destination: string | null
-          alert_preferences: Json
           auto_calling: boolean
           auto_pay: boolean
           avatar: string | null
@@ -118,17 +115,11 @@ export type Database = {
           calls_made: number
           created_at: string
           free_quota: number
-          has_active_sip: boolean | null
           knowledge: string | null
           niche: string | null
           paid: boolean
           plan: string
           sip_trunk: string | null
-          sip_trunk_host: string | null
-          sip_trunk_password: string | null
-          sip_trunk_port: number | null
-          sip_trunk_uri: string | null
-          sip_trunk_username: string | null
           states: string[]
           transfers: number
           updated_at: string
@@ -140,9 +131,6 @@ export type Database = {
           agency_name?: string | null
           agent_name?: string | null
           agent_voice?: string | null
-          alert_channels?: string[]
-          alert_destination?: string | null
-          alert_preferences?: Json
           auto_calling?: boolean
           auto_pay?: boolean
           avatar?: string | null
@@ -150,17 +138,11 @@ export type Database = {
           calls_made?: number
           created_at?: string
           free_quota?: number
-          has_active_sip?: boolean | null
           knowledge?: string | null
           niche?: string | null
           paid?: boolean
           plan: string
           sip_trunk?: string | null
-          sip_trunk_host?: string | null
-          sip_trunk_password?: string | null
-          sip_trunk_port?: number | null
-          sip_trunk_uri?: string | null
-          sip_trunk_username?: string | null
           states?: string[]
           transfers?: number
           updated_at?: string
@@ -172,9 +154,6 @@ export type Database = {
           agency_name?: string | null
           agent_name?: string | null
           agent_voice?: string | null
-          alert_channels?: string[]
-          alert_destination?: string | null
-          alert_preferences?: Json
           auto_calling?: boolean
           auto_pay?: boolean
           avatar?: string | null
@@ -182,17 +161,11 @@ export type Database = {
           calls_made?: number
           created_at?: string
           free_quota?: number
-          has_active_sip?: boolean | null
           knowledge?: string | null
           niche?: string | null
           paid?: boolean
           plan?: string
           sip_trunk?: string | null
-          sip_trunk_host?: string | null
-          sip_trunk_password?: string | null
-          sip_trunk_port?: number | null
-          sip_trunk_uri?: string | null
-          sip_trunk_username?: string | null
           states?: string[]
           transfers?: number
           updated_at?: string
@@ -597,45 +570,6 @@ export type Database = {
           milestone_cents?: number
           notified_at?: string | null
           snapshot?: Json | null
-          status?: string
-        }
-        Relationships: []
-      }
-      sip_needed_waitlist: {
-        Row: {
-          agency_name: string
-          contact_name: string | null
-          created_at: string
-          current_telephony_provider: string | null
-          desired_lines: number
-          email: string
-          id: string
-          notes: string | null
-          phone: string
-          status: string
-        }
-        Insert: {
-          agency_name: string
-          contact_name?: string | null
-          created_at?: string
-          current_telephony_provider?: string | null
-          desired_lines?: number
-          email: string
-          id?: string
-          notes?: string | null
-          phone: string
-          status?: string
-        }
-        Update: {
-          agency_name?: string
-          contact_name?: string | null
-          created_at?: string
-          current_telephony_provider?: string | null
-          desired_lines?: number
-          email?: string
-          id?: string
-          notes?: string | null
-          phone?: string
           status?: string
         }
         Relationships: []
