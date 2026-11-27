@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { ArrowRight, Clock, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { requireUser } from "@/lib/auth-guard";
-import { notifySetupPaymentSubmitted } from "@/lib/platform.functions";
+import { getAgencyAccessStatus, notifySetupPaymentSubmitted } from "@/lib/platform.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FOUNDER_BETA_PLAN } from "@/lib/beta-plan";
@@ -94,14 +94,18 @@ function PlansPage() {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return;
       setUserMeta({ id: u.user.id, email: u.user.email ?? "" });
-      const { data } = await supabase
-        .from("agency_profiles")
-        .select("paid")
-        .eq("user_id", u.user.id)
-        .maybeSingle();
-      if (data?.paid) {
-        void navigate({ to: "/agency/dashboard", replace: true });
-        return;
+      try {
+        const status = await getAgencyAccessStatus();
+        if (status.paid && status.approved) {
+          void navigate({ to: "/agency/dashboard", replace: true });
+          return;
+        }
+        if ((status.paid || status.pendingApproval) && !status.approved && payment !== "received") {
+          void navigate({ to: "/plans", search: { payment: "received" }, replace: true });
+          return;
+        }
+      } catch {
+        // Keep user on /plans checkout & provisioning flow if status lookup is unavailable
       }
       const { data: w } = await supabase
         .from("founder_waitlist")
@@ -110,7 +114,7 @@ function PlansPage() {
         .maybeSingle();
       if (w) setEntry(w);
     })();
-  }, [navigate]);
+  }, [navigate, payment]);
 
   const lemonSqueezyUrl = buildLemonSqueezyCheckoutUrl({
     checkoutBaseUrl: import.meta.env["VITE_LEMONSQUEEZY_CHECKOUT_URL"] as string | undefined,

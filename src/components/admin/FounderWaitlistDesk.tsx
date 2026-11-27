@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { adminApproveWaitlistAgency } from "@/lib/platform.functions";
 
 type Row = {
   id: string;
@@ -28,13 +29,13 @@ export function FounderWaitlistDesk() {
   useEffect(() => void load(), []);
 
   const activate = async (r: Row) => {
-    const { error } = await supabase.rpc("admin_activate_agency", { _user_id: r.user_id });
-    if (error) {
-      toast.error(error.message);
-      return;
+    try {
+      await adminApproveWaitlistAgency({ data: { agencyId: r.user_id } });
+      toast.success(`${r.agency_name} activated & approved for /agency/dashboard`);
+      void load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not approve agency.");
     }
-    toast.success(`${r.agency_name} activated`);
-    void load();
   };
 
   return (

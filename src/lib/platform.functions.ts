@@ -77,14 +77,120 @@ type AdminRpcContext = {
     ) => PromiseLike<{ data: boolean | null; error: unknown }>;
   };
   userId: string;
+  claims?: Record<string, unknown>;
 };
 
-async function assertAdmin(ctx: AdminRpcContext) {
+async function isVerifiedSuperAdmin(ctx: AdminRpcContext): Promise<boolean> {
+  if (ctx.claims) {
+    const email = typeof ctx.claims["email"] === "string" ? ctx.claims["email"] : "";
+    if (!isSuperAdminEmail(email)) return false;
+  }
   const { data, error } = await ctx.supabase.rpc("has_role", {
     _user_id: ctx.userId,
     _role: "admin",
   });
-  if (error || !data) throw new Error("Only the Super-Admin can do this.");
+  return !error && data === true;
+}
+
+async function assertAdmin(ctx: AdminRpcContext) {
+  if (!(await isVerifiedSuperAdmin(ctx))) {
+    throw new Error("Only the Super-Admin can do this.");
+  }
+}
+
+const AGENCY_APPROVAL_KEY_PREFIX = "niko_approved_agency:";
+
+async function markAgencyApproved(
+  supabaseAdmin: typeof import("@/integrations/supabase/client.server").supabaseAdmin,
+  agencyId: string,
+  approvedBy: string,
+) {
+  const nowIso = new Date().toISOString();
+  await supabaseAdmin.from("app_settings").upsert(
+    {
+      key: `${AGENCY_APPROVAL_KEY_PREFIX}${agencyId}`,
+      value: {
+        approved: true,
+        approved_at: nowIso,
+        approved_by: approvedBy,
+      },
+      updated_at: nowIso,
+    },
+    { onConflict: "key" },
+  );
+}
+
+async function resolveAgencyApprovalState(
+  supabaseAdmin: typeof import("@/integrations/supabase/client.server").supabaseAdmin,
+  userId: string,
+): Promise<{
+  paid: boolean;
+  approved: boolean;
+  pendingApproval: boolean;
+}> {
+  const [{ data: profile }, { data: approvalRow }, { data: paymentRows }, { data: waitlistRow }] =
+    await Promise.all([
+      supabaseAdmin.from("agency_profiles").select("paid").eq("user_id", userId).maybeSingle(),
+      supabaseAdmin
+        .from("app_settings")
+        .select("value")
+        .eq("key", `${AGENCY_APPROVAL_KEY_PREFIX}${userId}`)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("app_settings")
+        .select("value")
+        .like("key", `niko_pending_setup_payment_${userId}_%`)
+        .limit(20),
+      supabaseAdmin
+        .from("founder_waitlist")
+        .select("status")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+  const paid = Boolean(profile?.paid);
+  const explicitApproval =
+    Boolean(
+      approvalRow?.value &&
+        typeof approvalRow.value === "object" &&
+        !Array.isArray(approvalRow.value) &&
+        "approved" in approvalRow.value &&
+        approvalRow.value.approved === true,
+    );
+
+  const paymentRecords = (paymentRows ?? []).flatMap((row) => {
+    const parsed = pendingSetupPaymentSchema.safeParse(row.value);
+    return parsed.success ? [parsed.data] : [];
+  });
+  const approvedPaymentRecord = paymentRecords.some((p) => p.status === "approved");
+  const hasPendingPaymentRecord = paymentRecords.some((p) => p.status === "pending_approval");
+  const waitlistActivated = waitlistRow?.status === "activated";
+
+  const approved = paid && (explicitApproval || approvedPaymentRecord || waitlistActivated);
+  const pendingApproval = !approved && (paid || hasPendingPaymentRecord);
+  return { paid, approved, pendingApproval };
+}
+
+async function assertAgencyWorkspaceApproved(
+  supabaseAdmin: typeof import("@/integrations/supabase/client.server").supabaseAdmin,
+  ctx: AdminRpcContext,
+  targetAgencyId: string,
+) {
+  if (targetAgencyId !== ctx.userId) {
+    await assertAdmin(ctx);
+    return;
+  }
+  if (await isVerifiedSuperAdmin(ctx)) return;
+  const state = await resolveAgencyApprovalState(supabaseAdmin, ctx.userId);
+  if (!state.paid || !state.approved) {
+    throw new Error(
+      state.paid
+        ? "Your $2,500 Enterprise Launch setup is awaiting Super-Admin provisioning approval."
+        : "Complete the $2,500 Enterprise Launch checkout and Super-Admin approval to access /agency/dashboard.",
+    );
+  }
 }
 
 const agencySupportTicketSchema = z.object({
@@ -226,6 +332,35 @@ const pendingSetupPaymentSchema = z.object({
   activation_email_status: z.string().optional(),
 });
 
+export const getAgencyAccessStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    if (await isVerifiedSuperAdmin(context)) {
+      return { paid: true, approved: true, pendingApproval: false, isAdmin: true };
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const status = await resolveAgencyApprovalState(supabaseAdmin, context.userId);
+    return { ...status, isAdmin: false };
+  });
+
+export const adminApproveWaitlistAgency = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ agencyId: z.string().uuid() }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.rpc("admin_activate_agency", {
+      _user_id: data.agencyId,
+    });
+    if (error) throw new Error(`Could not activate agency: ${error.message}`);
+    await markAgencyApproved(supabaseAdmin, data.agencyId, context.userId);
+    await supabaseAdmin
+      .from("founder_waitlist")
+      .update({ status: "activated" })
+      .eq("user_id", data.agencyId);
+    return { ok: true };
+  });
+
 export const adminListPendingSetupPayments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -294,6 +429,7 @@ export const adminApproveSetupPayment = createServerFn({ method: "POST" })
       .update({ value: approvedPayment, updated_at: new Date().toISOString() })
       .eq("key", data.key);
     if (updateError) throw new Error("Agency is live, but the approval record could not be updated.");
+    await markAgencyApproved(supabaseAdmin, payment.agency_id, context.userId);
 
     const activationEmail = [
       "Your dedicated isolated production Enterprise Tenant Node is now live.",
@@ -440,6 +576,10 @@ export const processFundsSettlement = createServerFn({ method: "POST" })
         .eq("user_id", data.agencyId);
     }
 
+    if (setupPaid) {
+      await markAgencyApproved(supabaseAdmin, data.agencyId, context.userId);
+    }
+
     if (!setupWasPaid && setupPaid) {
       const { buildOnboardingRetentionSequence } =
         await import("../../niko-brain/autopilot/retention");
@@ -515,9 +655,8 @@ export const recordCallOutcome = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const targetAgencyId = data.agencyId ?? context.userId;
-    if (targetAgencyId !== context.userId) await assertAdmin(context);
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertAgencyWorkspaceApproved(supabaseAdmin, context, targetAgencyId);
     const repo = await import("./niko-platform.server");
 
     const { data: profile } = await supabaseAdmin
@@ -978,9 +1117,8 @@ export const getAgencyDeckData = createServerFn({ method: "POST" })
   .validator(z.object({ agencyId: z.string().uuid().optional() }))
   .handler(async ({ data, context }) => {
     const targetAgencyId = data.agencyId ?? context.userId;
-    if (targetAgencyId !== context.userId) await assertAdmin(context);
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertAgencyWorkspaceApproved(supabaseAdmin, context, targetAgencyId);
     const repo = await import("./niko-platform.server");
 
     const { data: newlyQuarantined, error: quarantineError } = await supabaseAdmin
@@ -1089,8 +1227,8 @@ export const createPendingSettlementRequest = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const targetAgencyId = data.agencyId ?? context.userId;
-    if (targetAgencyId !== context.userId) await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertAgencyWorkspaceApproved(supabaseAdmin, context, targetAgencyId);
     const repo = await import("./niko-platform.server");
 
     const { data: profile } = await supabaseAdmin
@@ -1255,8 +1393,8 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
       throw new Error("Prior express written consent under TCPA must be confirmed.");
     }
     const targetAgencyId = data.agencyId ?? context.userId;
-    if (targetAgencyId !== context.userId) await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertAgencyWorkspaceApproved(supabaseAdmin, context, targetAgencyId);
     const repo = await import("./niko-platform.server");
 
     const [{ data: existingLeads }, { data: profile }] = await Promise.all([

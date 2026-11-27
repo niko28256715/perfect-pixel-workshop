@@ -1,5 +1,6 @@
 import { redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { getAgencyAccessStatus } from "./platform.functions";
 
 import { isSuperAdminEmail } from "./admin-identity";
 export { isSuperAdminEmail, SUPER_ADMIN_EMAIL, SUPER_ADMIN_EMAILS } from "./admin-identity";
@@ -40,7 +41,7 @@ export async function requireAdmin() {
   return user;
 }
 
-/** Agency workspace requires a valid Supabase session + settled $2,500 onboarding (paid === true). */
+/** Agency workspace requires a valid Supabase session + settled $2,500 onboarding (paid === true) + Super-Admin approval (approved === true). */
 export async function requireAgency() {
   const user = await requireUser("/agency/dashboard");
   if (isSuperAdminEmail(user.email)) {
@@ -51,13 +52,18 @@ export async function requireAgency() {
     if (isAdmin === true) return user;
   }
 
-  const { data } = await supabase
-    .from("agency_profiles")
-    .select("paid")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (data?.paid !== true) {
+  let status: Awaited<ReturnType<typeof getAgencyAccessStatus>>;
+  try {
+    status = await getAgencyAccessStatus();
+  } catch {
     throw redirect({ to: "/plans" });
+  }
+
+  if (status?.paid !== true) {
+    throw redirect({ to: "/plans" });
+  }
+  if (status?.approved !== true) {
+    throw redirect({ to: "/plans", search: { payment: "received" } });
   }
   return user;
 }
