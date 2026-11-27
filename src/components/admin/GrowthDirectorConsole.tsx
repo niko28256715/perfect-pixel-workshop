@@ -27,6 +27,10 @@ export function extractEmailCommand(message: string): string | null {
   return match?.[0]?.toLowerCase() ?? null;
 }
 
+function isEmailSendIntent(message: string): boolean {
+  return /^\s*(?:please\s+)?(?:send|email)\b/i.test(message) && /\bemail\b/i.test(message);
+}
+
 export function parseDiscoveryCommand(message: string): { query: string; limit: number } | null {
   const match = message.match(/^\s*(?:please\s+)?(?:find|discover|hunt|scrape)\b([\s\S]*)$/i);
   if (!match) return null;
@@ -94,7 +98,9 @@ export function GrowthDirectorConsole({
         </div>
         <div className="rounded-lg border border-border bg-background/60 px-3 py-2 text-muted-foreground">
           Escalation:{" "}
-          <span className="text-foreground">$2,500 &amp; Batches -&gt; Admin WhatsApp +94741520966</span>
+          <span className="text-foreground">
+            $2,500 &amp; Batches -&gt; Admin WhatsApp +94741520966 · Niko SIM +94759700966
+          </span>
         </div>
       </div>
 
@@ -106,11 +112,18 @@ export function GrowthDirectorConsole({
         inputPlaceholder="Command Growth Director (e.g. 'Find 25 Texas life agencies' or 'Send email to name@agency.com')..."
         onRespond={async (transcript) => {
           const recipient = extractEmailCommand(transcript);
-          if (recipient) {
-            const result = await sendGrowthDirectorEmail({ data: { recipient } });
-            return result.alertDelivered
-              ? `Sent via Gmail pool to ${recipient} — escalated to Master Brain.`
-              : `Sent via Gmail pool to ${recipient}, but WhatsApp escalation failed; notify the Super-Admin from the Outreach panel.`;
+          if (recipient || isEmailSendIntent(transcript)) {
+            if (!recipient) {
+              return "Email not sent: I couldn't identify a valid recipient address. Try “send email to name@agency.com.”";
+            }
+            try {
+              const result = await sendGrowthDirectorEmail({ data: { recipient } });
+              return result.alertDelivered
+                ? `Sent via Gmail pool to ${recipient} — escalated to Master Brain.`
+                : `Sent via Gmail pool to ${recipient}, but WhatsApp escalation failed; notify the Super-Admin from the Outreach panel.`;
+            } catch (error) {
+              return `Email not sent to ${recipient}: ${error instanceof Error ? error.message : "Gmail dispatch failed."}`;
+            }
           }
 
           const discovery = parseDiscoveryCommand(transcript);
@@ -122,6 +135,9 @@ export function GrowthDirectorConsole({
                 limit: discovery.limit,
               },
             });
+            if (!("summary" in result)) {
+              throw new Error("Prospect discovery did not return a completion summary.");
+            }
             return result.summary;
           }
 

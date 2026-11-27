@@ -58,17 +58,37 @@ export const sendGrowthDirectorEmail = createServerFn({ method: "POST" })
     const { data: inboxes, error: inboxError } = await supabaseAdmin
       .from("gmail_rotation_inboxes")
       .select("id,email,daily_limit,sent_today,count_date,status,smtp_status,bounce_rate,password_ciphertext")
-      .eq("status", "active")
-      .eq("smtp_status", "passed")
-      .lte("bounce_rate", 3)
-      .order("sent_today", { ascending: true });
-    if (inboxError) throw new Error("Could not load active, tested Gmail senders.");
+      .order("id", { ascending: true });
+    if (inboxError) throw new Error("Could not load saved Gmail accounts.");
+    const savedInboxes = inboxes ?? [];
+    const firstSavedInbox = savedInboxes[0];
+    if (!firstSavedInbox) {
+      throw new Error("No Gmail account is saved. Add an inbox in Gmail Rotation Pool before sending.");
+    }
+    if (firstSavedInbox.status !== "active") {
+      throw new Error(
+        `First saved Gmail account ${firstSavedInbox.email} is paused; unpause it in Gmail Rotation Pool before sending.`,
+      );
+    }
+    if (firstSavedInbox.smtp_status !== "passed" || firstSavedInbox.bounce_rate > 3) {
+      throw new Error(
+        `First saved Gmail account ${firstSavedInbox.email} must pass SMTP testing and have a bounce rate at or below 3% before sending.`,
+      );
+    }
+    if (!firstSavedInbox.password_ciphertext) {
+      throw new Error(
+        `First saved Gmail account ${firstSavedInbox.email} has no saved App Password. Update its credentials in Gmail Rotation Pool before sending.`,
+      );
+    }
 
     const today = new Date().toISOString().slice(0, 10);
     let reservation:
       | { id: string; email: string; password_ciphertext: string; reservedCount: number }
       | undefined;
-    for (const inbox of inboxes ?? []) {
+    for (const inbox of savedInboxes) {
+      if (inbox.status !== "active" || inbox.smtp_status !== "passed" || inbox.bounce_rate > 3) {
+        continue;
+      }
       if (!inbox.password_ciphertext) continue;
       const currentCount = inbox.count_date === today ? inbox.sent_today : 0;
       if (currentCount >= inbox.daily_limit) continue;

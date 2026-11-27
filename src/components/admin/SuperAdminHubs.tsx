@@ -13,6 +13,10 @@ import { toast } from "sonner";
 import { GrowthDirectorConsole } from "@/components/admin/GrowthDirectorConsole";
 import { GmailRotationPool } from "@/components/admin/GmailRotationPool";
 import { appendNikoChatMessage, readNikoChannelTurns } from "@/lib/chat-history";
+import {
+  buildSuperAdminWhatsAppReportUrl,
+  isSuperAdminWhatsAppReportRequest,
+} from "@/lib/admin-whatsapp-report";
 import { NotificationChannelsSelector } from "@/components/common/NotificationChannelsSelector";
 import {
   deepSanitizeUtf8,
@@ -1179,6 +1183,19 @@ export function MasterAgentCommandConsole({
                     {m.role === "user" ? "You:" : "Niko Brain:"}
                   </span>
                   <span>{m.content}</span>
+                  {m.role === "assistant" &&
+                    idx > 0 &&
+                    messages[idx - 1]?.role === "user" &&
+                    isSuperAdminWhatsAppReportRequest(messages[idx - 1]?.content ?? "") && (
+                      <a
+                        href={buildSuperAdminWhatsAppReportUrl(m.content)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-2 inline-flex min-h-8 items-center rounded-md border border-[#444444] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#050505] hover:bg-neutral-200"
+                      >
+                        [Open WhatsApp +94741520966 &amp; Send]
+                      </a>
+                    )}
                 </div>
               ))}
               {visorState === "listening" && (

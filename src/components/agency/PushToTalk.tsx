@@ -213,6 +213,19 @@ export function PushToTalk({
       }
       playReply(reply);
     } catch (e) {
+      const statusReply = `${agentName} status: ${
+        e instanceof Error ? e.message : "The request could not be completed."
+      }`;
+      setHistory((h) => [...h, { role: "assistant", content: statusReply }]);
+      try {
+        appendNikoChatMessage(channel, "assistant", statusReply);
+      } catch (historyError) {
+        toast.error(
+          historyError instanceof Error
+            ? historyError.message
+            : "Could not save the request status reply.",
+        );
+      }
       setState("idle");
       setTypedQuery(trimmed);
       toast.error(e instanceof Error ? e.message : `${agentName} couldn't answer right now.`);

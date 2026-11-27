@@ -8,6 +8,10 @@ import {
   emailSuppressionKey,
   verifyEmailUnsubscribeToken,
 } from "@/lib/gmail-smtp.server";
+import {
+  buildSuperAdminWhatsAppReportUrl,
+  isSuperAdminWhatsAppReportRequest,
+} from "@/lib/admin-whatsapp-report";
 
 describe("Growth Director command parsing", () => {
   it("normalizes voice-transcribed email addresses before sending", () => {
@@ -30,6 +34,19 @@ describe("Growth Director command parsing", () => {
       limit: 25,
     });
     expect(parseDiscoveryCommand("What is the outreach status?")).toBeNull();
+  });
+});
+
+describe("Super-Admin WhatsApp report action", () => {
+  it("recognizes report requests for the admin number and creates a prefilled wa.me link", () => {
+    expect(
+      isSuperAdminWhatsAppReportRequest("Send a WhatsApp report to +94 741 520 966"),
+    ).toBe(true);
+    expect(isSuperAdminWhatsAppReportRequest("Send an email report to +94741520966")).toBe(false);
+
+    const url = new URL(buildSuperAdminWhatsAppReportUrl("Fleet report: 12 transfers"));
+    expect(url.origin + url.pathname).toBe("https://wa.me/94741520966");
+    expect(url.searchParams.get("text")).toBe("Fleet report: 12 transfers");
   });
 });
 

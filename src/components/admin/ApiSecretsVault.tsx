@@ -165,6 +165,17 @@ function initialField(value: string): FieldState {
   };
 }
 
+function getPhoneSecretValue(key: AdminSecretKey): string {
+  const savedValue = getAdminSecret(key) ?? "";
+  if (key === "SUPER_ADMIN_WHATSAPP") {
+    return !savedValue || savedValue === "+94759700966" ? "+94741520966" : savedValue;
+  }
+  if (key === "NIKO_DEDICATED_PHONE") {
+    return !savedValue || savedValue === "+94741520966" ? "+94759700966" : savedValue;
+  }
+  return savedValue;
+}
+
 async function testGeminiBrainChain(apiKey: string): Promise<string> {
   const chain = [
     "gemini-3-flash-preview",
@@ -384,7 +395,13 @@ export function ApiSecretsVault() {
   const [hydrating, setHydrating] = useState(true);
   const [fields, setFields] = useState<Record<AdminSecretKey, FieldState>>(() => {
     const init = {} as Record<AdminSecretKey, FieldState>;
-    for (const f of FIELDS) init[f.key] = initialField(getAdminSecret(f.key) || "");
+    for (const f of FIELDS) {
+      init[f.key] = initialField(
+        f.key === "SUPER_ADMIN_WHATSAPP" || f.key === "NIKO_DEDICATED_PHONE"
+          ? getPhoneSecretValue(f.key)
+          : getAdminSecret(f.key) || "",
+      );
+    }
     return init;
   });
 
@@ -398,7 +415,13 @@ export function ApiSecretsVault() {
           for (const f of FIELDS) {
             const current = next[f.key] ?? initialField("");
             if (!current.dirty) {
-              next[f.key] = { ...current, value: getAdminSecret(f.key) || "" };
+              next[f.key] = {
+                ...current,
+                value:
+                  f.key === "SUPER_ADMIN_WHATSAPP" || f.key === "NIKO_DEDICATED_PHONE"
+                    ? getPhoneSecretValue(f.key)
+                    : getAdminSecret(f.key) || "",
+              };
             }
           }
           return next;

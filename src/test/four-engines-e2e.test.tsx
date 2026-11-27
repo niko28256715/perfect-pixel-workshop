@@ -10,7 +10,9 @@ import {
   NIKO_VOICE,
   NIKO_PROFILE_VOICES,
   openAiVoiceForProfile,
+  pickProfileBrowserVoice,
   speakNikoVoice,
+  type SpeechVoiceId,
   VOICES,
 } from "@/lib/voices";
 import { ELEVENLABS_VOICES, GEMINI_VOICES, OPENAI_VOICES } from "@/lib/tts.functions";
@@ -179,6 +181,42 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
     const onEnd = vi.fn();
     speakNikoVoice("Niko Master Baritone", "admin_master", onEnd);
     expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it("selects distinct available browser voices for all nine profiles", () => {
+    const originalSpeechSynthesis = window.speechSynthesis;
+    const browserVoices = Array.from({ length: 9 }, (_, index) => ({
+      name: `English Voice ${index}`,
+      lang: "en-US",
+      voiceURI: `english-${index}`,
+      default: index === 0,
+      localService: true,
+    })) as SpeechSynthesisVoice[];
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: { getVoices: () => browserVoices },
+    });
+
+    try {
+      const profiles: SpeechVoiceId[] = [
+        "niko",
+        "growth_director",
+        "closer",
+        "assistant",
+        "ava",
+        "james",
+        "sophia",
+        "marcus",
+        "elena",
+      ];
+      const selected = profiles.map((id) => pickProfileBrowserVoice(id));
+      expect(new Set(selected.map((voice) => voice?.voiceURI)).size).toBe(9);
+    } finally {
+      Object.defineProperty(window, "speechSynthesis", {
+        configurable: true,
+        value: originalSpeechSynthesis,
+      });
+    }
   });
 
   it("Engine 1: routes invokeNikoBrain multi-turn calls to Vault keys and throws explicit error when all configured providers fail", async () => {

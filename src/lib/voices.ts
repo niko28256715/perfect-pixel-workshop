@@ -351,35 +351,13 @@ export function pickBestVoice(
   return all[offset % all.length] ?? all[0] ?? null;
 }
 
-const AGENT_BROWSER_VOICE_NAMES: Partial<Record<SpeechVoiceId, string>> = {
-  niko: "google uk english male",
-  growth_director: "microsoft guy online",
-  closer: "microsoft ryan online",
-  assistant: "microsoft sonia online",
-  ava: "microsoft ava online",
-  james: "microsoft davis online",
-  sophia: "microsoft aria online",
-  marcus: "microsoft eric online",
-  elena: "microsoft jenny online",
-};
-
-function pickProfileBrowserVoice(
-  id: SpeechVoiceId,
-  gender: "male" | "female",
-  language: string,
-): SpeechSynthesisVoice | null {
+export function pickProfileBrowserVoice(id: SpeechVoiceId): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !window.speechSynthesis) return null;
-  const voices = window.speechSynthesis.getVoices();
-  const preferred = AGENT_BROWSER_VOICE_NAMES[id];
-  if (preferred) {
-    const match = voices.find(
-      (voice) =>
-        voice.lang.toLowerCase().startsWith(language.toLowerCase()) &&
-        voice.name.toLowerCase().includes(preferred),
-    );
-    if (match) return match;
-  }
-  return pickBestVoice(gender, browserVoiceOffset(id), language);
+  const allVoices = window.speechSynthesis.getVoices();
+  const englishVoices = allVoices.filter((voice) => voice.lang.toLowerCase().startsWith("en"));
+  const voicePool = englishVoices.length > 0 ? englishVoices : allVoices;
+  if (voicePool.length === 0) return null;
+  return voicePool[browserVoiceOffset(id) % voicePool.length] ?? voicePool[0] ?? null;
 }
 
 /**
@@ -748,7 +726,6 @@ function startBrowserSpeechSegments(
                     : STUDIO_VOICES[id as SubAgentPersonalityId] ||
                       VOICES[id as VoiceId] ||
                       BRAIN_VOICE;
-  const gender = persona.gender;
   const segments = splitIntoBreathingSegments(text);
   let idx = 0;
 
@@ -765,11 +742,7 @@ function startBrowserSpeechSegments(
       return;
     }
     const utter = new SpeechSynthesisUtterance(seg.text);
-    const selectedVoice = pickProfileBrowserVoice(
-      id,
-      gender,
-      id === "hermes" || id === "niko" ? "en-GB" : "en",
-    );
+    const selectedVoice = pickProfileBrowserVoice(id);
     if (selectedVoice) utter.voice = selectedVoice;
     utter.pitch = persona.pitch;
     utter.rate = persona.rate;
@@ -1088,7 +1061,7 @@ export function speakMasterBaritoneSynthesis(text: string): Promise<void> {
   const playbackId = ++currentPlaybackId;
   return new Promise((resolve, reject) => {
     const utter = new SpeechSynthesisUtterance(cleaned);
-    const baritoneVoice = pickProfileBrowserVoice("niko", "male", "en");
+    const baritoneVoice = pickProfileBrowserVoice("niko");
     if (baritoneVoice) utter.voice = baritoneVoice;
     utter.lang = "en-US";
     utter.pitch = NIKO_VOICE.pitch;
