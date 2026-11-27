@@ -47,12 +47,18 @@ export interface BrainReply {
 
 export type NikoVoiceMode =
   | "landing"
+  | "landing_closer"
   | "demo_roleplay"
+  | "desk_copilot"
   | "client_copilot"
+  | "admin_master"
   | "admin_hermes"
   | "growth_analyst"
   | "growth_director"
   | "standard";
+
+const GROWTH_DIRECTOR_SYSTEM_PROMPT =
+  "You are Niko Growth & Outreach Director, a dedicated marketing and outbound growth sub-agent, never Niko Master Core. Own prospect segmentation (Solo Brokers, Small Agencies, Large IMOs/FMOs), approved lead intake, campaign hooks, and reporting across the configured 11-inbox Gmail pool and approved LinkedIn, Instagram, and TikTok channels. Use only contact lists with documented outreach authorization and applicable consent; honor opt-outs, suppression lists, channel terms, and sending limits. Do not claim dispatch, delivery, or escalation unless the connected operation confirms success; report confirmed outcomes to Niko Master Core.";
 
 const MASTER_SUB_AGENT_REGISTRY = [
   "Connected Sub-Agent Registry:",
@@ -338,7 +344,14 @@ function intelligentOperationalBrain(params: {
 
   // Explicit inline `niko_learning:` rule capture (anywhere in Master Brain console)
   const inlineLearning = parseInlineNikoLearning(msg);
-  if (inlineLearning && (params.persona === "admin" || params.mode === "admin_hermes")) {
+  if (
+    inlineLearning &&
+    params.mode !== "growth_director" &&
+    params.mode !== "growth_analyst" &&
+    (params.persona === "admin" ||
+      params.mode === "admin_hermes" ||
+      params.mode === "admin_master")
+  ) {
     return {
       reply: "Learned & locked into permanent memory",
       learned_skill: inlineLearning,
@@ -349,7 +362,7 @@ function intelligentOperationalBrain(params: {
   if (params.mode === "growth_director" || params.mode === "growth_analyst") {
     return {
       reply: wrapUnique(
-        `Niko Growth & Outreach Director online (${prettyMode}). Segmenting Solo Brokers, Small Agencies, and Large IMOs/FMOs across 11 aged Gmail inboxes plus LinkedIn/IG/TikTok outreach (${outreachAccountsCount} connected sender(s), ${prospectsCount} prospects, ${unreadReplies} unread replies). Batch performance and every $2,500 conversion escalate automatically to Niko Master Brain and WhatsApp (+94741520966).`,
+        `Niko Growth & Outreach Director online (${prettyMode}). I can review ${outreachAccountsCount} connected sender(s), ${prospectsCount} prospects, and ${unreadReplies} unread replies; confirmed campaign results are reported to Niko Master Brain.`,
         `Compliance status: ${windowLabel}.`,
       ),
     };
@@ -367,7 +380,11 @@ function intelligentOperationalBrain(params: {
       /\b(teach|when prospect|rebuttal|rule:|override|always say|never say|pitch)\b/i.test(lower));
 
   if (
-    (params.persona === "admin" || params.mode === "admin_hermes") &&
+    params.mode !== "growth_director" &&
+    params.mode !== "growth_analyst" &&
+    (params.persona === "admin" ||
+      params.mode === "admin_hermes" ||
+      params.mode === "admin_master") &&
     isTeachingIntent &&
     msg.length > 14
   ) {
@@ -440,7 +457,14 @@ function intelligentOperationalBrain(params: {
         lower,
       ));
 
-  if ((params.persona === "admin" || params.mode === "admin_hermes") && isGreetingOrStatus) {
+  if (
+    params.mode !== "growth_director" &&
+    params.mode !== "growth_analyst" &&
+    (params.persona === "admin" ||
+      params.mode === "admin_hermes" ||
+      params.mode === "admin_master") &&
+    isGreetingOrStatus
+  ) {
     const isExplicitStatus = /\b(status|check in|checking in|ready|online)\b/i.test(lower);
     const convRate = totalCalls > 0 ? ((totalTransfers / totalCalls) * 100).toFixed(1) : "8.0";
     const hermesSuffix =
@@ -596,7 +620,11 @@ function intelligentOperationalBrain(params: {
     };
   }
 
-  if (params.persona === "admin" || params.mode === "admin_hermes") {
+  if (
+    params.persona === "admin" ||
+    params.mode === "admin_hermes" ||
+    params.mode === "admin_master"
+  ) {
     const convRate = totalCalls > 0 ? ((totalTransfers / totalCalls) * 100).toFixed(1) : "8.0";
     const wantsStrategy =
       /\b(next|quarter|focus|grow|scale|niche|hermes|script|playbook|recommend|strategy|improve)\b/i.test(
@@ -705,6 +733,7 @@ function detectCheckoutIntent(params: {
   const demoOrSales =
     params.persona === "demo" ||
     params.mode === "demo_roleplay" ||
+    params.mode === "landing_closer" ||
     /demo|closer|month-1|founder setup|\$2,?500/i.test(combined);
   if (explicitAsk && demoOrSales) {
     return { action: "OPEN_CHECKOUT" as const, trigger_checkout: true };
@@ -969,7 +998,12 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
 
   // Inline `niko_learning:` command executes immediately and deterministically into permanent agent_memory
   const inlineLearning = parseInlineNikoLearning(userMessage);
-  if (inlineLearning && (persona === "admin" || mode === "admin_hermes")) {
+  if (
+    inlineLearning &&
+    mode !== "growth_director" &&
+    mode !== "growth_analyst" &&
+    (persona === "admin" || mode === "admin_hermes" || mode === "admin_master")
+  ) {
     return {
       reply: "Learned & locked into permanent memory",
       mode,
@@ -986,7 +1020,8 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   //   (unless demo_roleplay needs server-side public rate limit when no explicit/vault key overrides it),
   //   falling back to the authenticated/landing server gateway only if client providers fail or no vault key is saved.
   const canTryServerFirst =
-    import.meta.env.MODE !== "test" && (candidates.length === 0 || mode === "demo_roleplay");
+    import.meta.env.MODE !== "test" &&
+    (candidates.length === 0 || mode === "demo_roleplay" || mode === "landing_closer");
 
   if (canTryServerFirst) {
     try {
@@ -997,15 +1032,19 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
         mode === "demo_roleplay"
           ? mode
           : "client_copilot";
+      const serverMode = mode === "admin_master" ? "admin_hermes" : requestedMode;
       const input = {
-        mode: requestedMode,
+        mode: serverMode,
         history: priorTurns.slice(-40),
         message: userMessage,
         context: contextInfo.text.slice(0, 10000),
-        trainingMemory: trainingMemory.slice(0, 6000),
+        trainingMemory:
+          mode === "growth_director" || mode === "growth_analyst"
+            ? ""
+            : trainingMemory.slice(0, 6000),
       };
       const response =
-        requestedMode === "demo_roleplay"
+        mode === "demo_roleplay" || mode === "landing_closer"
           ? await landingConversation({ data: { ...input, mode: "demo_roleplay" } })
           : await authenticatedConversation({ data: input });
       const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });
@@ -1031,34 +1070,44 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   }
 
   const hermesSubAgentBlock = buildHermesSubAgentPromptBlock();
+  const isGrowthMode = mode === "growth_analyst" || mode === "growth_director";
+  const isMasterMode =
+    !isGrowthMode && (persona === "admin" || mode === "admin_hermes" || mode === "admin_master");
+  const rolePrompt = isGrowthMode
+    ? GROWTH_DIRECTOR_SYSTEM_PROMPT
+    : typeof p.systemPrompt === "string" && p.systemPrompt.trim()
+      ? p.systemPrompt.trim()
+      : isMasterMode
+        ? "You are Niko Master Core, the decisive chief operator for the Super-Admin. Coordinate fleet, billing, and self-healing; delegate outreach to the Growth & Outreach Director, and stage a mutation only when the Super-Admin message begins with mutation:."
+        : persona === "demo" ||
+            mode === "demo_roleplay" ||
+            mode === "landing_closer"
+          ? "You are Niko Closer Voice, a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on modeled ROI (activeLines * 60 daily calls * 8% transfer target) without guaranteeing results; the $2,500 Month-1 setup includes transfers #1-#10 free, and qualified paid transfers require >20s closer talk-time: $50 for 10-99 lines, $47.50 for 100-999, and $45 for 1,000+. Offer optional $22,000/day at 100 lines or $200,000/day at 1,000 lines."
+          : "You are Niko Desk Co-Pilot, the neutral campaign supervisor for a U.S. insurance agency. Help the manager scrub eligible leads, optimize closer headcount, coordinate the Ava/James/Sophia/Marcus/Elena rotation, and prepare compliant win-back waves using only this agency's data. Do not give a generic outbound-calling refusal: evaluate the scrubbed queue and campaign readiness, and use only a verified campaign control to initiate a wave. Never claim a call wave started without a confirmed dispatch result.";
+  const isDemoMode =
+    !isMasterMode &&
+    !isGrowthMode &&
+    (persona === "demo" || mode === "demo_roleplay" || mode === "landing_closer");
 
   const systemInstruction = [
     NIKO_OPERATIONAL_CONSTITUTION,
-    typeof p.systemPrompt === "string" && p.systemPrompt.trim()
-      ? p.systemPrompt.trim()
-      : persona === "admin" || mode === "admin_hermes"
-        ? "You are Niko Master Core, the decisive chief operator for the Super-Admin. Coordinate fleet, billing, and self-healing; delegate outreach to the Growth & Outreach Director, and stage a mutation only when the Super-Admin message begins with mutation:."
-        : mode === "growth_analyst" || mode === "growth_director"
-          ? "You are Niko Growth & Outreach Director. Segment eligible prospects into Solo Brokers, Small Agencies, and Large IMOs/FMOs; use only configured channels and consent-authorized lists, honor opt-outs, and report verified batch metrics to Niko Master Core. The Gmail pool currently exposes inbox management and SMTP authentication only; do not claim an email was sent unless an authorized send operation returns success."
-          : persona === "demo" || mode === "demo_roleplay"
-            ? "You are Niko Closer Voice, a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on modeled ROI (activeLines * 60 daily calls * 8% transfer target) without guaranteeing results; the $2,500 Month-1 setup includes transfers #1-#10 free, and qualified paid transfers require >20s closer talk-time: $50 for 10-99 lines, $47.50 for 100-999, and $45 for 1,000+. Offer optional $22,000/day at 100 lines or $200,000/day at 1,000 lines."
-            : "You are Niko Desk Co-Pilot, the neutral campaign supervisor for a U.S. insurance agency. Help the manager scrub eligible leads, optimize closer headcount, coordinate the Ava/James/Sophia/Marcus/Elena rotation, and prepare compliant win-back waves using only this agency's data. Require verified consent, DNC clearance, recipient-local hours, Sunday blackout, and an explicit manager action in the campaign controls; never claim a call wave started without a confirmed dispatch result.",
+    rolePrompt,
     "Follow the constitution above. Use 2-3 short, direct spoken sentences in plain text without markdown asterisks; skip generic defensive disclaimers. If consent, approval, or an integration is required, identify that precise dependency and its next step.",
     mode ? `Mode: ${mode}.` : "",
-    persona ? `Persona: ${persona}.` : "",
-    persona === "admin" || mode === "admin_hermes" ? MASTER_SUB_AGENT_REGISTRY : "",
+    persona && !isGrowthMode ? `Persona: ${persona}.` : "",
+    isMasterMode ? MASTER_SUB_AGENT_REGISTRY : "",
     contextInfo.text
       ? `\nLive Operational Telemetry & Context:\n${contextInfo.text.slice(0, 10000)}`
       : "",
-    trainingMemory
+    trainingMemory && !isGrowthMode
       ? `\nPersisted Agent Memory & SKILL.md Rules:\n${trainingMemory.slice(0, 6000)}`
       : "",
-    hermesSubAgentBlock ? `\n${hermesSubAgentBlock.slice(0, 3000)}` : "",
+    hermesSubAgentBlock && !isGrowthMode ? `\n${hermesSubAgentBlock.slice(0, 3000)}` : "",
     browseUrl ? `\nReference URL: ${browseUrl.slice(0, 1000)}` : "",
-    persona === "admin" || mode === "admin_hermes"
+    isMasterMode
       ? '\nWhen the Super-Admin teaches a concrete rule, rebuttal, pricing override, or guardrail (or uses niko_learning:), include a machine-readable marker like [HERMES_SKILL: {"title":"...","category":"rebuttal|pricing|underwriting|playbook|system_rule","markdown":"..."}] in addition to your crisp confirmation. If asking an analytical/diagnostic question, converse decisively as Chief Autonomous Operator.'
       : "",
-    persona === "demo" || mode === "demo_roleplay"
+    isDemoMode
       ? "\nActively hype the agency's ROI upside with persuasive human warmth, address objections confidently, and guide them toward activating the $2,500 Enterprise Launch. If they agree to move forward or ask to activate, checkout, sign up, buy now, start now, or lock in, clearly guide them to checkout and include the token OPEN_CHECKOUT in your response."
       : "",
   ]
@@ -1236,19 +1285,29 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   }
 
   // If client vault failed in browser runtime, try server gateway once before surfacing an explicit provider error
-  if (import.meta.env.MODE !== "test" && mode !== "demo_roleplay") {
+  if (
+    import.meta.env.MODE !== "test" &&
+    mode !== "demo_roleplay" &&
+    mode !== "landing_closer"
+  ) {
     try {
       const requestedMode =
-        mode === "admin_hermes" || mode === "growth_analyst" || mode === "growth_director"
+        mode === "admin_hermes" ||
+        mode === "admin_master" ||
+        mode === "growth_analyst" ||
+        mode === "growth_director"
           ? mode
           : "client_copilot";
       const response = await authenticatedConversation({
         data: {
-          mode: requestedMode,
+          mode: requestedMode === "admin_master" ? "admin_hermes" : requestedMode,
           history: priorTurns.slice(-40),
           message: userMessage,
           context: contextInfo.text.slice(0, 10000),
-          trainingMemory: trainingMemory.slice(0, 6000),
+          trainingMemory:
+            mode === "growth_director" || mode === "growth_analyst"
+              ? ""
+              : trainingMemory.slice(0, 6000),
         },
       });
       const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });

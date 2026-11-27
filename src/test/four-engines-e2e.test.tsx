@@ -7,6 +7,7 @@ import {
   getClientNeuralTtsKey,
   NIKO_PROFILE_VOICES,
   openAiVoiceForProfile,
+  speakNikoVoice,
   VOICES,
 } from "@/lib/voices";
 import { ELEVENLABS_VOICES, GEMINI_VOICES, OPENAI_VOICES } from "@/lib/tts.functions";
@@ -79,7 +80,7 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
     vi.restoreAllMocks();
   });
 
-  it("Engine 1: enforces strict 4-tier voice isolation and ElevenLabs TTS priority from Vault", () => {
+  it("Engine 1: enforces unique agent voice routing and ElevenLabs TTS priority from Vault", () => {
     saveAdminSecretField("OPENAI_API_KEY", "sk-test-openai-vault");
     saveAdminSecretField("ELEVENLABS_API_KEY", "el-test-eleven-vault");
 
@@ -90,22 +91,27 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
 
     // Strict voice profile routing + Senior Closer 1.01 client calling cadence
     expect(NIKO_PROFILE_VOICES.admin_hermes).toBe("niko");
-    expect(NIKO_PROFILE_VOICES.growth_analyst).toBe("hermes");
-    expect(NIKO_PROFILE_VOICES.growth_director).toBe("hermes");
-    expect(NIKO_PROFILE_VOICES.demo_roleplay).toBe("assistant");
+    expect(NIKO_PROFILE_VOICES.growth_analyst).toBe("growth_director");
+    expect(NIKO_PROFILE_VOICES.growth_director).toBe("growth_director");
+    expect(NIKO_PROFILE_VOICES.demo_roleplay).toBe("closer");
     expect(NIKO_PROFILE_VOICES.client_copilot).toBe("assistant");
-    expect(CLOSER_VOICE.rate).toBe(1.02);
-    expect(openAiVoiceForProfile("client_copilot")).toBe("nova");
+    expect(NIKO_PROFILE_VOICES.admin_master).toBe("niko");
+    expect(NIKO_PROFILE_VOICES.landing_closer).toBe("closer");
+    expect(NIKO_PROFILE_VOICES.desk_copilot).toBe("assistant");
+    expect(CLOSER_VOICE.rate).toBe(1.01);
+    expect(openAiVoiceForProfile("desk_copilot")).toBe("alloy");
     for (const voiceKey of ["ava", "james", "sophia", "marcus", "elena"] as const) {
-      expect(VOICES[voiceKey].rate).toBe(1.01);
+      expect(VOICES[voiceKey].rate).toBe(
+        { ava: 1.03, james: 1, sophia: 0.98, marcus: 1.02, elena: 0.99 }[voiceKey],
+      );
     }
 
-    // All ElevenLabs & OpenAI voice IDs across Admin, Sub-Agent, Closer, Co-Pilot, and 5 outbound agents are distinct
+    // All canonical agents have unique ElevenLabs and OpenAI voices.
     const profiles = [
-      "admin_hermes",
-      "growth_analyst",
-      "demo_roleplay",
-      "client_copilot",
+      "admin_master",
+      "growth_director",
+      "landing_closer",
+      "desk_copilot",
       "ava",
       "james",
       "sophia",
@@ -117,17 +123,42 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
     const openAiIds = profiles.map((p) => openAiVoiceForProfile(p));
     expect(new Set(elevenIds).size).toBe(profiles.length);
     expect(new Set(openAiIds).size).toBe(profiles.length);
-    expect(elevenLabsVoiceForProfile("growth_director")).not.toBe(
-      elevenLabsVoiceForProfile("admin_hermes"),
-    );
+    expect(elevenIds).toEqual([
+      "pNInz6obpgDQGcFmaJgB",
+      "TxGEqnHWrfWFTfGW9XjX",
+      "ErXwobaYiN019PkySvjV",
+      "21m00Tcm4TlvDq8ikWAM",
+      "EXAVITQu4vr4xnSDxMaL",
+      "N2lVS1w4EtoT3dr4eOWO",
+      "MF3mGyEYCl7XYWbV9V6O",
+      "IKne3meq5aSn9XLyUdCD",
+      "XB0fDUnXU5powFXDhCwa",
+    ]);
+    expect(openAiIds).toEqual([
+      "onyx",
+      "echo",
+      "fable",
+      "alloy",
+      "shimmer",
+      "verse",
+      "coral",
+      "ash",
+      "sage",
+    ]);
 
-    // Server TTS voice registry matches the exact 4-tier isolation
-    expect(ELEVENLABS_VOICES.niko).toBe(elevenLabsVoiceForProfile("admin_hermes"));
+    // Server TTS voice registry matches the same agent profiles.
+    expect(ELEVENLABS_VOICES.niko).toBe(elevenLabsVoiceForProfile("admin_master"));
     expect(ELEVENLABS_VOICES.hermes).toBe(elevenLabsVoiceForProfile("growth_analyst"));
-    expect(ELEVENLABS_VOICES.assistant).toBe(elevenLabsVoiceForProfile("client_copilot"));
-    expect(OPENAI_VOICES.niko).toBe(openAiVoiceForProfile("admin_hermes"));
+    expect(ELEVENLABS_VOICES.assistant).toBe(elevenLabsVoiceForProfile("desk_copilot"));
+    expect(OPENAI_VOICES.niko).toBe(openAiVoiceForProfile("admin_master"));
     expect(OPENAI_VOICES.hermes).toBe(openAiVoiceForProfile("growth_analyst"));
     expect(new Set(Object.values(GEMINI_VOICES)).size).toBe(Object.keys(GEMINI_VOICES).length);
+  });
+
+  it("blocks the reserved Niko Master voice outside /admin", () => {
+    const onEnd = vi.fn();
+    speakNikoVoice("Niko Master Baritone", "admin_master", onEnd);
+    expect(onEnd).toHaveBeenCalledOnce();
   });
 
   it("Engine 1: routes invokeNikoBrain multi-turn calls to Vault keys and throws explicit error when all configured providers fail", async () => {

@@ -21,11 +21,11 @@ async function assertAdmin(ctx: AdminRpcContext) {
 }
 
 export const OPENAI_VOICES: Record<string, string> = {
-  james: "ash",
-  sophia: "shimmer",
-  ava: "nova",
-  marcus: "sage",
-  elena: "coral",
+  james: "verse",
+  sophia: "coral",
+  ava: "shimmer",
+  marcus: "ash",
+  elena: "sage",
   assistant: "alloy",
   closer: "fable",
   niko: "onyx",
@@ -34,14 +34,14 @@ export const OPENAI_VOICES: Record<string, string> = {
 };
 
 export const ELEVENLABS_VOICES: Record<string, string> = {
-  james: "pNInz6obpgDQGcFmaJgB",
-  sophia: "EXAVITQu4vr4xnSDxMaL",
-  ava: "21m00Tcm4TlvDq8ikWAM",
-  marcus: "ODq5zmih8GrVes37Dizd",
-  elena: "MF3mGyEYCl7XYWbV9V6O",
-  assistant: "AZnzlk1XvdvUeBnXmlld",
-  closer: "onwK4e9ZLuTAKqWW03F9",
-  niko: "VR6AewLTigWG4xSOukaG",
+  james: "N2lVS1w4EtoT3dr4eOWO",
+  sophia: "MF3mGyEYCl7XYWbV9V6O",
+  ava: "EXAVITQu4vr4xnSDxMaL",
+  marcus: "IKne3meq5aSn9XLyUdCD",
+  elena: "XB0fDUnXU5powFXDhCwa",
+  assistant: "21m00Tcm4TlvDq8ikWAM",
+  closer: "ErXwobaYiN019PkySvjV",
+  niko: "pNInz6obpgDQGcFmaJgB",
   hermes: "TxGEqnHWrfWFTfGW9XjX",
   growth_director: "TxGEqnHWrfWFTfGW9XjX",
 };
@@ -60,12 +60,12 @@ const EASYVOICE_VOICES: Record<string, string> = {
 };
 
 const VOICE_SPEEDS: Record<string, number> = {
-  james: 1.02,
-  sophia: 1.02,
-  ava: 1.02,
+  james: 1,
+  sophia: 0.98,
+  ava: 1.03,
   marcus: 1.02,
-  elena: 1.02,
-  closer: 1.02,
+  elena: 0.99,
+  closer: 1.01,
   assistant: 1.0,
   niko: 0.94,
   hermes: 1.05,
@@ -259,7 +259,7 @@ export const generateNeuralVoice = createServerFn({ method: "POST" })
             }
           : provider === "openai"
             ? {
-                model: "tts-1",
+                  model: "gpt-4o-mini-tts",
                 voice: OPENAI_VOICES[voiceId] || OPENAI_VOICES["james"],
                 input: cleanText,
                 speed: targetSpeed,
@@ -268,7 +268,11 @@ export const generateNeuralVoice = createServerFn({ method: "POST" })
             : {
                 text: cleanText,
                 model_id: "eleven_multilingual_v2",
-                voice_settings: { stability: 0.52, similarity_boost: 0.82 },
+                voice_settings: {
+                  stability: 0.52,
+                  similarity_boost: 0.82,
+                  speed: targetSpeed,
+                },
               },
       ),
     });

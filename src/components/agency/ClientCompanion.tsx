@@ -85,7 +85,7 @@ export function ClientCompanion({
     try {
       const { reply } = await invokeNikoBrain({
         mode: "client_copilot",
-        context: `Agency: ${agencyName}. Active lines: ${activeLines}. Campaign status: ${campaignStatus}. Calls: ${calls}. Transfers: ${transfers}. Queued leads: ${queued ?? "unknown"}. Approved opener: ${script}. Help the manager review eligible lead diagnostics, campaign pacing, closer staffing, and the pre-transfer whisper process. Never treat missing consent or unverified DNC status as cleared.`,
+        context: `Agency: ${agencyName}. Active lines: ${activeLines}. Campaign status: ${campaignStatus}. Calls: ${calls}. Transfers: ${transfers}. Queued leads: ${queued ?? "unknown"}. Approved opener: ${script}. Help the manager review eligible lead diagnostics, campaign pacing, closer staffing, and the pre-transfer whisper process. When asked to launch, assess readiness and point to the campaign launch control; never treat missing consent or unverified DNC status as cleared, or claim a wave started without confirmation.`,
         messages: next.slice(-20).map((m) => ({ role: m.role, content: m.text })),
       });
       setMessages((current) => [...current, { role: "assistant", text: reply }]);

@@ -44,24 +44,32 @@ export interface AgencyWinbackOpenerParams {
   policyType?: string;
 }
 
+function isAdminMasterVoiceRoute(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.location.pathname.replace(/\/+$/, "") === "/admin";
+}
+
 export type SubAgentPersonalityId = "ava" | "james" | "sophia" | "marcus" | "elena";
 
 export type SpeechVoiceId =
   | VoiceId
   | "hermes"
   | "growth_director"
+  | "assistant"
   | "athena"
   | "niko"
   | "jarvis"
   | "closer"
   | "prospect"
   | "marcus"
-  | "elena"
-  | "assistant";
+  | "elena";
 export type NikoVoiceProfile =
+  | "admin_master"
   | "admin_hermes"
-  | "growth_analyst"
   | "growth_director"
+  | "growth_analyst"
+  | "landing_closer"
+  | "desk_copilot"
   | "client_copilot"
   | "demo_roleplay"
   | "prospect"
@@ -72,40 +80,40 @@ export const VOICES: Record<VoiceId, VoiceConfig> = {
     name: "Ava",
     role: "High-Energy Senior Closer · Warm Inflection · Term & Mortgage Protection",
     gender: "female",
-    pitch: 1.03,
-    rate: 1.01,
+    pitch: 1.08,
+    rate: 1.03,
     openers: [getAgencyWinbackOpener({ agentName: "Ava" })],
   },
   james: {
     name: "James",
     role: "Senior Underwriting Closer · Warm Authority · Universal Life & Policy Audit",
     gender: "male",
-    pitch: 0.96,
-    rate: 1.01,
+    pitch: 0.94,
+    rate: 1.0,
     openers: [getAgencyWinbackOpener({ agentName: "James" })],
   },
   sophia: {
     name: "Sophia",
     role: "Strategic Senior Closer · Empathetic Legacy Consultant · Whole Life & Burial",
     gender: "female",
-    pitch: 1.03,
-    rate: 1.01,
+    pitch: 1.02,
+    rate: 0.98,
     openers: [getAgencyWinbackOpener({ agentName: "Sophia" })],
   },
   marcus: {
     name: "Marcus",
     role: "Senior Advisor Closer · Confident, Warm & Institutional",
     gender: "male",
-    pitch: 0.97,
-    rate: 1.01,
+    pitch: 0.89,
+    rate: 1.02,
     openers: [getAgencyWinbackOpener({ agentName: "Marcus" })],
   },
   elena: {
     name: "Elena",
     role: "Empathetic Senior Closer · Warm, Persuasive & Reassuring",
     gender: "female",
-    pitch: 1.04,
-    rate: 1.01,
+    pitch: 1.05,
+    rate: 0.99,
     openers: [getAgencyWinbackOpener({ agentName: "Elena" })],
   },
 };
@@ -122,8 +130,8 @@ export const NIKO_VOICE: VoiceConfig = {
   name: "Niko Master Baritone",
   role: "Autonomous Operations Director · Composed Executive Cadence",
   gender: "male",
-  pitch: 0.98,
-  rate: 1.0,
+  pitch: 0.8,
+  rate: 0.94,
   openers: [
     "Niko online. Operations primed and all caller lines active. Ready for your directive.",
     "Good morning, Niko here. Trunks and compliance firewalls nominal. Ready to deploy directives.",
@@ -159,8 +167,8 @@ export const CLOSER_VOICE: VoiceConfig = {
   name: "Niko Closer Voice",
   role: "Persuasive Enterprise Consultative Closer",
   gender: "male",
-  pitch: 1.02,
-  rate: 1.02,
+  pitch: 0.95,
+  rate: 1.01,
   openers: [],
 };
 
@@ -168,11 +176,20 @@ export const GROWTH_DIRECTOR_VOICE: VoiceConfig = {
   name: "Niko Growth & Outreach Director",
   role: "Sharp Autonomous Growth & Segmentation Strategist",
   gender: "male",
-  pitch: 0.92,
+  pitch: 1.04,
   rate: 1.05,
   openers: [
     "Niko Growth Director online. Segmenting Solo Brokers, Small Agencies, and Large IMOs across our 11 Gmail inboxes and social outreach workers.",
   ],
+};
+
+export const DESK_COPILOT_VOICE: VoiceConfig = {
+  name: "Niko Desk Co-Pilot",
+  role: "Neutral Campaign Supervisor",
+  gender: "female",
+  pitch: 1,
+  rate: 1,
+  openers: ["Niko Desk Co-Pilot ready. I’m reviewing campaign readiness and closer coverage."],
 };
 
 export const PROSPECT_VOICE: VoiceConfig = {
@@ -332,6 +349,37 @@ export function pickBestVoice(
   }
 
   return all[offset % all.length] ?? all[0] ?? null;
+}
+
+const AGENT_BROWSER_VOICE_NAMES: Partial<Record<SpeechVoiceId, string>> = {
+  niko: "google uk english male",
+  growth_director: "microsoft guy online",
+  closer: "microsoft ryan online",
+  assistant: "microsoft sonia online",
+  ava: "microsoft ava online",
+  james: "microsoft davis online",
+  sophia: "microsoft aria online",
+  marcus: "microsoft eric online",
+  elena: "microsoft jenny online",
+};
+
+function pickProfileBrowserVoice(
+  id: SpeechVoiceId,
+  gender: "male" | "female",
+  language: string,
+): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !window.speechSynthesis) return null;
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = AGENT_BROWSER_VOICE_NAMES[id];
+  if (preferred) {
+    const match = voices.find(
+      (voice) =>
+        voice.lang.toLowerCase().startsWith(language.toLowerCase()) &&
+        voice.name.toLowerCase().includes(preferred),
+    );
+    if (match) return match;
+  }
+  return pickBestVoice(gender, browserVoiceOffset(id), language);
 }
 
 /**
@@ -543,6 +591,13 @@ export function stopSpeaking() {
  */
 export function speak(id: SpeechVoiceId, text: string, onEnd?: () => void) {
   if (typeof window === "undefined") return;
+  if (
+    (id === "niko" || id === "hermes" || id === "jarvis") &&
+    !isAdminMasterVoiceRoute()
+  ) {
+    onEnd?.();
+    return;
+  }
   unlockBrowserAudio();
 
   const cleaned = humanizeSpokenText(text);
@@ -684,13 +739,15 @@ function startBrowserSpeechSegments(
             ? HERMES_VOICE
             : id === "athena"
               ? ATHENA_VOICE
-              : id === "niko"
-                ? NIKO_VOICE
-                : id === "jarvis"
-                  ? JARVIS_VOICE
-                  : STUDIO_VOICES[id as SubAgentPersonalityId] ||
-                    VOICES[id as VoiceId] ||
-                    BRAIN_VOICE;
+              : id === "assistant"
+                ? DESK_COPILOT_VOICE
+                : id === "niko"
+                  ? NIKO_VOICE
+                  : id === "jarvis"
+                    ? JARVIS_VOICE
+                    : STUDIO_VOICES[id as SubAgentPersonalityId] ||
+                      VOICES[id as VoiceId] ||
+                      BRAIN_VOICE;
   const gender = persona.gender;
   const segments = splitIntoBreathingSegments(text);
   let idx = 0;
@@ -708,9 +765,9 @@ function startBrowserSpeechSegments(
       return;
     }
     const utter = new SpeechSynthesisUtterance(seg.text);
-    const selectedVoice = pickBestVoice(
+    const selectedVoice = pickProfileBrowserVoice(
+      id,
       gender,
-      0,
       id === "hermes" || id === "niko" ? "en-GB" : "en",
     );
     if (selectedVoice) utter.voice = selectedVoice;
@@ -750,12 +807,28 @@ function startBrowserSpeechSegments(
   speakNext();
 }
 
+function browserVoiceOffset(id: SpeechVoiceId): number {
+  if (id === "niko" || id === "hermes" || id === "jarvis") return 0;
+  if (id === "growth_director") return 1;
+  if (id === "closer") return 2;
+  if (id === "assistant" || id === "athena") return 3;
+  if (id === "ava") return 4;
+  if (id === "james") return 5;
+  if (id === "sophia") return 6;
+  if (id === "marcus") return 7;
+  if (id === "elena") return 8;
+  return 9;
+}
+
 export const NIKO_PROFILE_VOICES: Record<NikoVoiceProfile, SpeechVoiceId> = {
   admin_hermes: "niko",
-  growth_analyst: "hermes",
-  growth_director: "hermes",
+  admin_master: "niko",
+  growth_analyst: "growth_director",
+  growth_director: "growth_director",
+  landing_closer: "closer",
   client_copilot: "assistant",
-  demo_roleplay: "assistant",
+  desk_copilot: "assistant",
+  demo_roleplay: "closer",
   prospect: "prospect",
   ava: "ava",
   james: "james",
@@ -781,29 +854,42 @@ export function getClientNeuralTtsKey(): { provider: DirectTtsProvider; apiKey: 
 }
 
 export function openAiVoiceForProfile(profile: NikoVoiceProfile): string {
-  if (profile === "admin_hermes") return "onyx";
+  if (profile === "admin_master" || profile === "admin_hermes") return "onyx";
   if (profile === "growth_analyst" || profile === "growth_director") return "echo";
-  if (profile === "demo_roleplay") return "fable";
-  if (profile === "client_copilot") return "nova";
-  if (profile === "ava") return "alloy";
-  if (profile === "james") return "ash";
-  if (profile === "sophia") return "shimmer";
-  if (profile === "marcus") return "sage";
-  if (profile === "elena") return "coral";
-  return "alloy";
+  if (profile === "landing_closer" || profile === "demo_roleplay") return "fable";
+  if (profile === "desk_copilot" || profile === "client_copilot") return "alloy";
+  if (profile === "ava") return "shimmer";
+  if (profile === "james") return "verse";
+  if (profile === "sophia") return "coral";
+  if (profile === "marcus") return "ash";
+  if (profile === "elena") return "sage";
+  return "ballad";
 }
 
 export function elevenLabsVoiceForProfile(profile: NikoVoiceProfile): string {
-  if (profile === "admin_hermes") return "VR6AewLTigWG4xSOukaG"; // Tier 1: Niko Master Baritone (/admin Master Visor)
+  if (profile === "admin_master" || profile === "admin_hermes") return "pNInz6obpgDQGcFmaJgB";
   if (profile === "growth_analyst" || profile === "growth_director") return "TxGEqnHWrfWFTfGW9XjX"; // Tier 2: Growth & Outreach Director (/admin Outreach)
-  if (profile === "demo_roleplay") return "onwK4e9ZLuTAKqWW03F9"; // Tier 3: Niko Closer Voice (/ landing demo)
-  if (profile === "client_copilot") return "AZnzlk1XvdvUeBnXmlld"; // Tier 4a: Niko Desk Co-Pilot (/agency/dashboard)
-  if (profile === "ava") return "21m00Tcm4TlvDq8ikWAM"; // Tier 4b: Outbound win-back voices
-  if (profile === "james") return "pNInz6obpgDQGcFmaJgB";
-  if (profile === "sophia") return "EXAVITQu4vr4xnSDxMaL";
-  if (profile === "marcus") return "ODq5zmih8GrVes37Dizd";
-  if (profile === "elena") return "MF3mGyEYCl7XYWbV9V6O";
+  if (profile === "landing_closer" || profile === "demo_roleplay") return "ErXwobaYiN019PkySvjV";
+  if (profile === "desk_copilot" || profile === "client_copilot") return "21m00Tcm4TlvDq8ikWAM";
+  if (profile === "ava") return "EXAVITQu4vr4xnSDxMaL";
+  if (profile === "james") return "N2lVS1w4EtoT3dr4eOWO";
+  if (profile === "sophia") return "MF3mGyEYCl7XYWbV9V6O";
+  if (profile === "marcus") return "IKne3meq5aSn9XLyUdCD";
+  if (profile === "elena") return "XB0fDUnXU5powFXDhCwa";
   return "AZnzlk1XvdvUeBnXmlld";
+}
+
+export function openAiSpeedForProfile(profile: NikoVoiceProfile): number {
+  if (profile === "admin_master" || profile === "admin_hermes") return 0.94;
+  if (profile === "growth_analyst" || profile === "growth_director") return 1.05;
+  if (profile === "landing_closer" || profile === "demo_roleplay") return 1.01;
+  if (profile === "desk_copilot" || profile === "client_copilot") return 1;
+  if (profile === "ava") return 1.03;
+  if (profile === "james") return 1;
+  if (profile === "sophia") return 0.98;
+  if (profile === "marcus") return 1.02;
+  if (profile === "elena") return 0.99;
+  return 1;
 }
 
 async function tryClientNeuralTts(
@@ -829,6 +915,7 @@ async function tryClientNeuralTts(
           model: "gpt-4o-mini-tts",
           voice: openAiVoiceForProfile(profile),
           input: text.slice(0, 1200),
+          speed: openAiSpeedForProfile(profile),
           response_format: "mp3",
         }),
       });
@@ -847,6 +934,7 @@ async function tryClientNeuralTts(
           body: JSON.stringify({
             text: text.slice(0, 1200),
             model_id: "eleven_multilingual_v2",
+            voice_settings: { speed: openAiSpeedForProfile(profile) },
           }),
         },
       );
@@ -872,6 +960,13 @@ export function speakNikoVoice(text: string, profile: NikoVoiceProfile, onEnd?: 
     onEnd?.();
     return;
   }
+  if (
+    (profile === "admin_hermes" || profile === "admin_master") &&
+    !isAdminMasterVoiceRoute()
+  ) {
+    onEnd?.();
+    return;
+  }
   unlockBrowserAudio();
   stopSpeaking();
   const cleaned = humanizeSpokenText(text);
@@ -884,17 +979,17 @@ export function speakNikoVoice(text: string, profile: NikoVoiceProfile, onEnd?: 
   const playbackId = ++currentPlaybackId;
   const fallback = () => {
     if (playbackId !== currentPlaybackId) return;
-    if (profile === "admin_hermes") {
+    if (profile === "admin_hermes" || profile === "admin_master") {
       void speakMasterBaritoneSynthesis(cleaned)
         .then(onEnd)
         .catch(() => {
           fallbackBrowserSpeech("hermes", cleaned, onEnd);
         });
-    } else if (profile === "client_copilot") {
-      fallbackAssistantSpeech(cleaned, onEnd);
+    } else if (profile === "client_copilot" || profile === "desk_copilot") {
+      fallbackBrowserSpeech("assistant", cleaned, onEnd);
     } else if (profile === "growth_analyst" || profile === "growth_director") {
       fallbackBrowserSpeech("growth_director", cleaned, onEnd);
-    } else if (profile === "demo_roleplay") {
+    } else if (profile === "demo_roleplay" || profile === "landing_closer") {
       fallbackBrowserSpeech("closer", cleaned, onEnd);
     } else {
       fallbackBrowserSpeech(voiceId, cleaned, onEnd);
@@ -934,6 +1029,13 @@ export function fallbackBrowserSpeech(id: SpeechVoiceId, text: string, onEnd?: (
     if (onEnd) onEnd();
     return;
   }
+  if (
+    (id === "niko" || id === "hermes" || id === "jarvis") &&
+    !isAdminMasterVoiceRoute()
+  ) {
+    onEnd?.();
+    return;
+  }
   unlockBrowserAudio();
   stopSpeaking();
   const playbackId = ++currentPlaybackId;
@@ -947,48 +1049,7 @@ export function fallbackBrowserSpeech(id: SpeechVoiceId, text: string, onEnd?: (
 
 /** Browser fallback for neutral in-app assistant/client modes; prefers high-quality neural voices. */
 export function fallbackAssistantSpeech(text: string, onEnd?: () => void) {
-  if (typeof window === "undefined" || !window.speechSynthesis) {
-    onEnd?.();
-    return;
-  }
-  unlockBrowserAudio();
-  stopSpeaking();
-  const cleaned = humanizeSpokenText(text);
-  if (!cleaned) {
-    onEnd?.();
-    return;
-  }
-  const playbackId = ++currentPlaybackId;
-  const voices = window.speechSynthesis.getVoices();
-  const findVoice = (name: string) =>
-    voices.find((v) => v.name.toLowerCase().includes(name.toLowerCase())) ?? null;
-  const preferred =
-    findVoice("Google UK English Male") ||
-    findVoice("Microsoft Andrew Online") ||
-    findVoice("Microsoft Andrew") ||
-    pickBestVoice("male", 0, "en");
-  const utterance = new SpeechSynthesisUtterance(cleaned);
-  if (preferred) {
-    utterance.voice = preferred;
-    utterance.lang = preferred.lang || "en-US";
-  } else {
-    utterance.lang = "en-US";
-  }
-  utterance.pitch = 1;
-  utterance.rate = 0.98;
-  utterance.onend = () => {
-    window._activeUtterances?.delete(utterance);
-    if (playbackId === currentPlaybackId) onEnd?.();
-  };
-  utterance.onerror = (event) => {
-    window._activeUtterances?.delete(utterance);
-    if (playbackId !== currentPlaybackId) return;
-    if (event.error === "canceled" || event.error === "interrupted") return;
-    onEnd?.();
-  };
-  activeUtterance = utterance;
-  window._activeUtterances?.add(utterance);
-  scheduleSpeechUtterance(utterance, playbackId);
+  fallbackBrowserSpeech("assistant", text, onEnd);
 }
 /**
  * 1-click test speaker audio function: speaks verification phrase via Niko voice.
@@ -1015,6 +1076,9 @@ export function speakMasterBaritoneSynthesis(text: string): Promise<void> {
   if (typeof window === "undefined" || !window.speechSynthesis) {
     return Promise.reject(new Error("Browser speech synthesis is unavailable."));
   }
+  if (!isAdminMasterVoiceRoute()) {
+    return Promise.reject(new Error("Niko Master Baritone is only available in /admin."));
+  }
   unlockBrowserAudio();
   stopSpeaking();
 
@@ -1024,11 +1088,11 @@ export function speakMasterBaritoneSynthesis(text: string): Promise<void> {
   const playbackId = ++currentPlaybackId;
   return new Promise((resolve, reject) => {
     const utter = new SpeechSynthesisUtterance(cleaned);
-    const baritoneVoice = pickBestVoice("male", 0, "en");
+    const baritoneVoice = pickProfileBrowserVoice("niko", "male", "en");
     if (baritoneVoice) utter.voice = baritoneVoice;
     utter.lang = "en-US";
-    utter.pitch = 0.82;
-    utter.rate = 0.94;
+    utter.pitch = NIKO_VOICE.pitch;
+    utter.rate = NIKO_VOICE.rate;
     utter.onstart = () => {
       window.dispatchEvent(new CustomEvent("niko:speech-start"));
     };

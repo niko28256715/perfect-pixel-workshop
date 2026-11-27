@@ -17,9 +17,11 @@ export function GrowthDirectorConsole({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Megaphone className="h-4 w-4 text-foreground" />
-          <h3 className="text-sm font-semibold text-foreground">Niko Growth &amp; Outreach Director</h3>
+          <h3 className="text-sm font-semibold text-foreground">
+            Niko Growth &amp; Outreach Director
+          </h3>
           <span className="font-mono text-[10px] text-muted-foreground">
-            Sharp Growth Director Voice · Distinct from Master Baritone
+            Dedicated Marketing Brain · Distinct from Niko Master Core
           </span>
         </div>
         <Button
@@ -41,13 +43,18 @@ export function GrowthDirectorConsole({
 
       <div className="grid gap-2 sm:grid-cols-3 text-[11px] font-mono">
         <div className="rounded-lg border border-border bg-background/60 px-3 py-2 text-muted-foreground">
-          Segments: <span className="text-foreground">Solo Brokers · Small Agencies · Large IMOs</span>
+          Segments:{" "}
+          <span className="text-foreground">Solo Brokers · Small Agencies · Large IMOs</span>
         </div>
         <div className="rounded-lg border border-border bg-background/60 px-3 py-2 text-muted-foreground">
-          Outreach Pool: <span className="text-foreground">11 Aged Gmail · LinkedIn / IG / TikTok</span>
+          Outreach Pool:{" "}
+          <span className="text-foreground">
+            Up to 11 configured Gmail · LinkedIn / IG / TikTok
+          </span>
         </div>
         <div className="rounded-lg border border-border bg-background/60 px-3 py-2 text-muted-foreground">
-          Escalation: <span className="text-foreground">$2,500 &amp; Batches -&gt; WhatsApp +94741520966</span>
+          Escalation:{" "}
+          <span className="text-foreground">$2,500 &amp; Batches -&gt; WhatsApp +94741520966</span>
         </div>
       </div>
 
