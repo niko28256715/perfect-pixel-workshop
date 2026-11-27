@@ -19,6 +19,7 @@ import { Route as ApiAdminDemoCallsRouteImport } from './routes/api/admin/demo-c
 import { Route as ApiCrmProspectsRouteImport } from './routes/api/crm/prospects'
 import { Route as ApiCronNikoAutopilotRouteImport } from './routes/api/cron/niko-autopilot'
 import { Route as ApiPublicElevateWebhookRouteImport } from './routes/api/public/elevate-webhook'
+import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email-unsubscribe'
 import { Route as ApiPublicLemonsqueezyWebhookRouteImport } from './routes/api/public/lemonsqueezy-webhook'
 import { Route as ApiPublicVoiceTelemetryRouteImport } from './routes/api/public/voice-telemetry'
 import { Route as ApiVoiceDemoCallRouteImport } from './routes/api/voice/demo-call'
@@ -73,6 +74,12 @@ const ApiPublicElevateWebhookRoute = ApiPublicElevateWebhookRouteImport.update({
   path: '/api/public/elevate-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicEmailUnsubscribeRoute =
+  ApiPublicEmailUnsubscribeRouteImport.update({
+    id: '/api/public/email-unsubscribe',
+    path: '/api/public/email-unsubscribe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicLemonsqueezyWebhookRoute =
   ApiPublicLemonsqueezyWebhookRouteImport.update({
     id: '/api/public/lemonsqueezy-webhook',
@@ -101,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/api/crm/prospects': typeof ApiCrmProspectsRoute
   '/api/cron/niko-autopilot': typeof ApiCronNikoAutopilotRoute
   '/api/public/elevate-webhook': typeof ApiPublicElevateWebhookRoute
+  '/api/public/email-unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/lemonsqueezy-webhook': typeof ApiPublicLemonsqueezyWebhookRoute
   '/api/public/voice-telemetry': typeof ApiPublicVoiceTelemetryRoute
   '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
@@ -116,6 +124,7 @@ export interface FileRoutesByTo {
   '/api/crm/prospects': typeof ApiCrmProspectsRoute
   '/api/cron/niko-autopilot': typeof ApiCronNikoAutopilotRoute
   '/api/public/elevate-webhook': typeof ApiPublicElevateWebhookRoute
+  '/api/public/email-unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/lemonsqueezy-webhook': typeof ApiPublicLemonsqueezyWebhookRoute
   '/api/public/voice-telemetry': typeof ApiPublicVoiceTelemetryRoute
   '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
@@ -132,6 +141,7 @@ export interface FileRoutesById {
   '/api/crm/prospects': typeof ApiCrmProspectsRoute
   '/api/cron/niko-autopilot': typeof ApiCronNikoAutopilotRoute
   '/api/public/elevate-webhook': typeof ApiPublicElevateWebhookRoute
+  '/api/public/email-unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/lemonsqueezy-webhook': typeof ApiPublicLemonsqueezyWebhookRoute
   '/api/public/voice-telemetry': typeof ApiPublicVoiceTelemetryRoute
   '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/api/crm/prospects'
     | '/api/cron/niko-autopilot'
     | '/api/public/elevate-webhook'
+    | '/api/public/email-unsubscribe'
     | '/api/public/lemonsqueezy-webhook'
     | '/api/public/voice-telemetry'
     | '/api/voice/demo-call'
@@ -164,6 +175,7 @@ export interface FileRouteTypes {
     | '/api/crm/prospects'
     | '/api/cron/niko-autopilot'
     | '/api/public/elevate-webhook'
+    | '/api/public/email-unsubscribe'
     | '/api/public/lemonsqueezy-webhook'
     | '/api/public/voice-telemetry'
     | '/api/voice/demo-call'
@@ -179,6 +191,7 @@ export interface FileRouteTypes {
     | '/api/crm/prospects'
     | '/api/cron/niko-autopilot'
     | '/api/public/elevate-webhook'
+    | '/api/public/email-unsubscribe'
     | '/api/public/lemonsqueezy-webhook'
     | '/api/public/voice-telemetry'
     | '/api/voice/demo-call'
@@ -195,6 +208,7 @@ export interface RootRouteChildren {
   ApiCrmProspectsRoute: typeof ApiCrmProspectsRoute
   ApiCronNikoAutopilotRoute: typeof ApiCronNikoAutopilotRoute
   ApiPublicElevateWebhookRoute: typeof ApiPublicElevateWebhookRoute
+  ApiPublicEmailUnsubscribeRoute: typeof ApiPublicEmailUnsubscribeRoute
   ApiPublicLemonsqueezyWebhookRoute: typeof ApiPublicLemonsqueezyWebhookRoute
   ApiPublicVoiceTelemetryRoute: typeof ApiPublicVoiceTelemetryRoute
   ApiVoiceDemoCallRoute: typeof ApiVoiceDemoCallRoute
@@ -272,6 +286,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicElevateWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email-unsubscribe': {
+      id: '/api/public/email-unsubscribe'
+      path: '/api/public/email-unsubscribe'
+      fullPath: '/api/public/email-unsubscribe'
+      preLoaderRoute: typeof ApiPublicEmailUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/lemonsqueezy-webhook': {
       id: '/api/public/lemonsqueezy-webhook'
       path: '/api/public/lemonsqueezy-webhook'
@@ -307,6 +328,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCrmProspectsRoute: ApiCrmProspectsRoute,
   ApiCronNikoAutopilotRoute: ApiCronNikoAutopilotRoute,
   ApiPublicElevateWebhookRoute: ApiPublicElevateWebhookRoute,
+  ApiPublicEmailUnsubscribeRoute: ApiPublicEmailUnsubscribeRoute,
   ApiPublicLemonsqueezyWebhookRoute: ApiPublicLemonsqueezyWebhookRoute,
   ApiPublicVoiceTelemetryRoute: ApiPublicVoiceTelemetryRoute,
   ApiVoiceDemoCallRoute: ApiVoiceDemoCallRoute,

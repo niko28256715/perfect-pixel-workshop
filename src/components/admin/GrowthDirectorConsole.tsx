@@ -1,7 +1,47 @@
 import { Megaphone, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { speakNikoReply } from "@/lib/niko-brain-client";
+import { adminOutreachAction } from "@/lib/platform.functions";
+import { invokeNikoBrain, speakNikoReply } from "@/lib/niko-brain-client";
+import { sendGrowthDirectorEmail } from "@/lib/growth-email.functions";
 import { PushToTalk } from "@/components/agency/PushToTalk";
+
+export function extractEmailCommand(message: string): string | null {
+  const isExplicitEmailCommand =
+    /^\s*(?:please\s+)?send\b/i.test(message) ||
+    /^\s*(?:please\s+)?email\s+to\b/i.test(message);
+  if (!isExplicitEmailCommand || !/\bemail\b/i.test(message)) return null;
+  const recipientClause = message.match(
+    /\b(?:send\s+(?:an?\s+)?email\s+to|send\s+to|email\s+to)\s+([\s\S]+)/i,
+  )?.[1];
+  if (!recipientClause) return null;
+  const candidate = recipientClause
+    .split(/\b(?:about|saying|subject|with message|with the message)\b/i)[0]
+    ?.replace(/\s+(?:please|now|thanks)[.!?]*$/i, "")
+    .replace(/\b(?:at|at sign)\b/gi, "@")
+    .replace(/\b(?:dot|period)\b/gi, ".")
+    .replace(/\s*@\s*/g, "@")
+    .replace(/\s*\.\s*/g, ".")
+    .replace(/\s+/g, "")
+    .replace(/[;,!?]+$/g, "");
+  const match = candidate?.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i);
+  return match?.[0]?.toLowerCase() ?? null;
+}
+
+export function parseDiscoveryCommand(message: string): { query: string; limit: number } | null {
+  const match = message.match(/^\s*(?:please\s+)?(?:find|discover|hunt|scrape)\b([\s\S]*)$/i);
+  if (!match) return null;
+  const request = match[1]?.trim() ?? "";
+  const requestedLimit = Number(request.match(/\b(\d{1,3})\b/)?.[1] ?? 6);
+  const limit = Math.max(1, Math.min(25, requestedLimit));
+  const query = request
+    .replace(/\b\d{1,3}\b/, "")
+    .replace(/\b(?:insurance\s+)?agencies\b/gi, "")
+    .replace(/\bprospects?\b/gi, "")
+    .replace(/^(?:in|for|near)\s+/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return { query: `${query || "U.S. insurance"} insurance agencies`, limit };
+}
 
 export function GrowthDirectorConsole({
   accountsCount,
@@ -63,6 +103,35 @@ export function GrowthDirectorConsole({
         agencyName="Niko"
         voiceMode="growth_director"
         stats={JSON.stringify({ accountsCount, prospectsCount, unreadReplies })}
+        inputPlaceholder="Command Growth Director (e.g. 'Find 25 Texas life agencies' or 'Send email to name@agency.com')..."
+        onRespond={async (transcript) => {
+          const recipient = extractEmailCommand(transcript);
+          if (recipient) {
+            const result = await sendGrowthDirectorEmail({ data: { recipient } });
+            return result.alertDelivered
+              ? `Sent via Gmail pool to ${recipient} — escalated to Master Brain.`
+              : `Sent via Gmail pool to ${recipient}, but WhatsApp escalation failed; notify the Super-Admin from the Outreach panel.`;
+          }
+
+          const discovery = parseDiscoveryCommand(transcript);
+          if (discovery) {
+            const result = await adminOutreachAction({
+              data: {
+                kind: "discover_agencies",
+                query: discovery.query,
+                limit: discovery.limit,
+              },
+            });
+            return result.summary;
+          }
+
+          const { reply } = await invokeNikoBrain({
+            mode: "growth_director",
+            context: `Connected Gmail senders: ${accountsCount}. Known prospects: ${prospectsCount}. Unread replies: ${unreadReplies}.`,
+            userMessage: transcript,
+          });
+          return reply;
+        }}
       />
     </section>
   );

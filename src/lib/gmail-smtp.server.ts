@@ -1,3 +1,5 @@
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+
 /** Fixed-host implicit TLS, AUTH only: no test email is sent or counted. */
 export async function testGmailSmtp(email: string, password: string): Promise<boolean> {
   const { connect } = await import("node:tls");
@@ -35,6 +37,78 @@ export async function testGmailSmtp(email: string, password: string): Promise<bo
       }
     });
   });
+}
+
+export function emailSuppressionKey(email: string): string {
+  const digest = createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+  return `niko_email_suppression_${digest}`;
+}
+
+export function createEmailUnsubscribeToken(email: string, secret: string): string {
+  return createHmac("sha256", secret).update(email.trim().toLowerCase()).digest("hex");
+}
+
+export function verifyEmailUnsubscribeToken(
+  email: string,
+  token: string,
+  secret: string,
+): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(token)) return false;
+  const expected = Buffer.from(createEmailUnsubscribeToken(email, secret), "hex");
+  const actual = Buffer.from(token, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+export async function sendGmailPoolEmail(params: {
+  from: string;
+  password: string;
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  unsubscribeUrl: string;
+  unsubscribeMailto: string;
+}): Promise<void> {
+  const nodemailer = await import("nodemailer");
+  const transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: { user: params.from, pass: params.password },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
+  try {
+    const result = await transporter.sendMail({
+      from: { name: "Niko Technologies LLC", address: params.from },
+      to: params.to,
+      subject: params.subject,
+      text: params.text,
+      html: params.html,
+      headers: {
+        "List-Unsubscribe": `<${params.unsubscribeMailto}>, <${params.unsubscribeUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
+    });
+    const accepted = result.accepted.some(
+      (address: unknown) => {
+        const normalized =
+          typeof address === "string"
+            ? address
+            : address &&
+                typeof address === "object" &&
+                "address" in address &&
+                typeof address.address === "string"
+              ? address.address
+              : "";
+        return normalized.toLowerCase() === params.to.toLowerCase();
+      },
+    );
+    if (!accepted) throw new Error("SMTP did not accept the recipient address.");
+  } finally {
+    transporter.close();
+  }
 }
 
 export async function encryptGmailPassword(password: string, secret: string) {

@@ -312,24 +312,24 @@ function normalizeProspect(raw: any, niche: string): HunterProspect | null {
 }
 
 function buildCommissionRecoveryHook(p: HunterProspect) {
-  const agency = p.agency_name || "your agency";
-  const niche = (p.niche || "Term/Final Expense").replace(/\s+with\s+5-100\+ agents.*$/i, "");
-  const carriers = /mortgage|iul/i.test(niche)
-    ? "Mortgage Protection/IUL aged leads"
-    : "aged Term/Final Expense leads";
-  const strategy = readHermesStrategyFromBridge();
-  const hermesHook = strategy?.pricingHooks?.[0]
-    ? ` (${strategy.pricingHooks[0].slice(0, 110)})`
-    : "";
-  return (
-    `You have 2,000+ ${carriers} sitting untouched—Niko recovers 8% into live warm transfers ` +
-    `for $2,500/mo with 10 free transfers upfront for ${agency}.${hermesHook}`
-  );
+  const count = p.agent_count_hint ?? 0;
+  const segment = count > 0 && count <= 3
+    ? "Solo Broker"
+    : count >= 25
+      ? "Large IMO/FMO"
+      : "Small Agency";
+  const angle =
+    segment === "Solo Broker"
+      ? "Would a lighter way to revisit older life-insurance inquiries help you spend more time with interested prospects?"
+      : segment === "Large IMO/FMO"
+        ? "How are your teams prioritizing older life-insurance inquiries and routing interested prospects to the right licensed producer?"
+        : "Could a consistent follow-up workflow help your producers reconnect with older life-insurance inquiries?";
+  return angle;
 }
 
-async function discoverNiche(niche: string, apiKey: string): Promise<HunterProspect[]> {
+async function discoverNiche(niche: string, apiKey: string, limit = 6): Promise<HunterProspect[]> {
   const searchPrompt = [
-    `Find 6 real U.S. prospects for this niche: "${niche}".`,
+    `Find up to ${limit} real U.S. insurance agency prospects for this niche: "${niche}".`,
     `Target high-ticket U.S. decision-makers: Independent Life Insurance Agency Owners, Final Expense IMO/FMO Principals, Mortgage Protection & IUL Brokers with 5–100+ agents across TX, FL, CA, GA, NC, OH, PA, IL.`,
     `Use Google Search grounding and return ONLY a JSON array of objects with keys: agency_name, owner_name, email, linkedin_url, state, niche, source_url, agent_count_hint.`,
     `State must be 2-letter U.S. code when known; use empty strings for unknown contact fields.`,
@@ -343,7 +343,7 @@ async function discoverNiche(niche: string, apiKey: string): Promise<HunterProsp
   const items = extractJsonArray(text).map((x) => normalizeProspect(x, niche)).filter(Boolean) as HunterProspect[];
 
   const enriched: HunterProspect[] = [];
-  for (const p of items.slice(0, 6)) {
+  for (const p of items.slice(0, limit)) {
     let merged = { ...p };
     if (p.source_url && /^https?:\/\//i.test(p.source_url)) {
       try {
@@ -592,11 +592,9 @@ function buildOutreachCopy(p: HunterProspect) {
   const agency = p.agency_name || "your agency";
   const niche = p.niche || "life insurance";
   const hook = buildCommissionRecoveryHook(p);
-  const subject = `${agency}: recover 8% of aged leads into warm transfers`;
+  const subject = `A follow-up question for ${agency}`;
   const body =
-    `Hi ${first}, ${hook} ` +
-    `I can show ${agency} a quick ROI breakdown for ${p.state || "your market"} (${niche}) and route live warm transfers to your licensed closers. ` +
-    `Want the 2-minute demo? https://nikov4.vercel.app/?invite=NIKO2026`;
+    `Hi ${first},\n\n${hook} We work with U.S. insurance agencies on voice AI workflows for follow-up and routing interested prospects to licensed teams. Would a brief overview be useful for ${agency}?\n\nNiko Technologies LLC\n1111B S Governors Ave STE 2026\nDover, DE 19904, USA\n\nTo stop future commercial email, reply with "unsubscribe" or email unsubscribe@niko-winback.ai.\n\nThis message concerns ${niche}${p.state ? ` agencies in ${p.state}` : ""}.`;
   return { subject, body, hook };
 }
 
@@ -709,16 +707,22 @@ async function queueMultiChannelOutreach(
   supabase: any,
   prospect: HunterProspect,
   mode: HunterMode,
+  options: { gmailOnly?: boolean; gmailSender?: { id: string; email: string } } = {},
 ): Promise<string[]> {
   const channels: string[] = [];
   const safeProspect = deepSanitizeUtf8(prospect);
   const { subject, body, hook } = buildOutreachCopy(safeProspect);
   const now = new Date().toISOString();
 
-  // Resolve next healthy Gmail inbox across connected 11-inbox App-Password pool
+  // Resolve a Gmail sender; direct-command discovery only uses tested, active pool inboxes.
   let senderEmail = gmailWarmupManager.getNextAvailableInbox()?.email || "outreach1@niko-insurance.ai";
   let senderAccountId: string | null = null;
-  try {
+  if (options.gmailOnly) {
+    const picked = options.gmailSender;
+    if (!picked) throw new Error("No active tested Gmail inbox has capacity for prospect queueing.");
+    senderEmail = picked.email;
+    senderAccountId = picked.id;
+  } else try {
     let rawAccounts: any[] = [];
     const { data: settingsRow } = await supabase
       ?.from("app_settings")
@@ -756,7 +760,7 @@ async function queueMultiChannelOutreach(
   if (safeProspect.email) {
     channels.push("gmail", "gmail_workspace");
     try {
-      await supabase?.from("outreach_actions").insert(deepSanitizeUtf8({
+      const { error } = await supabase?.from("outreach_actions").insert(deepSanitizeUtf8({
         channel: "gmail",
         action_type: "send_email",
         status: "queued",
@@ -776,8 +780,11 @@ async function queueMultiChannelOutreach(
         provider: "gmail_workspace",
         created_at: now,
       }));
-    } catch {}
-    for (const provider of ["smartlead", "instantly"]) {
+      if (error && options.gmailOnly) throw new Error(`Could not queue Gmail outreach: ${error.message}`);
+    } catch (error) {
+      if (options.gmailOnly) throw error;
+    }
+    for (const provider of options.gmailOnly ? [] : ["smartlead", "instantly"]) {
       channels.push(provider);
       try {
         await supabase?.from("outreach_actions").insert(deepSanitizeUtf8({
@@ -799,11 +806,13 @@ async function queueMultiChannelOutreach(
   }
 
   // LinkedIn, Instagram, TikTok social workers
-  const socialTargets: Array<{ channel: string; handle?: string; action: string }> = [
+  const socialTargets: Array<{ channel: string; handle?: string; action: string }> = options.gmailOnly
+    ? []
+    : [
     { channel: "linkedin", handle: safeProspect.linkedin_url || undefined, action: "send_dm" },
     { channel: "instagram", action: "send_dm_or_comment" },
     { channel: "tiktok", action: "send_dm_or_comment" },
-  ];
+      ];
   for (const t of socialTargets) {
     channels.push(t.channel);
     try {
@@ -823,21 +832,100 @@ async function queueMultiChannelOutreach(
     } catch {}
   }
 
-  try {
-    await supabase?.from("outreach_queue").insert(deepSanitizeUtf8({
-      prospect_email: safeProspect.email || null,
-      prospect_name: safeProspect.owner_name || null,
-      agency_name: safeProspect.agency_name || null,
-      channels: Array.from(new Set(channels)),
-      status: "queued",
-      payload: { subject, body, hook, prospect: safeProspect, mode, followup_30m_on_behavior: true },
-      source: "niko_hunter",
-      created_at: now,
-    }));
-  } catch {}
+  if (!options.gmailOnly) {
+    try {
+      await supabase?.from("outreach_queue").insert(deepSanitizeUtf8({
+        prospect_email: safeProspect.email || null,
+        prospect_name: safeProspect.owner_name || null,
+        agency_name: safeProspect.agency_name || null,
+        channels: Array.from(new Set(channels)),
+        status: "queued",
+        payload: { subject, body, hook, prospect: safeProspect, mode, followup_30m_on_behavior: true },
+        source: "niko_hunter",
+        created_at: now,
+      }));
+    } catch {}
+  }
 
-  try { await detectBehavioralSignalsAndQueue(supabase, safeProspect); } catch {}
+  if (!options.gmailOnly) {
+    try { await detectBehavioralSignalsAndQueue(supabase, safeProspect); } catch {}
+  }
   return Array.from(new Set(channels.map((c) => stripInvalidUtf8(c))));
+}
+
+export async function runGrowthProspectDiscovery(params: {
+  query: string;
+  limit: number;
+  supabase: any;
+  apiKey?: string;
+}): Promise<{ discovered: number; queued: number; segments: Record<string, number> }> {
+  const query = params.query.trim();
+  const limit = Math.max(1, Math.min(25, Math.round(params.limit)));
+  if (!query) throw new Error("Provide a prospect discovery query.");
+  const apiKey = params.apiKey?.trim() || resolveGeminiApiKey({});
+  if (!apiKey) throw new Error("Configure an AI search provider key before discovering prospects.");
+
+  const prospects = await discoverNiche(query, apiKey, limit);
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: pool, error: poolError } = await params.supabase
+    .from("gmail_rotation_inboxes")
+    .select("id,email,daily_limit,sent_today,count_date,status,smtp_status,bounce_rate")
+    .eq("status", "active")
+    .eq("smtp_status", "passed")
+    .lte("bounce_rate", 3)
+    .order("sent_today", { ascending: true });
+  if (poolError) throw new Error("Could not load active tested Gmail pool senders.");
+  const availablePool = (pool ?? []).filter((inbox: any) => {
+    const sentToday = inbox.count_date === today ? inbox.sent_today : 0;
+    return sentToday < inbox.daily_limit;
+  });
+  let senderRotationIndex = 0;
+  const queuedPerSender = new Map<string, number>();
+  const segments: Record<string, number> = {
+    "Solo Brokers": 0,
+    "Small Agencies": 0,
+    "Large IMOs/FMOs": 0,
+  };
+  let discovered = 0;
+  let queued = 0;
+
+  for (const prospect of prospects) {
+    if (await dedupeAgainstSupabase(params.supabase, prospect)) continue;
+    await insertProspect(params.supabase, prospect);
+    discovered++;
+    const agents = prospect.agent_count_hint ?? 0;
+    const segment =
+      agents > 0 && agents <= 3
+        ? "Solo Brokers"
+        : agents >= 25
+          ? "Large IMOs/FMOs"
+          : "Small Agencies";
+    segments[segment] = (segments[segment] ?? 0) + 1;
+    if (!prospect.email) continue;
+
+    const sender = Array.from({ length: availablePool.length }, (_, offset) => {
+      const inbox = availablePool[(senderRotationIndex + offset) % Math.max(availablePool.length, 1)];
+      if (!inbox) return undefined;
+      const sentToday = inbox.count_date === today ? inbox.sent_today : 0;
+      const queued = queuedPerSender.get(inbox.id) ?? 0;
+      return sentToday + queued < inbox.daily_limit ? inbox : undefined;
+    }).find(Boolean);
+    if (!sender) throw new Error("Active Gmail pool daily capacity is exhausted; remaining prospects were not queued.");
+    senderRotationIndex = (availablePool.findIndex((inbox: any) => inbox.id === sender.id) + 1) %
+      Math.max(availablePool.length, 1);
+    const channels = await queueMultiChannelOutreach(
+      params.supabase,
+      prospect,
+      "hyper_aggressive",
+      { gmailOnly: true, gmailSender: { id: sender.id, email: sender.email } },
+    );
+    if (channels.includes("gmail")) {
+      queued++;
+      queuedPerSender.set(sender.id, (queuedPerSender.get(sender.id) ?? 0) + 1);
+    }
+  }
+
+  return { discovered, queued, segments };
 }
 
 async function resolveMode(opts: HunterRunOptions): Promise<HunterMode | null> {

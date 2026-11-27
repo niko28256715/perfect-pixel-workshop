@@ -1882,12 +1882,71 @@ export const adminOutreachAction = createServerFn({ method: "POST" })
         kind: z.literal("scrape_enrich_prospect"),
         url: z.string().trim().min(10).max(1000),
       }),
+      z.object({
+        kind: z.literal("discover_agencies"),
+        query: z.string().trim().min(3).max(300),
+        limit: z.number().int().min(1).max(25),
+      }),
     ]),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const repo = await import("./niko-platform.server");
     const nowIso = new Date().toISOString();
+
+    if (data.kind === "discover_agencies") {
+      const { isSuperAdminEmail } = await import("./admin-identity");
+      if (!isSuperAdminEmail(String(context.claims["email"] ?? ""))) {
+        throw new Error("Only the verified Super-Admin can start prospect discovery.");
+      }
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      let aiSearchKey =
+        process.env["GROQ_API_KEY"]?.trim() ||
+        process.env["OPENAI_API_KEY"]?.trim() ||
+        process.env["GEMINI_API_KEY"]?.trim() ||
+        "";
+      if (!aiSearchKey) {
+        const secretsClient = supabaseAdmin as unknown as {
+          from: (table: "admin_secrets") => {
+            select: (columns: "key,value") => {
+              in: (
+                column: "key",
+                values: string[],
+              ) => PromiseLike<{
+                data: Array<{ key: string; value: string }> | null;
+                error: { message: string } | null;
+              }>;
+            };
+          };
+        };
+        const { data: providerSecrets, error: secretError } = await secretsClient
+          .from("admin_secrets")
+          .select("key,value")
+          .in("key", ["GROQ_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"]);
+        if (secretError) throw new Error("Could not read the configured AI search provider key.");
+        aiSearchKey =
+          providerSecrets?.find((secret) =>
+            ["GROQ_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"].includes(secret.key),
+          )?.value.trim() ?? "";
+      }
+      if (!aiSearchKey) {
+        throw new Error("Configure an AI search provider key before discovering prospects.");
+      }
+      const { runGrowthProspectDiscovery } = await import("../../niko-brain/autopilot/hunter");
+      const result = await runGrowthProspectDiscovery({
+        query: data.query,
+        limit: data.limit,
+        supabase: supabaseAdmin,
+        apiKey: aiSearchKey,
+      });
+      const summary =
+        `Growth Director discovery finished: ${result.discovered} prospects found, ${result.queued} Gmail drafts queued. ` +
+        `Segments: ${result.segments["Solo Brokers"] ?? 0} Solo Brokers, ${result.segments["Small Agencies"] ?? 0} Small Agencies, ` +
+        `${result.segments["Large IMOs/FMOs"] ?? 0} Large IMOs/FMOs.`;
+      const { sendSuperAdminEngineAlert } = await import("./whatsapp");
+      const alert = await sendSuperAdminEngineAlert(summary, "+94759700966");
+      return { ok: true, ...result, escalationDelivered: alert.success, summary };
+    }
 
     if (data.kind === "scrape_enrich_prospect") {
       const { fetchJinaEnrichedAgencyProspect } =
