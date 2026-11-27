@@ -390,17 +390,17 @@ export const recordCallOutcome = createServerFn({ method: "POST" })
     if (evalResult.qualifiedTransfer) {
       await supabaseAdmin.from("hot_transfers").insert(
         sanitizeWritePayload({
-        agency_id: targetAgencyId,
-        prospect_name: data.leadName,
-        prospect_phone: data.leadPhone,
-        previous_plan: data.previousPlan || `${data.policyNiche} Policy`,
-        new_plan_interest: `${data.policyNiche} Win-Back (${data.talkTimeWithCloserSeconds}s qualified bridge)`,
-        prospect_expectation: `${
-          evalResult.usedFreeTransfer
-            ? `Free Proof Transfer #${evalResult.nextWallet.free_transfers_used}/10`
-            : `Billed $${evalResult.billedAmount} (>20s live transfer)`
-        } · Whisper: ${closerWhisper.text}`,
-        status: "ready",
+          agency_id: targetAgencyId,
+          prospect_name: data.leadName,
+          prospect_phone: data.leadPhone,
+          previous_plan: data.previousPlan || `${data.policyNiche} Policy`,
+          new_plan_interest: `${data.policyNiche} Win-Back (${data.talkTimeWithCloserSeconds}s qualified bridge)`,
+          prospect_expectation: `${
+            evalResult.usedFreeTransfer
+              ? `Free Proof Transfer #${evalResult.nextWallet.free_transfers_used}/10`
+              : `Billed $${evalResult.billedAmount} (>20s live transfer)`
+          } · Whisper: ${closerWhisper.text}`,
+          status: "ready",
         }),
       );
     }
@@ -1067,19 +1067,19 @@ export const scrubAndImportLeads = createServerFn({ method: "POST" })
         quarantinedPhoneSuffixes.push(draft.phone.replace(/\D/g, "").slice(-4));
       }
 
-        rowsToInsert.push(
-          sanitizeWritePayload({
-            agency_id: targetAgencyId,
-            user_id: targetAgencyId,
-            name: draft.name,
-            phone: draft.phone,
-            state: (draft.state || "TX").toUpperCase(),
-            previous_plan: naicPlan.sanitizedText || null,
-            unsubscribe_reason: naicReason.sanitizedText || null,
+      rowsToInsert.push(
+        sanitizeWritePayload({
+          agency_id: targetAgencyId,
+          user_id: targetAgencyId,
+          name: draft.name,
+          phone: draft.phone,
+          state: (draft.state || "TX").toUpperCase(),
+          previous_plan: naicPlan.sanitizedText || null,
+          unsubscribe_reason: naicReason.sanitizedText || null,
           status: blockedByDnc ? "dnc" : "quarantined",
-            tcpa_consent_confirmed: true,
-          }),
-        );
+          tcpa_consent_confirmed: true,
+        }),
+      );
     }
 
     for (let i = 0; i < rowsToInsert.length; i += 100) {
@@ -1180,13 +1180,13 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
     const agencies = await safeQuery(
       "agency_profiles.select",
       async () => {
-      const { data, error } = await supabaseAdmin
-        .from("agency_profiles")
-        .select(
-          "user_id, agency_name, agent_name, plan, paid, auto_pay, calls_made, transfers, free_quota, auto_calling, agent_voice, niche, states, sip_trunk, updated_at",
-        );
-      if (error) throw error;
-      return Array.isArray(data) ? data : [];
+        const { data, error } = await supabaseAdmin
+          .from("agency_profiles")
+          .select(
+            "user_id, agency_name, agent_name, plan, paid, auto_pay, calls_made, transfers, free_quota, auto_calling, agent_voice, niche, states, sip_trunk, updated_at",
+          );
+        if (error) throw error;
+        return Array.isArray(data) ? data : [];
       },
       [] as any[],
     );
@@ -1194,9 +1194,9 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
     const extRows = await safeQuery(
       "app_settings.select",
       async () => {
-      const { data, error } = await supabaseAdmin.from("app_settings").select("key, value");
-      if (error) throw error;
-      return Array.isArray(data) ? data : [];
+        const { data, error } = await supabaseAdmin.from("app_settings").select("key, value");
+        if (error) throw error;
+        return Array.isArray(data) ? data : [];
       },
       [] as any[],
     );
@@ -1320,16 +1320,16 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
       "buildAcquisitionCycle",
       async () =>
         buildAcquisitionCycle({
-      operationMode: safeAutopilotMode,
-      tier: process.env["NIKO_ACQUISITION_TIER"] === "paid" ? "paid" : "free",
-      dayOfWeek: easternDay,
-      demoBaseUrl,
+          operationMode: safeAutopilotMode,
+          tier: process.env["NIKO_ACQUISITION_TIER"] === "paid" ? "paid" : "free",
+          dayOfWeek: easternDay,
+          demoBaseUrl,
         }),
       {
-      targetSignups: 0,
-      discoveryQueries: [],
-      campaigns: [],
-      outboundCallsAllowed: true,
+        targetSignups: 0,
+        discoveryQueries: [],
+        campaigns: [],
+        outboundCallsAllowed: true,
       } as any,
     );
 
@@ -1337,10 +1337,10 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
       "buildAutonomousSocialPlan",
       async () =>
         buildAutonomousSocialPlan({
-      operationMode: safeAutopilotMode,
-      accounts: Array.isArray(outreach) ? outreach : [],
-      baseUrl: demoBaseUrl,
-      dayOfWeek: easternDay,
+          operationMode: safeAutopilotMode,
+          accounts: Array.isArray(outreach) ? outreach : [],
+          baseUrl: demoBaseUrl,
+          dayOfWeek: easternDay,
         }),
       { actions: [], rationale: "" } as any,
     );
@@ -1357,10 +1357,10 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
       "buildOutreachSchedule",
       async () =>
         buildOutreachSchedule({
-      dayOfWeek: easternDay,
-      operationMode: safeAutopilotMode,
-      accounts: Array.isArray(outreach) ? outreach : [],
-      externalPools,
+          dayOfWeek: easternDay,
+          operationMode: safeAutopilotMode,
+          accounts: Array.isArray(outreach) ? outreach : [],
+          externalPools,
         }),
       { byChannel: [], totalDailyCapacity: 0 } as any,
     );
@@ -1430,17 +1430,17 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
                   Boolean(agency?.paid),
                 ),
               {
-              agency_id: agencyId,
-              cleared_balance: 0,
-              pending_balance: 0,
+                agency_id: agencyId,
+                cleared_balance: 0,
+                pending_balance: 0,
                 free_transfers_used: Math.min(
                   FREE_TRIAL_TRANSFERS_TOTAL,
                   Math.max(0, Number(agency?.transfers ?? 0)),
                 ),
-              is_locked: false,
-              is_active: Boolean(agency?.paid),
-              subscription_status: "inactive",
-              subscription_renews_at: null,
+                is_locked: false,
+                is_active: Boolean(agency?.paid),
+                subscription_status: "inactive",
+                subscription_renews_at: null,
               } as any,
             ));
           const ctrl = (safeControls as any)[agencyId] as any;
@@ -1480,9 +1480,9 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
       "getAgencyCallingWindowStatus",
       async () => getAgencyCallingWindowStatus(["NY", "TX", "CO", "CA"], new Date()),
       {
-      canCallNow: false,
-      summary: "Calling window status unavailable",
-      stateWindows: [],
+        canCallNow: false,
+        summary: "Calling window status unavailable",
+        stateWindows: [],
       } as any,
     );
 
@@ -1796,6 +1796,39 @@ export const requestAgencyCancellation = createServerFn({ method: "POST" })
   });
 
 /** Pillar 4 Hub 3: Outreach Channels (Add/Remove Email, LinkedIn, Instagram, Facebook, TikTok & Reply Inbox) */
+export const testGmailSmtp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      email: z.string().trim().email().max(160),
+      appPassword: z
+        .string()
+        .trim()
+        .refine((value) => /^[A-Za-z0-9]{16}$/.test(value.replace(/\s+/g, ""))),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const nodemailer = await import("nodemailer");
+    const transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user: data.email, pass: data.appPassword.replace(/\s+/g, "") },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
+    try {
+      await transporter.verify();
+      return { ok: true, message: "SMTP authentication verified." };
+    } catch {
+      throw new Error("SMTP authentication failed. Verify the Gmail address and App Password.");
+    } finally {
+      transporter.close();
+    }
+  });
+
 export const adminOutreachAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
@@ -1897,6 +1930,19 @@ export const adminOutreachAction = createServerFn({ method: "POST" })
     if (data.kind === "add_account") {
       const accounts = await repo.readOutreachAccounts();
       if (
+        data.channel === "gmail" &&
+        accounts.filter((account) => account.channel === "gmail").length >= 11
+      ) {
+        throw new Error("The Gmail rotation pool is limited to 11 inboxes.");
+      }
+      if (
+        data.channel === "gmail" &&
+        data.dailyLimit !== undefined &&
+        (data.dailyLimit < 50 || data.dailyLimit > 75)
+      ) {
+        throw new Error("Gmail inbox daily limits must be between 50 and 75.");
+      }
+      if (
         accounts.some(
           (a) =>
             a.channel === data.channel &&
@@ -1923,6 +1969,15 @@ export const adminOutreachAction = createServerFn({ method: "POST" })
 
     if (data.kind === "update_account") {
       const accounts = await repo.readOutreachAccounts();
+      const target = accounts.find((account) => account.id === data.accountId);
+      if (!target) throw new Error("Outreach account was not found.");
+      if (
+        target.channel === "gmail" &&
+        data.dailyLimit !== undefined &&
+        (data.dailyLimit < 50 || data.dailyLimit > 75)
+      ) {
+        throw new Error("Gmail inbox daily limits must be between 50 and 75.");
+      }
       const updated = accounts.map((acc) => {
         if (acc.id !== data.accountId) return acc;
         return {
@@ -2166,8 +2221,8 @@ export const adminSaveTrainingMemory = createServerFn({ method: "POST" })
     } else {
       await context.supabase.from("objection_playbook").insert(
         sanitizeWritePayload({
-        category: "Master Training Studio Rebuttal Playbook",
-        response: sanitizedRebuttal,
+          category: "Master Training Studio Rebuttal Playbook",
+          response: sanitizedRebuttal,
         }),
       );
     }
@@ -2228,8 +2283,8 @@ export const adminSaveLearnedSkill = createServerFn({ method: "POST" })
     if (data.category === "rebuttal") {
       await context.supabase.from("objection_playbook").insert(
         sanitizeWritePayload({
-        category: `Hermes Skill v${nextVersion}: ${data.title}`,
-        response: sanitizedRule,
+          category: `Hermes Skill v${nextVersion}: ${data.title}`,
+          response: sanitizedRule,
         }),
       );
     }

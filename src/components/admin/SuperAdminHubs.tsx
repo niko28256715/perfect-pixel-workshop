@@ -11,7 +11,9 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { GrowthDirectorConsole } from "@/components/admin/GrowthDirectorConsole";
+import { GmailRotationPool } from "@/components/admin/GmailRotationPool";
 import { appendNikoChatMessage, readNikoChannelTurns } from "@/lib/chat-history";
+import { NotificationChannelsSelector } from "@/components/common/NotificationChannelsSelector";
 import {
   deepSanitizeUtf8,
   hasInvalidUtf8,
@@ -352,30 +354,27 @@ export function inferMutationProposalFromText(
   text: string,
 ): Omit<StagedSystemMutation, "id" | "createdAt" | "status"> | null {
   const trimmed = text.trim();
-  if (!trimmed) return null;
-  const wantsMutation =
-    /(change|update|modify|edit|set|deploy|optimi[sz]e|rewrite|patch|pricing|script|routing|ui copy|copy)/i.test(
-      trimmed,
-    );
-  if (!wantsMutation) return null;
+  const command = trimmed.match(/^(?:mutation|code_edit):\s*(.+)$/is);
+  if (!command) return null;
+  const proposal = command[1].trim();
   const isStructural = /(component|route|tsx|ts|css|api|code|file|structural|github)/i.test(
-    trimmed,
+    proposal,
   );
   const scope: StagedSystemMutation["scope"] = isStructural ? "structural_code" : "dynamic_config";
-  const target = /(pricing|tier)/i.test(trimmed)
+  const target = /(pricing|tier)/i.test(proposal)
     ? "Pricing tiers / commercial rules"
-    : /(script|objection|prompt)/i.test(trimmed)
+    : /(script|objection|prompt)/i.test(proposal)
       ? "Agent scripts / objection playbook"
-      : /(route|routing|dispatch)/i.test(trimmed)
+      : /(route|routing|dispatch)/i.test(proposal)
         ? "Routing / dispatch rules"
-        : /(ui|copy|headline|cta)/i.test(trimmed)
+        : /(ui|copy|headline|cta)/i.test(proposal)
           ? "Live UI copy"
           : "System configuration";
   const before =
     scope === "dynamic_config"
       ? "Current live configuration (active)"
       : "Current repository implementation (HEAD)";
-  const after = trimmed;
+  const after = proposal;
   const githubPatch = `diff --git a/<target-file> b/<target-file>\n--- a/<target-file>\n+++ b/<target-file>\n@@\n- ${before}\n+ ${after}\n\n# Structural edit proposal staged by Hermes/Niko for Super-Admin review.\n# Apply in GitHub/repo only after explicit approval.`;
   const liveOverrideKey =
     scope === "dynamic_config" ? `approved_mutation_${Date.now()}` : undefined;
@@ -896,9 +895,15 @@ export function MasterAgentCommandConsole({
           { role: "assistant", content: "Learned & locked into permanent memory" },
         ]);
         try {
-          appendNikoChatMessage("admin_master", "assistant", "Learned & locked into permanent memory");
+          appendNikoChatMessage(
+            "admin_master",
+            "assistant",
+            "Learned & locked into permanent memory",
+          );
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Could not save the assistant reply.");
+          toast.error(
+            error instanceof Error ? error.message : "Could not save the assistant reply.",
+          );
         }
         toast.success("Learned & locked into permanent memory");
         await onReload();
@@ -963,13 +968,6 @@ export function MasterAgentCommandConsole({
         appendNikoChatMessage("admin_master", "assistant", reply);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not save the assistant reply.");
-      }
-      const replyProposal = inferMutationProposalFromText(reply);
-      if (replyProposal && /(propos|recommend|optimization|change|update|deploy)/i.test(reply)) {
-        stageProposal({
-          ...replyProposal,
-          requestedBy: "Niko/Hermes optimization proposal",
-        });
       }
       if (res.actionsExecuted.length > 0) {
         toast.success(res.actionsExecuted.join(" "));
@@ -3859,67 +3857,58 @@ export function OutreachEngineHub({
     );
   };
 
-function OutreachCredentialsBridgeSection() {
+  function OutreachCredentialsBridgeSection({
+    accounts,
+    onReload,
+  }: {
+    accounts: CommandDeckDataset["outreach"];
+    onReload: () => Promise<void>;
+  }) {
     const [secrets, setSecrets] = useState<Record<string, string>>(() => ({
       ...(readAdminSecrets() as Record<string, string>),
     }));
-  const [busy, setBusy] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<Record<string, { ok: boolean; text: string }>>({});
+    const [busy, setBusy] = useState<string | null>(null);
+    const [testResult, setTestResult] = useState<Record<string, { ok: boolean; text: string }>>({});
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const merged = await hydrateAdminSecrets();
+    useEffect(() => {
+      void (async () => {
+        try {
+          const merged = await hydrateAdminSecrets();
           setSecrets((prev) => ({ ...merged, ...prev }) as Record<string, string>);
-      } catch {}
-    })();
-  }, []);
+        } catch {}
+      })();
+    }, []);
 
-  const update = (key: AdminSecretKey, value: string) => {
-    setSecrets((prev) => ({ ...prev, [key]: value }));
-  };
+    const update = (key: AdminSecretKey, value: string) => {
+      setSecrets((prev) => ({ ...prev, [key]: value }));
+    };
 
-  const save = async (key: AdminSecretKey) => {
-    setBusy(`save:${key}`);
-    try {
-      await saveAdminSecretField(key, (secrets[key] || "").trim());
-      toast.success(`${key} saved to API Vault.`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : `Could not save ${key}.`);
-    } finally {
-      setBusy(null);
-    }
-  };
+    const save = async (key: AdminSecretKey) => {
+      setBusy(`save:${key}`);
+      try {
+        await saveAdminSecretField(key, (secrets[key] || "").trim());
+        toast.success(`${key} saved to API Vault.`);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : `Could not save ${key}.`);
+      } finally {
+        setBusy(null);
+      }
+    };
 
-  const saveMany = async (keys: AdminSecretKey[]) => {
-    setBusy(`save:bulk`);
-    try {
-      for (const key of keys) await saveAdminSecretField(key, (secrets[key] || "").trim());
-      toast.success("Credentials saved to API Vault.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save credentials.");
-    } finally {
-      setBusy(null);
-    }
-  };
+    const saveMany = async (keys: AdminSecretKey[]) => {
+      setBusy(`save:bulk`);
+      try {
+        for (const key of keys) await saveAdminSecretField(key, (secrets[key] || "").trim());
+        toast.success("Credentials saved to API Vault.");
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Could not save credentials.");
+      } finally {
+        setBusy(null);
+      }
+    };
 
-  const testSmtp = () => {
-    const email = (secrets.GMAIL_POOL_EMAIL || "").trim();
-    const appPw = (secrets.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
-    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && /^[A-Za-z0-9]{16}$/.test(appPw);
-      setTestResult((p) => ({
-        ...p,
-        gmail: {
-          ok,
-          text: ok
-            ? "SMTP credentials format valid (16-char Google App Password). Ready for Gmail/Workspace dispatch."
-            : "Invalid Gmail/App Password. Use a 16-character Google App Password.",
-        },
-      }));
-  };
-
-  const testSocial = () => {
-    const api = (secrets.UNIPILE_OR_PHANTOMBUSTER_API_KEY || "").trim();
+    const testSocial = () => {
+      const api = (secrets.UNIPILE_OR_PHANTOMBUSTER_API_KEY || "").trim();
       const ids = [
         secrets.LINKEDIN_ACCOUNT_ID,
         secrets.INSTAGRAM_ACCOUNT_ID,
@@ -3927,7 +3916,7 @@ function OutreachCredentialsBridgeSection() {
       ]
         .map((v) => (v || "").trim())
         .filter(Boolean);
-    const ok = api.length >= 8 && ids.length >= 1;
+      const ok = api.length >= 8 && ids.length >= 1;
       setTestResult((p) => ({
         ...p,
         social: {
@@ -3937,22 +3926,7 @@ function OutreachCredentialsBridgeSection() {
             : "Provide UNIPILE/Phantombuster API key and at least one connected LinkedIn/Instagram/TikTok account ID.",
         },
       }));
-  };
-
-  const testWhatsAppAlerts = () => {
-    const adminWa = (secrets.SUPER_ADMIN_WHATSAPP || "").trim();
-    const token = (secrets.WHATSAPP_CLOUD_API_TOKEN || "").trim();
-    const ok = /^\+?[1-9]\d{7,14}$/.test(adminWa.replace(/[\s()-]/g, ""));
-    setTestResult((p) => ({
-      ...p,
-      voice: {
-        ok,
-        text: ok
-          ? `WhatsApp alert destination configured${adminWa ? ` (${adminWa})` : ""}${token ? " with provider token present." : ". Add WHATSAPP_CLOUD_API_TOKEN in the API Vault for live delivery."}`
-          : "Configure SUPER_ADMIN_WHATSAPP with a valid international number in the API Vault.",
-      },
-    }));
-  };
+    };
 
     const Field = ({
       k,
@@ -3965,8 +3939,8 @@ function OutreachCredentialsBridgeSection() {
       placeholder?: string;
       type?: string;
     }) => (
-    <label className="block">
-      <span className="mb-1 block text-[11px] text-[#A1A1AA]">{label}</span>
+      <label className="block">
+        <span className="mb-1 block text-[11px] text-[#A1A1AA]">{label}</span>
         <Input
           type={type}
           value={secrets[k] || ""}
@@ -3974,8 +3948,8 @@ function OutreachCredentialsBridgeSection() {
           placeholder={placeholder}
           className="h-8 border-[#222222] bg-[#050505] text-xs text-white placeholder:text-[#A1A1AA]"
         />
-      <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[#A1A1AA]">
-        <span>{maskSecret(secrets[k])}</span>
+        <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[#A1A1AA]">
+          <span>{maskSecret(secrets[k])}</span>
           <button
             type="button"
             className="text-white hover:underline"
@@ -3984,14 +3958,14 @@ function OutreachCredentialsBridgeSection() {
           >
             Save
           </button>
-      </div>
-    </label>
-  );
+        </div>
+      </label>
+    );
 
-  return (
-    <section className="rounded-xl border border-[#222222] bg-[#0E0E10] p-5 space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+    return (
+      <section className="rounded-xl border border-[#222222] bg-[#0E0E10] p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
             <h3 className="text-sm font-semibold text-white">
               Real Outreach Credentials &amp; WhatsApp Alerts
             </h3>
@@ -4000,7 +3974,7 @@ function OutreachCredentialsBridgeSection() {
               Gmail/Workspace, Smartlead/Instantly, and LinkedIn/Instagram/TikTok outreach with
               Super-Admin WhatsApp alerting.
             </p>
-        </div>
+          </div>
           <Button
             type="button"
             size="sm"
@@ -4009,63 +3983,22 @@ function OutreachCredentialsBridgeSection() {
             disabled={busy === "save:bulk"}
             onClick={() =>
               void saveMany([
-                "GMAIL_POOL_EMAIL",
-                "GMAIL_APP_PASSWORD",
                 "SMARTLEAD_INSTANTLY_API_KEY",
                 "UNIPILE_OR_PHANTOMBUSTER_API_KEY",
                 "LINKEDIN_ACCOUNT_ID",
                 "INSTAGRAM_ACCOUNT_ID",
                 "TIKTOK_ACCOUNT_ID",
                 "SUPER_ADMIN_WHATSAPP",
-                "WHATSAPP_CLOUD_API_TOKEN",
               ])
             }
           >
-          Save All Credentials
-        </Button>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-3">
-        <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-semibold text-white">Gmail Pool &amp; Cold Email</h4>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-7 border-[#222222] bg-[#0E0E10] text-[11px] text-white"
-                onClick={testSmtp}
-              >
-                [Test SMTP]
-              </Button>
-            </div>
-          <Field k="GMAIL_POOL_EMAIL" label="Email Address" placeholder="niko@yourdomain.com" />
-            <Field
-              k="GMAIL_APP_PASSWORD"
-              label="16-Char Google App Password"
-              placeholder="abcdefghijklmnop"
-              type="password"
-            />
-            <Field
-              k="SMARTLEAD_INSTANTLY_API_KEY"
-              label="SMARTLEAD / INSTANTLY API Key (optional)"
-              placeholder="sl_... / inst_..."
-              type="password"
-            />
-            {testResult.gmail ? (
-              <div className="flex items-start gap-2 rounded border border-[#222222] bg-[#0E0E10] p-2 text-[11px] text-white">
-                <span
-                  className={cn(
-                    "mt-1 h-2 w-2 shrink-0 rounded-full",
-                    testResult.gmail.ok ? "bg-[#10B981]" : "bg-[#EF4444]",
-                  )}
-                />
-                <span>{testResult.gmail.text}</span>
-              </div>
-            ) : null}
+            Save All Credentials
+          </Button>
         </div>
 
-        <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 space-y-2">
+        <div className="grid gap-4 xl:grid-cols-3">
+          <GmailRotationPool accounts={accounts} onReload={onReload} />
+          <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-semibold text-white">Social Outreach Bridge</h4>
               <Button
@@ -4110,52 +4043,33 @@ function OutreachCredentialsBridgeSection() {
                 <span>{testResult.social.text}</span>
               </div>
             ) : null}
-        </div>
+          </div>
 
-        <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-semibold text-white">WhatsApp Alerts</h4>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-7 border-[#222222] bg-[#0E0E10] text-[11px] text-white"
-                onClick={testWhatsAppAlerts}
-              >
-                Test WhatsApp
-              </Button>
-            </div>
-            <Field
-              k="SUPER_ADMIN_WHATSAPP"
-              label="SUPER_ADMIN_WHATSAPP"
-              placeholder="+94741520966"
+          <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 space-y-2">
+            <h4 className="text-xs font-semibold text-white">WhatsApp Alerts</h4>
+            <NotificationChannelsSelector
+              mode="admin"
+              title="Alert Destination & Channels"
+              description="Set the phone number or handle and choose WhatsApp Message, WhatsApp Call, Direct Call, SMS, Telegram, IG DM, or Messenger. No WhatsApp Cloud token is required here."
+              onSaved={({ destination }) => {
+                update("SUPER_ADMIN_WHATSAPP", destination);
+                void saveAdminSecretField("SUPER_ADMIN_WHATSAPP", destination).catch(
+                  (error: unknown) =>
+                    toast.error(
+                      error instanceof Error ? error.message : "Could not save alert destination.",
+                    ),
+                );
+              }}
             />
-            <Field
-              k="WHATSAPP_CLOUD_API_TOKEN"
-              label="WHATSAPP_CLOUD_API_TOKEN"
-              placeholder="EAAG... / token"
-              type="password"
-            />
-            {testResult.voice ? (
-              <div className="flex items-start gap-2 rounded border border-[#222222] bg-[#0E0E10] p-2 text-[11px] text-white">
-                <span
-                  className={cn(
-                    "mt-1 h-2 w-2 shrink-0 rounded-full",
-                    testResult.voice.ok ? "bg-[#10B981]" : "bg-[#EF4444]",
-                  )}
-                />
-                <span>{testResult.voice.text}</span>
-              </div>
-            ) : null}
             <div className="text-[10px] text-[#A1A1AA]">
               Public demos run 100% via In-Browser Web Audio; client agencies connect their own
               BYO-SIP Trunk inside /agency/dashboard.
             </div>
+          </div>
         </div>
-      </div>
-    </section>
-  );
-}
+      </section>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -4167,7 +4081,7 @@ function OutreachCredentialsBridgeSection() {
             .length
         }
       />
-      <OutreachCredentialsBridgeSection />
+      <OutreachCredentialsBridgeSection accounts={data.outreach} onReload={onReload} />
       {/* Overall Outreach Work Summary + Autopilot Mode + Agent Permission */}
       <section className="rounded-xl border border-[#222222] bg-[#0E0E10] p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">

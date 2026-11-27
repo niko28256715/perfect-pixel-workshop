@@ -1,4 +1,3 @@
-
 import { getAdminSecret } from "./admin-vault";
 import {
   buildHermesSubAgentPromptBlock,
@@ -8,6 +7,7 @@ import {
 import { safeDecode } from "./utf8-sanitize";
 import { authenticatedConversation, landingConversation } from "./conversation.functions";
 import { logWatchdogRecovery } from "./self-healing-watchdog";
+import { conciseExecutiveReply } from "./executive-replies";
 
 export interface BrainTurn {
   role: "user" | "assistant";
@@ -19,11 +19,7 @@ export type NikoBrainTurn = BrainTurn;
 export type NikoBrainMessage = BrainTurn;
 
 export type LearnedSkillCategory =
-  | "rebuttal"
-  | "pricing"
-  | "underwriting"
-  | "playbook"
-  | "system_rule";
+  "rebuttal" | "pricing" | "underwriting" | "playbook" | "system_rule";
 
 export interface HermesLearnedSkillPayload {
   title: string;
@@ -113,7 +109,11 @@ function buildGroundedAgencyContext(ctx: {
   voiceScripts?: Array<{ script_name?: string; script_content?: string }>;
   pastObjections?: Array<{ objection?: string; rebuttal?: string }>;
   knowledgeEntries?: Array<{ title?: string; summary?: string; content?: string }>;
-  rebuttals?: Array<{ objection_pattern?: string; rebuttal_script?: string; close_technique?: string }>;
+  rebuttals?: Array<{
+    objection_pattern?: string;
+    rebuttal_script?: string;
+    close_technique?: string;
+  }>;
 }) {
   const sections: string[] = [];
   const scripts = (ctx.voiceScripts ?? [])
@@ -155,7 +155,11 @@ function parseJsonSnippet(text: string): Record<string, any> | null {
 
 function inferSkillCategory(text: string): LearnedSkillCategory {
   const lower = text.toLowerCase();
-  if (/rebuttal|objection|already renewed|too expensive|not interested|think about it|state farm|coverage/.test(lower)) {
+  if (
+    /rebuttal|objection|already renewed|too expensive|not interested|think about it|state farm|coverage/.test(
+      lower,
+    )
+  ) {
     return "rebuttal";
   }
   if (/price|pricing|\$47\.5|\$45|\$50|discount|roi|block|wallet/.test(lower)) {
@@ -207,7 +211,9 @@ export function parseInlineNikoLearning(message: string): HermesLearnedSkillPayl
 function normalizeGeminiContents(turns: BrainTurn[], userMessage: string) {
   const combined: Array<{ role: "user" | "model"; text: string }> = [];
   for (const turn of turns) {
-    const text = String(turn?.content ?? "").trim().slice(0, 2000);
+    const text = String(turn?.content ?? "")
+      .trim()
+      .slice(0, 2000);
     if (!text) continue;
     const role: "user" | "model" = turn.role === "assistant" ? "model" : "user";
     if (combined.length === 0 && role === "model") {
@@ -351,7 +357,11 @@ function intelligentOperationalBrain(params: {
     (params.contextText.toLowerCase().includes("teaching studio") ||
       /\b(teach|when prospect|rebuttal|rule:|override|always say|never say|pitch)\b/i.test(lower));
 
-  if ((params.persona === "admin" || params.mode === "admin_hermes") && isTeachingIntent && msg.length > 14) {
+  if (
+    (params.persona === "admin" || params.mode === "admin_hermes") &&
+    isTeachingIntent &&
+    msg.length > 14
+  ) {
     const category = inferSkillCategory(msg);
     const title = deriveSkillTitle(msg);
     const learned_skill: HermesLearnedSkillPayload = {
@@ -370,7 +380,9 @@ function intelligentOperationalBrain(params: {
 
   // Demo roleplay / consultative closer flow
   if (params.persona === "demo" || params.mode === "demo_roleplay") {
-    if (/\b(activate|checkout|sign me up|buy now|start now|lock in|move forward|ready)\b/i.test(lower)) {
+    if (
+      /\b(activate|checkout|sign me up|buy now|start now|lock in|move forward|ready)\b/i.test(lower)
+    ) {
       return {
         reply:
           "Let's go! I'm popping open your $2,500 Enterprise Launch checkout right now—you're locking in 10 free qualified warm transfers plus your 14-day guarantee. OPEN_CHECKOUT",
@@ -381,7 +393,10 @@ function intelligentOperationalBrain(params: {
     const dials = lines * 60;
     const xfers = Math.round(dials * 0.08);
     const unitRate = lines >= 1000 ? "$45" : lines >= 100 ? "$47.50" : "$50";
-    const wantsShortDesc = /\b(short description|describe|explain|breakdown|detail|how does|tell me more)\b/i.test(lower);
+    const wantsShortDesc =
+      /\b(short description|describe|explain|breakdown|detail|how does|tell me more)\b/i.test(
+        lower,
+      );
     if (wantsShortDesc) {
       return {
         reply: wrapUnique(
@@ -401,7 +416,8 @@ function intelligentOperationalBrain(params: {
   const hermesBridge = readHermesStrategyFromBridge();
   const persistedMemory = readAgentMemoryFromLocalStorage();
   const activeSkillCount = persistedMemory?.versionedSkills?.length ?? 0;
-  const prioritizedTopNiche = hermesBridge?.prioritizedNiches?.[0] || "US Life & Final Expense Agencies";
+  const prioritizedTopNiche =
+    hermesBridge?.prioritizedNiches?.[0] || "US Life & Final Expense Agencies";
   const vaultPromptHint = !hasGeminiKeyHint
     ? " [Connect Groq / OpenAI / Gemini Key in Vault for live LLM reasoning]"
     : "";
@@ -418,7 +434,8 @@ function intelligentOperationalBrain(params: {
   if ((params.persona === "admin" || params.mode === "admin_hermes") && isGreetingOrStatus) {
     const isExplicitStatus = /\b(status|check in|checking in|ready|online)\b/i.test(lower);
     const convRate = totalCalls > 0 ? ((totalTransfers / totalCalls) * 100).toFixed(1) : "8.0";
-    const hermesSuffix = activeSkillCount > 0 ? ` ${activeSkillCount} Hermes SKILL.md rule(s) active.` : "";
+    const hermesSuffix =
+      activeSkillCount > 0 ? ` ${activeSkillCount} Hermes SKILL.md rule(s) active.` : "";
     if (isExplicitStatus) {
       return {
         reply: wrapUnique(
@@ -427,16 +444,23 @@ function intelligentOperationalBrain(params: {
         ),
       };
     }
+    const activeRulesSuffix =
+      activeSkillCount > 0 ? `, with ${activeSkillCount} Hermes rule(s) active` : "";
+    const nextStep = !hasGeminiKeyHint
+      ? "Connect Groq / OpenAI / Gemini Key in Vault for live LLM reasoning."
+      : "Ask about fleet bottlenecks, outreach velocity, line caps, or a new Hermes rule.";
     return {
       reply: wrapUnique(
-        `${prettyMode} command desk active — ${activeAgencies} of ${totalAgencies || activeAgencies} agencies live, $${clearedFloat.toLocaleString()} cleared float, ${prospectsCount} tracked prospects, and ${unreadReplies} unread replies in queue.${hermesSuffix} Ask about fleet bottlenecks, outreach hunter velocity, line caps, or teach Hermes a new rule.${vaultPromptHint}`,
+        `${prettyMode} command desk active — ${activeAgencies} of ${totalAgencies || activeAgencies} agencies live, $${clearedFloat.toLocaleString()} cleared float, ${prospectsCount} tracked prospects, and ${unreadReplies} unread replies in queue${activeRulesSuffix}. ${nextStep}`,
         `Compliance window check: ${windowLabel}.`,
       ),
     };
   }
 
   // Admin / Executive console operational queries — parsed by specific intent first
-  if (/\b(why|reason|how come|broken|not working|stopped|paused|held|hold|explain)\b/i.test(lower)) {
+  if (
+    /\b(why|reason|how come|broken|not working|stopped|paused|held|hold|explain)\b/i.test(lower)
+  ) {
     const reasons: string[] = [];
     if (!hasGeminiKeyHint) {
       reasons.push(
@@ -471,7 +495,11 @@ function intelligentOperationalBrain(params: {
     };
   }
 
-  if (/\b(outreach|hunter|campaign|prospect|scrape|discovery|waitlist|tiktok|scale|autopilot)\b/i.test(lower)) {
+  if (
+    /\b(outreach|hunter|campaign|prospect|scrape|discovery|waitlist|tiktok|scale|autopilot)\b/i.test(
+      lower,
+    )
+  ) {
     return {
       reply: wrapUnique(
         `Autonomous Growth Engine (${modeLabel}): ${outreachAccountsCount} sender account(s) armed, ${prospectsCount} discovered agency prospect(s) tracked, and ${waitlistCount} budget-stalled lead(s) queued in Day-31 price_waitlist. Live Gemini Search + r.jina.ai discovery, Email, and LinkedIn/IG/TikTok DMs run 24/7, while outbound phone calls obey ${windowLabel}.`,
@@ -483,7 +511,10 @@ function intelligentOperationalBrain(params: {
   if (/\b(throttle|cap|limit|line|lines|pacing|60)\b/i.test(lower)) {
     const fleetSample = fleetSummaryList
       .slice(0, 3)
-      .map((f) => `${f.agency_name || "Agency"} (${f.activeLines ?? 10} lines/${((f.activeLines ?? 10) * 60).toLocaleString()} dials/day)`)
+      .map(
+        (f) =>
+          `${f.agency_name || "Agency"} (${f.activeLines ?? 10} lines/${((f.activeLines ?? 10) * 60).toLocaleString()} dials/day)`,
+      )
       .join(", ");
     return {
       reply: wrapUnique(
@@ -497,7 +528,10 @@ function intelligentOperationalBrain(params: {
     const replyPreview = recentReplies.length
       ? ` Latest: ${recentReplies
           .slice(0, 2)
-          .map((r) => `[${r.channel || "dm"}] ${r.sender || "Prospect"}: "${String(r.preview || "").slice(0, 70)}"`)
+          .map(
+            (r) =>
+              `[${r.channel || "dm"}] ${r.sender || "Prospect"}: "${String(r.preview || "").slice(0, 70)}"`,
+          )
           .join(" | ")}.`
       : "";
     return {
@@ -508,7 +542,11 @@ function intelligentOperationalBrain(params: {
     };
   }
 
-  if (/\b(diagnostic|bottleneck|did|health|compliance|audit|sunday|window|tcpa|naic|lockout)\b/i.test(lower)) {
+  if (
+    /\b(diagnostic|bottleneck|did|health|compliance|audit|sunday|window|tcpa|naic|lockout)\b/i.test(
+      lower,
+    )
+  ) {
     return {
       reply: wrapUnique(
         `Fleet Diagnostics: ${activeAgencies}/${totalAgencies || activeAgencies} agencies active, ${flaggedDids} DID(s) below 70 reputation, ${lockoutCount} Transfer #11 wallet lockout(s), and ${pendingSettlements} pending settlement(s). Compliance state: ${windowLabel} under NAIC Model 570/613 guardrails.`,
@@ -517,11 +555,16 @@ function intelligentOperationalBrain(params: {
     };
   }
 
-  if (/\b(fleet|performance|summary|brief|status|summarize|report|overview|work|today)\b/i.test(lower)) {
+  if (
+    /\b(fleet|performance|summary|brief|status|summarize|report|overview|work|today)\b/i.test(lower)
+  ) {
     const convRate = totalCalls > 0 ? ((totalTransfers / totalCalls) * 100).toFixed(1) : "8.0";
     const fleetSample = fleetSummaryList
       .slice(0, 3)
-      .map((f) => `${f.agency_name || "Agency"} (${f.dialerStatus || "active"}, $${Number(f.clearedBalance ?? 0).toLocaleString()})`)
+      .map(
+        (f) =>
+          `${f.agency_name || "Agency"} (${f.dialerStatus || "active"}, $${Number(f.clearedBalance ?? 0).toLocaleString()})`,
+      )
       .join(", ");
     return {
       reply: wrapUnique(
@@ -531,7 +574,11 @@ function intelligentOperationalBrain(params: {
     };
   }
 
-  if (/\b(revenue|float|wallet|settlement|price|pricing|roi|volume|tier|money|cash|2500|2,500)\b/i.test(lower)) {
+  if (
+    /\b(revenue|float|wallet|settlement|price|pricing|roi|volume|tier|money|cash|2500|2,500)\b/i.test(
+      lower,
+    )
+  ) {
     return {
       reply: wrapUnique(
         `Revenue & Settlement Brief: Cleared wallet float stands at $${clearedFloat.toLocaleString(undefined, { minimumFractionDigits: 2 })} with ${pendingSettlements} pending approval(s). Active transfer tiers: $50 base, $47.50 at 100+ lines ($22k/day block), and $45 at 1,000+ lines ($200k/day block), billed strictly on >20s closer talk-time after the 10-transfer free trial.`,
@@ -542,9 +589,10 @@ function intelligentOperationalBrain(params: {
 
   if (params.persona === "admin" || params.mode === "admin_hermes") {
     const convRate = totalCalls > 0 ? ((totalTransfers / totalCalls) * 100).toFixed(1) : "8.0";
-    const wantsStrategy = /\b(next|quarter|focus|grow|scale|niche|hermes|script|playbook|recommend|strategy|improve)\b/i.test(
-      lower,
-    );
+    const wantsStrategy =
+      /\b(next|quarter|focus|grow|scale|niche|hermes|script|playbook|recommend|strategy|improve)\b/i.test(
+        lower,
+      );
     const focusLead = wantsStrategy
       ? `Hermes Strategy Recommendation (${prettyMode}): Prioritize ${prioritizedTopNiche} while pushing warm demos to ?invite=NIKO2026.`
       : `Operational Readout (${prettyMode}):`;
@@ -639,10 +687,12 @@ function detectCheckoutIntent(params: {
   persona?: string;
   mode?: string;
 }) {
-  const combined = `${params.userMessage}\n${params.reply}\n${params.contextText ?? ""}`.toLowerCase();
-  const explicitAsk = /\b(activate|checkout|sign me up|buy now|start now|lock in|take my payment|open checkout|lemon ?squeezy)\b/i.test(
-    `${params.userMessage}\n${params.reply}`,
-  );
+  const combined =
+    `${params.userMessage}\n${params.reply}\n${params.contextText ?? ""}`.toLowerCase();
+  const explicitAsk =
+    /\b(activate|checkout|sign me up|buy now|start now|lock in|take my payment|open checkout|lemon ?squeezy)\b/i.test(
+      `${params.userMessage}\n${params.reply}`,
+    );
   const demoOrSales =
     params.persona === "demo" ||
     params.mode === "demo_roleplay" ||
@@ -690,7 +740,10 @@ function asStringContext(context: BrainContext | string | undefined): {
     .join("\n");
   const skillsBlock = (context.learnedSkills ?? [])
     .slice(0, 8)
-    .map((s, i) => `${i + 1}. ${s.title || "Skill"}${s.trigger_text ? ` [${s.trigger_text}]` : ""}: ${s.content}`)
+    .map(
+      (s, i) =>
+        `${i + 1}. ${s.title || "Skill"}${s.trigger_text ? ` [${s.trigger_text}]` : ""}: ${s.content}`,
+    )
     .join("\n");
   const training = (context.trainingFiles ?? []).slice(0, 20).join(", ");
   const parts = [
@@ -711,7 +764,9 @@ function normalizeOpenAiMessages(
     { role: "system", content: systemInstruction },
   ];
   for (const turn of turns) {
-    const text = String(turn?.content ?? "").trim().slice(0, 2000);
+    const text = String(turn?.content ?? "")
+      .trim()
+      .slice(0, 2000);
     if (!text) continue;
     const role = turn.role === "assistant" ? "assistant" : "user";
     const prev = messages[messages.length - 1];
@@ -894,7 +949,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       mode,
     });
     return {
-      reply: stripStructuredMarkers(local.reply) || local.reply,
+      reply: conciseExecutiveReply(stripStructuredMarkers(local.reply) || local.reply),
       mode,
       missingApiKey,
       providerUsed: "local",
@@ -922,8 +977,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   //   (unless demo_roleplay needs server-side public rate limit when no explicit/vault key overrides it),
   //   falling back to the authenticated/landing server gateway only if client providers fail or no vault key is saved.
   const canTryServerFirst =
-    import.meta.env.MODE !== "test" &&
-    (candidates.length === 0 || mode === "demo_roleplay");
+    import.meta.env.MODE !== "test" && (candidates.length === 0 || mode === "demo_roleplay");
 
   if (canTryServerFirst) {
     try {
@@ -947,7 +1001,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
           : await authenticatedConversation({ data: input });
       const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });
       return {
-        reply: stripStructuredMarkers(response.reply),
+        reply: conciseExecutiveReply(stripStructuredMarkers(response.reply)),
         mode,
         missingApiKey: false,
         providerUsed: response.providerUsed as BrainReply["providerUsed"],
@@ -983,8 +1037,12 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
     mode ? `Mode: ${mode}.` : "",
     persona ? `Persona: ${persona}.` : "",
     persona === "admin" || mode === "admin_hermes" ? MASTER_SUB_AGENT_REGISTRY : "",
-    contextInfo.text ? `\nLive Operational Telemetry & Context:\n${contextInfo.text.slice(0, 10000)}` : "",
-    trainingMemory ? `\nPersisted Agent Memory & SKILL.md Rules:\n${trainingMemory.slice(0, 6000)}` : "",
+    contextInfo.text
+      ? `\nLive Operational Telemetry & Context:\n${contextInfo.text.slice(0, 10000)}`
+      : "",
+    trainingMemory
+      ? `\nPersisted Agent Memory & SKILL.md Rules:\n${trainingMemory.slice(0, 6000)}`
+      : "",
     hermesSubAgentBlock ? `\n${hermesSubAgentBlock.slice(0, 3000)}` : "",
     browseUrl ? `\nReference URL: ${browseUrl.slice(0, 1000)}` : "",
     persona === "admin" || mode === "admin_hermes"
@@ -1010,7 +1068,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       persona,
       mode,
     });
-    const reply = stripStructuredMarkers(rawReply) || rawReply.trim();
+    const reply = conciseExecutiveReply(stripStructuredMarkers(rawReply) || rawReply.trim());
     return {
       reply,
       mode,
@@ -1076,7 +1134,11 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
             message: "Failover recovered via OpenAI gpt-4o-mini.",
           });
         }
-        return finalizeReply(res.text, "Active OpenAI chain hit via gpt-4o-mini (200 OK).", "openai");
+        return finalizeReply(
+          res.text,
+          "Active OpenAI chain hit via gpt-4o-mini (200 OK).",
+          "openai",
+        );
       }
       failedAttempts += 1;
       continue;
@@ -1149,7 +1211,11 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
                 message: `Failover recovered via Gemini ${model}.`,
               });
             }
-            return finalizeReply(rawReply, `Active Gemini chain hit via ${model} (200 OK).`, "gemini");
+            return finalizeReply(
+              rawReply,
+              `Active Gemini chain hit via ${model} (200 OK).`,
+              "gemini",
+            );
           } catch {
             failedAttempts += 1;
             break;
@@ -1177,7 +1243,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       });
       const checkout = detectCheckoutIntent({ reply: response.reply, userMessage, persona, mode });
       return {
-        reply: stripStructuredMarkers(response.reply),
+        reply: conciseExecutiveReply(stripStructuredMarkers(response.reply)),
         mode,
         missingApiKey: false,
         providerUsed: response.providerUsed as BrainReply["providerUsed"],
@@ -1189,7 +1255,9 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   }
 
   if (candidates.length > 0) {
-    throw new Error("The configured AI provider could not complete the request. Please verify your Vault API key.");
+    throw new Error(
+      "The configured AI provider could not complete the request. Please verify your Vault API key.",
+    );
   }
   return buildLocalBrainReply(true);
 }

@@ -42,7 +42,9 @@ export function NotificationChannelsSelector({
           ? await getAdminAlertPreferences()
           : await getAgencyAlertPreferences({ data: agencyId ? { agencyId } : {} });
       if (prefs) {
-        if (typeof prefs.destination === "string") setDestination(prefs.destination);
+        if (typeof prefs.destination === "string") {
+          setDestination(mode === "admin" ? "+94741520966" : prefs.destination);
+        }
         if (Array.isArray(prefs.channels) && prefs.channels.length > 0) {
           setChannels(prefs.channels);
         }
@@ -74,7 +76,7 @@ export function NotificationChannelsSelector({
 
   const handleSave = async (event: FormEvent) => {
     event.preventDefault();
-    const cleanedDest = destination.trim();
+    const cleanedDest = mode === "admin" ? "+94741520966" : destination.trim();
     if (cleanedDest.length < 2) {
       toast.error("Enter a valid phone number, WhatsApp number, or social handle.");
       return;
@@ -121,6 +123,15 @@ export function NotificationChannelsSelector({
   const subtitle =
     description ??
     "Zero API key lock-in: pick your primary contact destination and active notification channels for instant transfers, settlements, and escalations.";
+  const channelLabels: Record<AlertChannelOption, string> = {
+    "WhatsApp Message": "WhatsApp Message",
+    "WhatsApp Call": "WhatsApp Call",
+    "Direct Phone Call": "Direct Call",
+    SMS: "SMS",
+    Telegram: "Telegram",
+    "Instagram DM": "IG DM",
+    "Facebook Messenger": "Messenger",
+  };
 
   return (
     <section
@@ -157,6 +168,7 @@ export function NotificationChannelsSelector({
             id={`alert-destination-${mode}`}
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
+            readOnly={mode === "admin"}
             placeholder="+94741520966, @telegram_handle, @ig_handle"
             maxLength={250}
             className="border-[#27272A] bg-[#050505] font-mono text-xs text-white placeholder:text-[#A1A1AA]/60"
@@ -193,7 +205,7 @@ export function NotificationChannelsSelector({
                   )}
                 >
                   {selected ? <Check className="h-3 w-3 shrink-0" /> : null}
-                  <span>{channel}</span>
+                  <span>{channelLabels[channel]}</span>
                 </button>
               );
             })}

@@ -6,6 +6,7 @@ import {
   FleetOperationsHub,
   MasterAgentCommandConsole,
   OutreachEngineHub,
+  inferMutationProposalFromText,
   type CommandDeckDataset,
 } from "@/components/admin/SuperAdminHubs";
 import { AgencyWorkspace } from "@/components/agency/AgencyWorkspace";
@@ -14,6 +15,19 @@ import { computeFleetEngineSnapshot } from "@/lib/niko-engine";
 const mockGetUser = vi.fn();
 const mockRpc = vi.fn();
 const mockFrom = vi.fn();
+
+describe("explicit mutation command trigger", () => {
+  it("only stages chat proposals when a directive starts with mutation: or code_edit:", () => {
+    expect(inferMutationProposalFromText("Please update the homepage copy")).toBeNull();
+    expect(inferMutationProposalFromText("mutation: change the pricing tier label")?.after).toBe(
+      "change the pricing tier label",
+    );
+    expect(inferMutationProposalFromText("code_edit: update the dashboard component")?.scope).toBe(
+      "structural_code",
+    );
+    expect(inferMutationProposalFromText("Please run mutation: update pricing")).toBeNull();
+  });
+});
 
 if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = class ResizeObserver {
@@ -74,7 +88,8 @@ vi.mock("@/lib/niko-brain-client", async (importOriginal) => {
   return {
     ...actual,
     invokeNikoBrain: (...args: unknown[]) => mockInvokeNikoBrain(...args),
-    speakNikoVoice: (text: string, mode: string, cb?: () => void) => mockSpeakNikoVoice(text, mode, cb),
+    speakNikoVoice: (text: string, mode: string, cb?: () => void) =>
+      mockSpeakNikoVoice(text, mode, cb),
   };
 });
 
@@ -648,7 +663,10 @@ describe("Super-Admin Impersonation Bypass, Baritone Voice, Hermes Teaching & En
     unmount();
 
     // Once a key is stored, the prompt badge disappears
-    localStorage.setItem("niko_admin_secrets_v1", JSON.stringify({ GROQ_API_KEY: "gsk_live_test" }));
+    localStorage.setItem(
+      "niko_admin_secrets_v1",
+      JSON.stringify({ GROQ_API_KEY: "gsk_live_test" }),
+    );
     const { unmount: unmountWithKey } = render(
       <MasterAgentCommandConsole
         data={deckData}
@@ -665,7 +683,8 @@ describe("Super-Admin Impersonation Bypass, Baritone Voice, Hermes Teaching & En
 
     // Analytical Hermes conversation does not force a SKILL.md confirmation popup
     mockInvokeNikoBrain.mockResolvedValueOnce({
-      reply: "Term Life velocity is 3.0% while Final Expense leads; prioritize rate-lock audit hook.",
+      reply:
+        "Term Life velocity is 3.0% while Final Expense leads; prioritize rate-lock audit hook.",
       trigger_checkout: false,
     });
     const { unmount: unmountStudio } = render(

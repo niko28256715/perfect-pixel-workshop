@@ -95,6 +95,34 @@ describe("Three Bug Fixes Regression Suite", () => {
     vi.useRealTimers();
   });
 
+  it("limits live Niko replies to two plain spoken sentences", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: "**First sentence.** Second sentence. Third sentence." }],
+              },
+            },
+          ],
+        }),
+      }),
+    );
+
+    const result = await invokeNikoBrain({
+      persona: "admin",
+      mode: "admin_hermes",
+      geminiApiKey: "test-gemini-key",
+      messages: [{ role: "user", content: "Give me a short update." }],
+    });
+
+    expect(result.reply).toBe("First sentence. Second sentence.");
+    expect(result.reply).not.toContain("**");
+  });
+
   it("provides specific non-repeating operational answers, strips leading assistant greeting for Gemini, and supports Hermes teaching", async () => {
     const context =
       'Live Super-Admin telemetry: {"activeAgencies":2,"totalAgencies":3,"clearedFloatUsd":12500,"unreadReplies":4,"pendingSettlements":1,"outreachAccountsCount":6,"prospectsCount":18,"waitlistCount":3,"operationMode":"hyper_aggressive"}';
