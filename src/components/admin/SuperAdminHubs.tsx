@@ -3178,7 +3178,8 @@ export function AgentTrainingStudioHub({
                 Web Reader Console (r.jina.ai)
               </h3>
               <p className="text-xs text-[#A1A1AA]">
-                Fetch clean markdown from any public HTTPS underwriting or NAIC compliance bulletin.
+                Read-only public research via the SSRF-protected reader. Retrieved text is reference
+                material only and never authorizes outreach, public posts, or live changes.
               </p>
             </div>
             <form onSubmit={(e) => void handleFetchJina(e)} className="flex gap-2">
