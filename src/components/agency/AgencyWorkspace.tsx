@@ -960,6 +960,10 @@ export function AgencyWorkspace({
                           </h3>
                           <Wallet className="h-4 w-4 text-[#A1A1AA]" />
                         </div>
+                        <p className="mb-2 text-[10px] text-[#A1A1AA]">
+                          Re-engage eligible policyholders and connect qualified prospects with your
+                          agency closers through live warm transfers.
+                        </p>
                         <p className="text-[11px] text-[#A1A1AA] tabular-nums">
                           Custom deposit (min $500, partial unlock). Cleared: $
                           {clearedBalance.toLocaleString()}.
@@ -2499,14 +2503,16 @@ function AgentStudioSection({
   return (
     <div className="grid gap-6 xl:grid-cols-[340px_1fr]">
       <Card
-        title="Live Mic & Waveform Studio"
-        subtitle="Test live conversation flow using your selected client voice."
+        title="Niko Desk Co-Pilot (Campaign Supervisor)"
+        subtitle="Neutral manager guidance for compliant lead review, closer rotation, and campaign launch readiness."
       >
         <div className="rounded-xl border border-[#222222] bg-[#050505] p-4">
           <PushToTalk
             agentName={agentName || "Ava"}
             agencyName={agency.agency_name || "your agency"}
             tenantId={agency.user_id}
+            displayName="Niko Desk Co-Pilot"
+            inputPlaceholder="Ask Niko Desk Co-Pilot to scrub leads, rotate closer voices, or launch win-back calls..."
             stats={`Niche: ${niche}. Voice: ${agentVoice}. States: ${states.join(", ") || "TX, FL"}.${readHermesStrategyFromBridge()?.winningScripts?.[0]?.rebuttal_script || readAgentMemoryFromLocalStorage()?.winningScripts?.[0]?.anonymizedTranscript ? ` Hermes Script: ${(readHermesStrategyFromBridge()?.winningScripts?.[0]?.rebuttal_script ?? readAgentMemoryFromLocalStorage()?.winningScripts?.[0]?.anonymizedTranscript ?? "").slice(0, 120)}` : ""}`}
           />
           <Button

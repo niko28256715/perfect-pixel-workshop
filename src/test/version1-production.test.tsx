@@ -542,18 +542,25 @@ describe("Version 1.0 Production Guarantees", () => {
       <PushToTalk
         agentName="Ava"
         agencyName="Apex Life Partners"
+        displayName="Niko Desk Co-Pilot"
+        inputPlaceholder="Ask Niko Desk Co-Pilot to scrub leads, rotate closer voices, or launch win-back calls..."
         niche="Term Life"
         linesCount={100}
         onRespond={onRespond}
       />,
     );
 
+    expect(
+      screen.getByPlaceholderText(
+        "Ask Niko Desk Co-Pilot to scrub leads, rotate closer voices, or launch win-back calls...",
+      ),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Start Speaking/i }));
     expect(instances).toHaveLength(1);
     expect(instances[0]?.continuous).toBe(true);
     expect(instances[0]?.interimResults).toBe(true);
 
-    const stopBtn = screen.getByRole("button", { name: /Stop & Send to Ava/i });
+    const stopBtn = screen.getByRole("button", { name: /Stop & Send to Niko Desk Co-Pilot/i });
     expect(stopBtn).toBeInTheDocument();
 
     act(() => {

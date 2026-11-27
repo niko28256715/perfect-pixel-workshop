@@ -23,6 +23,14 @@ describe("Niko executive reply constitution", () => {
     expect(reply.split(/[.!?]\s+/).filter(Boolean).length).toBeLessThanOrEqual(3);
   });
 
+  it("preserves specific consent and capability requirements", () => {
+    const reply = conciseExecutiveReply(
+      "I can't send this email because the recipient is not on an approved consent list. Confirm a verified opt-in before outreach.",
+    );
+    expect(reply).toContain("recipient is not on an approved consent list");
+    expect(reply).toContain("Confirm a verified opt-in");
+  });
+
   it("parses mutation proposals only when the directive starts with an explicit prefix", () => {
     expect(parseExplicitMutationCommand("mutation: update the pricing copy")).toMatchObject({
       kind: "mutation",

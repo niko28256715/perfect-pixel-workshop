@@ -32,9 +32,11 @@ export function conciseExecutiveReply(raw: string): string {
   );
   const clean = segments.filter(
     (sentence) =>
-      !/software system|blanket permission|(?:don't|do not) have feelings|as an ai\b|i (?:cannot|can't) (?:place|make|send|run|execute|change|alter)\b/i.test(
+      !/software system|blanket permission|(?:don't|do not) have feelings|as an ai\b/i.test(sentence) &&
+      !/^i (?:cannot|can't) (?:place calls|make outbound calls|send (?:emails?|whatsapp messages?))(?: or (?:send (?:emails?|whatsapp messages?)|alter the system))?[.!?]?$/i.test(
         sentence,
-      ),
+      ) &&
+      !/^i (?:cannot|can't) (?:change|alter) the system[.!?]?$/i.test(sentence),
   );
   return (
     clean

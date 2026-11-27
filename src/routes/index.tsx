@@ -535,7 +535,8 @@ function LandingContent() {
           <h2 className="mt-1 text-3xl font-bold text-foreground">30-Day Founder Package</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Full operations for one month, with 26 active calling days and automated Sunday rest
-            days.
+            days. Niko helps agencies re-engage eligible policyholders and connect qualified
+            prospects with agency closers through live warm transfers.
           </p>
         </div>
 

@@ -39,6 +39,8 @@ export function PushToTalk({
   onRespond,
   voiceMode = "client_copilot",
   tenantId,
+  displayName,
+  inputPlaceholder,
 }: {
   agentName: string;
   agencyName: string;
@@ -48,6 +50,8 @@ export function PushToTalk({
   onRespond?: (transcript: string) => Promise<string>;
   voiceMode?: "client_copilot" | "growth_analyst" | "growth_director";
   tenantId?: string;
+  displayName?: string;
+  inputPlaceholder?: string;
 }) {
   const channel: NikoChatChannel =
     voiceMode === "client_copilot" && tenantId
@@ -359,7 +363,7 @@ export function PushToTalk({
     void ask(text);
   };
 
-  const sendTargetLabel = agentName?.trim() || "Niko";
+  const sendTargetLabel = displayName?.trim() || agentName?.trim() || "Niko";
   const label =
     state === "listening"
       ? `Stop & Send to ${sendTargetLabel}`
@@ -442,7 +446,9 @@ export function PushToTalk({
         <Input
           value={typedQuery}
           onChange={(e) => setTypedQuery(e.target.value)}
-          placeholder={`Test ${sendTargetLabel} with a policyholder objection…`}
+          placeholder={
+            inputPlaceholder ?? `Test ${sendTargetLabel} with a policyholder objection…`
+          }
           disabled={busy}
           className="h-10 border-[#222222] bg-[#050505] px-3 text-xs text-white placeholder:text-neutral-600"
         />
