@@ -6,16 +6,17 @@ export function BetaGuaranteeBanner() {
       <LifeBuoy className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <p className="leading-relaxed">
         <strong>
-          Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026) · Full Beta
-          Performance &amp; Refund Guarantee:
+          Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026) · Written Beta
+          Performance Guarantee:
         </strong>{" "}
-        Your $2,500 Month-1 Enterprise Launch includes{" "}
-        <strong>10 Free Qualified Warm Transfers (&gt;20s closer talk time)</strong>. If your agency
-        does not receive its 10 free qualified transfers, live reporting, and dedicated closer
-        sub-agents as promised, contact our Customer Support Desk immediately and we will either
-        customize the engineering fix for your agency or issue a full refund. Upon $2,500 Lemon
-        Squeezy settlement, your dedicated isolated production tenant is provisioned and approved
-        within <strong>24 hours (typically under 1 hour)</strong> with instant email activation.
+        A single closed U.S. Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in
+        commission—closing just 1 or 2 of your{" "}
+        <strong>10 free qualified warm transfers (&gt;20s closer talk time)</strong> covers your
+        entire $2,500 Month-1 setup fee, backed by our written Beta Performance Guarantee: if we
+        don&apos;t deliver all 10 qualified transfers as promised, you get a full refund. Upon
+        $2,500 Lemon Squeezy settlement, your dedicated isolated enterprise tenant node is
+        provisioned and approved within <strong>24 hours (typically under 1 hour)</strong> with an
+        instant email notification the exact second it goes live.
       </p>
     </aside>
   );

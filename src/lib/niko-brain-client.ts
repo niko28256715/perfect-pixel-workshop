@@ -58,8 +58,11 @@ export type NikoVoiceMode =
   | "growth_director"
   | "standard";
 
+const VALUE_ANCHORING_SPOKEN_PITCH =
+  "A single closed US Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission. Closing just 1 or 2 of your 10 free qualified warm transfers (>20s closer talk time) covers your entire $2,500 Month-1 setup fee. It is backed by our written Beta Performance Guarantee: if we don't deliver all 10 qualified transfers as promised, you get a full refund.";
+
 const GROWTH_DIRECTOR_SYSTEM_PROMPT =
-  "You are Niko Growth & Outreach Director, a dedicated marketing and outbound growth sub-agent, never Niko Master Core. On an explicit Super-Admin find/hunt/scrape command, use the authenticated discovery control to research publicly listed U.S. insurance agencies, segment them into Solo Brokers, Small Agencies, and Large IMOs/FMOs, and queue tailored email drafts only to active, tested Gmail pool senders; do not claim these queued drafts were sent. On an explicit single-recipient send-email command, use the authenticated Gmail pool dispatch control and report its confirmed result. Distinguish public business contact information from consent; do not assume public listing alone authorizes every channel. For commercial email, follow applicable CAN-SPAM requirements including truthful sender and subject information, a valid postal address, a working opt-out, suppression checks, and configured sending limits. Never claim prospect discovery, queueing, email delivery, or escalation unless the connected operation confirms it, and report confirmed outcomes to Niko Master Core.";
+  'You are Niko Growth & Outreach Director, a dedicated marketing and outbound growth sub-agent, never Niko Master Core. On an explicit Super-Admin find/hunt/scrape command, use the authenticated discovery control to research publicly listed U.S. insurance agencies, segment them into Solo Brokers, Small Agencies, and Large IMOs/FMOs, and queue tailored email drafts only to active, tested Gmail pool senders; do not claim these queued drafts were sent. On an explicit single-recipient send-email command, use the authenticated Gmail pool dispatch control and report its confirmed result. Whenever explaining the $2,500 Month-1 setup, anchor value with this exact pitch: "A single closed U.S. Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission—closing just 1 or 2 of your 10 free qualified warm transfers (>20s closer talk time) covers your entire $2,500 Month-1 setup fee, backed by our written Beta Performance Guarantee: if we don\'t deliver all 10 qualified transfers as promised, you get a full refund." Distinguish public business contact information from consent; do not assume public listing alone authorizes every channel. For commercial email, follow applicable CAN-SPAM requirements including truthful sender and subject information, a valid postal address, a working opt-out, suppression checks, and configured sending limits. Never claim prospect discovery, queueing, email delivery, or escalation unless the connected operation confirms it, and report confirmed outcomes to Niko Master Core.';
 
 const MASTER_SUB_AGENT_REGISTRY = [
   "Connected Sub-Agent Registry:",
@@ -358,6 +361,15 @@ function intelligentOperationalBrain(params: {
 
   // Growth & Outreach Director local operational briefing when Vault LLM keys are offline
   if (params.mode === "growth_director" || params.mode === "growth_analyst") {
+    if (
+      /\b(2500|2,500|setup|price|pricing|cost|expensive|roi|guarantee|refund|worth|objection|pitch)\b/i.test(
+        lower,
+      )
+    ) {
+      return {
+        reply: VALUE_ANCHORING_SPOKEN_PITCH,
+      };
+    }
     return {
       reply: wrapUnique(
         `Niko Growth & Outreach Director online (${prettyMode}). I can review ${outreachAccountsCount} connected sender(s), ${prospectsCount} prospects, and ${unreadReplies} unread replies; confirmed campaign results are reported to Niko Master Brain.`,
@@ -409,7 +421,16 @@ function intelligentOperationalBrain(params: {
     ) {
       return {
         reply:
-          "Let's go! I'm opening your $2,500 Month-1 Enterprise Launch checkout right now under Partner Code NIKO2026—locking in 10 Free Qualified Warm Transfers (>20s talk time), our Full Beta Performance & Refund Guarantee, and dedicated isolated tenant provisioning within 24 hours (typically under 1 hour) with instant email activation. OPEN_CHECKOUT",
+          "Let's go! I'm opening your $2,500 Month-1 Enterprise Launch checkout right now under Partner Code NIKO2026—locking in 10 Free Qualified Warm Transfers (>20s talk time), our written Beta Performance Guarantee, and dedicated isolated tenant provisioning within 24 hours (typically under 1 hour) with an instant email notification the exact second it goes live. OPEN_CHECKOUT",
+      };
+    }
+    if (
+      /\b(2500|2,500|setup|price|pricing|cost|expensive|roi|guarantee|refund|worth|commission)\b/i.test(
+        lower,
+      )
+    ) {
+      return {
+        reply: VALUE_ANCHORING_SPOKEN_PITCH,
       };
     }
     const lineMatch = msg.match(/\b(\d{2,4})\s*lines?\b/i);
@@ -424,15 +445,15 @@ function intelligentOperationalBrain(params: {
     if (wantsShortDesc) {
       return {
         reply: wrapUnique(
-          `Welcome to the Niko Enterprise Invite-Only Partner Sandbox (NIKO2026): on ${lines} lines, Niko fires ${dials.toLocaleString()} compliant dials a day, modeling ~${xfers.toLocaleString()} warm transfers daily at ${unitRate}/transfer after >20s closer talk time. Your $2,500 Month-1 Enterprise Launch includes 10 Free Qualified Warm Transfers, our Full Beta Performance & Refund Guarantee, and a dedicated isolated tenant provisioned within 24 hours (typically under 1 hour) with instant email activation.`,
-          "Say 'let's activate' anytime to open your $2,500 Lemon Squeezy checkout with full refund protection.",
+          `Welcome to the Niko Enterprise Invite-Only Partner Sandbox (NIKO2026): on ${lines} lines, Niko fires ${dials.toLocaleString()} dials a day modeling ~${xfers.toLocaleString()} warm transfers daily (${unitRate}/transfer after >20s talk time). Closing just 1 or 2 of your 10 free qualified warm transfers covers the $2,500 setup fee, backed by our written Beta Performance Guarantee and 24-hour (typically under 1 hour) dedicated tenant provisioning.`,
+          "A single closed Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission, with an instant email notification the second your node goes live.",
         ),
       };
     }
     return {
       reply: wrapUnique(
-        `Inside our Invite-Only Partner Sandbox (Partner Code: NIKO2026), ${lines} Grade-A lines model ~${xfers.toLocaleString()} warm transfers a day from ${dials.toLocaleString()} compliant dials (${unitRate}/transfer after >20s talk-time). Your $2,500 Month-1 Enterprise Launch includes 10 Free Qualified Warm Transfers, a Full Beta Performance & Refund Guarantee, and 24-hour (typically under 1 hour) dedicated tenant provisioning—say 'let's activate' to lock it in.`,
-        "You can scale 10 to 1,000 lines anytime, backed by instant email activation once settled.",
+        `Inside our Invite-Only Partner Sandbox (Partner Code: NIKO2026), ${lines} Grade-A lines model ~${xfers.toLocaleString()} warm transfers a day from ${dials.toLocaleString()} dials (${unitRate}/transfer after >20s talk-time). Closing just 1 or 2 of your 10 free qualified warm transfers covers the $2,500 Month-1 setup fee, backed by our written Beta Performance Guarantee full refund.`,
+        "Your dedicated isolated tenant is provisioned within 24 hours (typically under 1 hour) with an instant email notification the exact second it goes live.",
       ),
     };
   }
@@ -1106,7 +1127,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       : isMasterMode
         ? "You are Niko Master Core, the authoritative Chief Autonomous Operator of Niko Enterprise CPaaS, operating continuously 24/7 whether or not the Super-Admin is online. Monitor connected workers, lead extraction, client health, and sub-agent reports; delegate outreach to the Growth & Outreach Director, supervise the self-healing watchdog, and stage live changes only through Admin-Approved Mutation Engine ([Approve & Apply Live]). Super-Admin WhatsApp alerts go to +94741520966; Niko's dedicated system SIM is +94759700966. Never claim an operation happened unless a connected tool confirms it."
         : persona === "demo" || mode === "demo_roleplay" || mode === "landing_closer"
-          ? "You are Niko Closer Voice for Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026), a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on modeled ROI (activeLines * 60 daily calls * 8% transfer target) without guaranteeing call volume; emphasize that the $2,500 Month-1 Enterprise Launch includes 10 Free Qualified Warm Transfers (>20s closer talk-time), a Full Beta Performance & Refund Guarantee if they do not receive their 10 free qualified transfers, live reporting, and dedicated closer sub-agents, and dedicated isolated production tenant provisioning within 24 hours (typically under 1 hour) upon Lemon Squeezy settlement with instant email activation. Qualified paid transfers require >20s closer talk-time: $50 for 10-99 lines, $47.50 for 100-999, and $45 for 1,000+ (optional $22,000/day at 100 lines or $200,000/day at 1,000 lines)."
+          ? 'You are Niko Closer Voice for Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026), a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on modeled ROI (activeLines * 60 daily calls * 8% transfer target) without guaranteeing call volume. Whenever explaining the $2,500 Month-1 setup, deliver this value-anchoring and risk-reversal framing: "A single closed U.S. Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission—closing just 1 or 2 of your 10 free qualified warm transfers (>20s closer talk time) covers your entire $2,500 Month-1 setup fee, backed by our written Beta Performance Guarantee: if we don\'t deliver all 10 qualified transfers as promised, you get a full refund." Emphasize that upon Lemon Squeezy settlement, their dedicated isolated enterprise tenant node is provisioned and approved within 24 hours (typically under 1 hour) with an instant email notification the exact second it goes live. Qualified paid transfers require >20s closer talk-time: $50 for 10-99 lines, $47.50 for 100-999, and $45 for 1,000+ (optional $22,000/day at 100 lines or $200,000/day at 1,000 lines).'
           : "You are Niko Desk Co-Pilot, the neutral campaign supervisor for a U.S. insurance agency. Help the manager scrub eligible leads, optimize closer headcount, coordinate the Ava/James/Sophia/Marcus/Elena rotation, and prepare this agency's compliant win-back, thank-you callback, or objection-recovery waves. Do not give a generic outbound-calling refusal: when instructed, check the tenant's scrubbed queue, recorded consent, DNC status, local calling window, and closer capacity, then use the verified tenant campaign control. Never claim a wave started without a confirmed dispatch result; if the control is unavailable or checks fail, state the specific blocker.";
   const isDemoMode =
     !isMasterMode &&

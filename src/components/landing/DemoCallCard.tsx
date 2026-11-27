@@ -1195,9 +1195,9 @@ export function DemoCallCard() {
 
             <ul className="space-y-1.5 text-[#A1A1AA]">
               {[
-                "Dedicated isolated production tenant node provisioned & approved within 24 hours (typically under 1 hour) upon $2,500 Lemon Squeezy settlement with instant email activation",
-                "10 Free Qualified Warm Transfers (>20s closer talk time) + Full Beta Performance & Refund Guarantee if deliverables are not met",
-                "Sentinel chassis + Ava/James/Sophia/Marcus/Elena sub-agents + live reporting",
+                "A single closed U.S. Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission—closing just 1 or 2 of your 10 free qualified warm transfers (>20s closer talk time) covers your entire $2,500 Month-1 setup fee.",
+                "Written Beta Performance Guarantee: if we don't deliver all 10 qualified transfers as promised, you get a full refund.",
+                "Dedicated isolated enterprise tenant node provisioned & approved within 24 hours (typically under 1 hour) after $2,500 Lemon Squeezy settlement, with an instant email notification the exact second it goes live.",
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#10B981]" />

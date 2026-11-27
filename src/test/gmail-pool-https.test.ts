@@ -190,30 +190,48 @@ describe("Serverless Gmail App-Password verification & HTTPS email dispatch", ()
     );
   });
 
-  it("frames Niko Closer Voice and Partner Sandbox around NIKO2026, 10 Free Qualified Transfers (>20s), Full Beta Refund Guarantee, and 24h dedicated tenant provisioning", async () => {
+  it("frames Niko Closer Voice and Growth Director with single-policy ROI pitch ($1,200-$3,500+) and 10-transfer written Beta Performance Guarantee", async () => {
     const closerRes = await invokeNikoBrain({
       persona: "demo",
       mode: "demo_roleplay",
-      userMessage: "Tell me more about 100 lines",
+      userMessage: "Explain the $2,500 Month-1 setup price and guarantee",
     });
-    expect(closerRes.reply).toContain("NIKO2026");
-    expect(closerRes.reply).toContain("10 Free Qualified Warm Transfers");
-    expect(closerRes.reply).toContain("Full Beta Performance & Refund Guarantee");
+    expect(closerRes.reply).toContain("$1,200–$3,500+");
+    expect(closerRes.reply).toContain("10 free qualified warm transfers (>20s closer talk time)");
+    expect(closerRes.reply).toContain("$2,500 Month-1 setup fee");
+    expect(closerRes.reply).toContain("written Beta Performance Guarantee");
+    expect(closerRes.reply).toContain("full refund");
+
+    const growthRes = await invokeNikoBrain({
+      mode: "growth_director",
+      userMessage: "How should we pitch the $2,500 Month-1 setup fee?",
+    });
+    expect(growthRes.reply).toContain("$1,200–$3,500+");
+    expect(growthRes.reply).toContain("10 free qualified warm transfers (>20s closer talk time)");
+    expect(growthRes.reply).toContain("written Beta Performance Guarantee");
+    expect(growthRes.reply).toContain("full refund");
 
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
-    const indexSrc = readFileSync(resolve(process.cwd(), "src/routes/index.tsx"), "utf-8");
-    const plansSrc = readFileSync(resolve(process.cwd(), "src/routes/plans.tsx"), "utf-8");
+    const indexSrc = readFileSync(resolve(process.cwd(), "src/routes/index.tsx"), "utf-8").replace(
+      /\s+/g,
+      " ",
+    );
+    const plansSrc = readFileSync(resolve(process.cwd(), "src/routes/plans.tsx"), "utf-8").replace(
+      /\s+/g,
+      " ",
+    );
     const webhookSrc = readFileSync(
       resolve(process.cwd(), "src/routes/api/public/lemonsqueezy-webhook.ts"),
       "utf-8",
-    );
+    ).replace(/\s+/g, " ");
 
     expect(indexSrc).toContain(
       "Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026)",
     );
-    expect(indexSrc).toContain("10 Free Qualified Warm Transfers");
-    expect(indexSrc).toContain("Full Beta Performance &amp; Refund Guarantee");
+    expect(indexSrc).toContain("$1,200–$3,500+ in commission");
+    expect(indexSrc).toContain("written Beta Performance Guarantee");
+    expect(indexSrc).toContain("instant email notification the exact second it goes live");
     expect(plansSrc).toContain("dedicated isolated production enterprise tenant node");
     expect(plansSrc).toContain("24 hours (typically under 1 hour)");
     expect(plansSrc).toContain("instant activation email");

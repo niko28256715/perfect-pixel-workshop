@@ -541,12 +541,11 @@ function LandingContent() {
             Month-1 Enterprise Launch · 30-Day Partner Sandbox
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Full operations for one month (26 active calling days, automated Sunday rest days),
-            backed by our <strong>Full Beta Performance &amp; Refund Guarantee</strong> if you do
-            not receive your 10 free qualified transfers, live reporting, and dedicated closer
-            sub-agents. Upon $2,500 Lemon Squeezy settlement, your dedicated isolated production
-            tenant is provisioned and approved within 24 hours (typically under 1 hour) with instant
-            email activation.
+            A single closed U.S. Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in
+            commission—closing just 1 or 2 of your 10 free qualified warm transfers (&gt;20s closer
+            talk time) covers your entire $2,500 Month-1 setup fee, backed by our written Beta
+            Performance Guarantee: if we don&apos;t deliver all 10 qualified transfers as promised,
+            you get a full refund.
           </p>
         </div>
 
@@ -561,19 +560,21 @@ function LandingContent() {
               <span className="text-sm text-muted-foreground"> for one month</span>
             </div>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              $2,500 provides the first 30 days of full Enterprise access on your dedicated isolated
-              production tenant: up to 1,000 active lines, 60 calls per line per day, all 5 calling
-              voices, an 8:00 AM–8:00 PM prospect-local TCPA window, and{" "}
-              <strong>10 Free Qualified Warm Transfers (&gt;20s closer talk time)</strong>.
+              $2,500 provides 30 days of Enterprise operations (26 active calling days, up to 1,000
+              active lines, 60 calls/line/day, all 5 closer voices) plus{" "}
+              <strong>10 Free Qualified Warm Transfers (&gt;20s closer talk time)</strong>. Upon
+              $2,500 Lemon Squeezy settlement, your dedicated isolated enterprise tenant node is
+              provisioned and approved within 24 hours (typically under 1 hour) with an instant
+              email notification the exact second it goes live.
             </p>
             <div className="mt-6 grid w-full gap-3 border-t border-border pt-6 text-left text-sm text-foreground/90 sm:grid-cols-2">
               {[
                 "10 Free Qualified Warm Transfers (>20s closer talk time)",
-                "Full Beta Performance & Refund Guarantee",
+                "Written Beta Performance Guarantee (full refund if 10 transfers aren't delivered)",
+                "1–2 closed policies ($1,200–$3,500+ each) cover the $2,500 setup fee",
                 "Dedicated isolated tenant provisioned within 24h (typically <1h)",
-                "All 5 dedicated outbound closer sub-agent voices + live reporting",
-                "BYO SIP trunk routing + closer whisper line",
-                "Instant email activation on approval + WhatsApp lead cards",
+                "Instant email notification the exact second your workspace goes live",
+                "All 5 dedicated outbound closer sub-agents + BYO SIP trunk routing",
               ].map((feature) => (
                 <div key={feature} className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />

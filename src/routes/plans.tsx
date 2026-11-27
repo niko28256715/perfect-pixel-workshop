@@ -203,13 +203,13 @@ function PlansPage() {
             <p className="text-sm leading-relaxed text-[#D4D4D8]">
               Your dedicated isolated production enterprise tenant node is being provisioned and
               will be approved within <strong>24 hours (typically under 1 hour)</strong>. You will
-              receive an <strong>instant activation email</strong> the exact second your workspace
-              goes live.
+              receive an <strong>instant email notification</strong> (instant activation email) the
+              exact second your workspace goes live.
             </p>
             <p className="text-xs leading-relaxed text-[#A1A1AA]">
               Includes 10 Free Qualified Warm Transfers (&gt;20s closer talk time), live reporting,
-              dedicated closer sub-agents, and the Full Beta Performance &amp; Refund Guarantee.
-              Workspace access unlocks immediately upon activation approval.
+              dedicated closer sub-agents, and our written Beta Performance Guarantee: if we
+              don&apos;t deliver all 10 qualified transfers as promised, you get a full refund.
             </p>
           </div>
         ) : (
