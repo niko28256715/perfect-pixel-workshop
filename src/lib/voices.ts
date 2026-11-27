@@ -569,10 +569,7 @@ export function stopSpeaking() {
  */
 export function speak(id: SpeechVoiceId, text: string, onEnd?: () => void) {
   if (typeof window === "undefined") return;
-  if (
-    (id === "niko" || id === "hermes" || id === "jarvis") &&
-    !isAdminMasterVoiceRoute()
-  ) {
+  if ((id === "niko" || id === "hermes" || id === "jarvis") && !isAdminMasterVoiceRoute()) {
     onEnd?.();
     return;
   }
@@ -890,12 +887,39 @@ async function tryElevenLabsTts(
   playbackId: number,
 ): Promise<HTMLAudioElement | null> {
   const key = getClientNeuralTtsKey();
+  const isLandingCloser = profile === "landing_closer" || profile === "demo_roleplay";
+  if (isLandingCloser) {
+    try {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = setTimeout(() => controller?.abort(), 10_000);
+      const res = await fetch("/api/public/landing-tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.slice(0, 600) }),
+        ...(controller ? { signal: controller.signal } : {}),
+      }).finally(() => clearTimeout(timer));
+      if (res.ok) {
+        const payload = (await res.json().catch(() => null)) as {
+          base64Audio?: string;
+          mimeType?: string;
+        } | null;
+        if (payload?.base64Audio && playbackId === currentPlaybackId) {
+          return new Audio(`data:${payload.mimeType || "audio/mp3"};base64,${payload.base64Audio}`);
+        }
+      }
+    } catch {
+      // Fall through to browser speech or authenticated vault preview if available
+    }
+    if (key?.provider !== "elevenlabs") {
+      return null;
+    }
+  }
   const voiceId =
     profile === "admin_master" || profile === "admin_hermes"
       ? "niko"
       : profile === "growth_analyst" || profile === "growth_director"
         ? "growth_director"
-        : profile === "landing_closer" || profile === "demo_roleplay"
+        : isLandingCloser
           ? "closer"
           : profile === "desk_copilot" || profile === "client_copilot"
             ? "assistant"
@@ -915,7 +939,9 @@ async function tryElevenLabsTts(
     });
     const response = await Promise.race([request, timeout]).finally(() => clearTimeout(timer));
     if (!response.base64Audio || playbackId !== currentPlaybackId) return null;
-    const audio = new Audio(`data:${response.mimeType || "audio/mp3"};base64,${response.base64Audio}`);
+    const audio = new Audio(
+      `data:${response.mimeType || "audio/mp3"};base64,${response.base64Audio}`,
+    );
     return audio;
   } catch {
     return null;
@@ -928,10 +954,7 @@ export function speakNikoVoice(text: string, profile: NikoVoiceProfile, onEnd?: 
     onEnd?.();
     return;
   }
-  if (
-    (profile === "admin_hermes" || profile === "admin_master") &&
-    !isAdminMasterVoiceRoute()
-  ) {
+  if ((profile === "admin_hermes" || profile === "admin_master") && !isAdminMasterVoiceRoute()) {
     onEnd?.();
     return;
   }
@@ -985,10 +1008,7 @@ export function fallbackBrowserSpeech(id: SpeechVoiceId, text: string, onEnd?: (
     if (onEnd) onEnd();
     return;
   }
-  if (
-    (id === "niko" || id === "hermes" || id === "jarvis") &&
-    !isAdminMasterVoiceRoute()
-  ) {
+  if ((id === "niko" || id === "hermes" || id === "jarvis") && !isAdminMasterVoiceRoute()) {
     onEnd?.();
     return;
   }

@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -10,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { NikoLogo } from "@/components/NikoLogo";
 import { isValidAccountPassword } from "@/lib/auth-password";
 import { isSuperAdminEmail } from "@/lib/admin-identity";
+import { submitWaitlistInquiry } from "@/lib/learning.functions";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -102,6 +104,10 @@ function AuthPage() {
     );
   });
   const [busy, setBusy] = useState(false);
+  const [checkoutReservation, setCheckoutReservation] = useState<{
+    email: string;
+    checkoutUrl: string | null;
+  } | null>(null);
   const [tcpaWindowAccepted, setTcpaWindowAccepted] = useState(false);
   const [transferPolicyAccepted, setTransferPolicyAccepted] = useState(false);
   const [indemnificationAccepted, setIndemnificationAccepted] = useState(false);
@@ -212,6 +218,43 @@ function AuthPage() {
     if (r.error) toast.error(r.error.message ?? "Google sign-in failed");
   };
 
+  const readAuthError = (err: unknown, fallback = "Unable to authenticate."): string => {
+    if (err instanceof Error && err.message.trim()) return err.message.trim();
+    if (
+      err &&
+      typeof err === "object" &&
+      "message" in err &&
+      typeof (err as { message?: unknown }).message === "string"
+    ) {
+      const msg = (err as { message: string }).message.trim();
+      if (msg) return msg;
+    }
+    return fallback;
+  };
+
+  const buildDirectCheckoutUrl = (applicantEmail: string): string | null => {
+    const rawBase = (
+      (import.meta.env["VITE_LEMONSQUEEZY_CHECKOUT_URL"] as string | undefined) || ""
+    ).trim();
+    if (!rawBase) return null;
+    try {
+      const url = new URL(rawBase);
+      if (url.protocol !== "https:") return null;
+      url.searchParams.set("checkout[email]", applicantEmail);
+      url.searchParams.set("checkout[custom][email]", applicantEmail);
+      url.searchParams.set("checkout[custom][payment_type]", "setup");
+      if (typeof window !== "undefined") {
+        url.searchParams.set(
+          "checkout[success_url]",
+          new URL("/plans?payment=received", window.location.origin).toString(),
+        );
+      }
+      return url.toString();
+    } catch {
+      return null;
+    }
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const normalizedEmail = email.trim();
@@ -230,22 +273,79 @@ function AuthPage() {
     setBusy(true);
     try {
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
           options: { emailRedirectTo: window.location.origin + "/auth" },
         });
-        if (error) throw error;
-        toast.success("Check your inbox to confirm your email, then sign in.");
+        if (!error && data.session) {
+          toast.success("Account ready! Continuing to $2,500 Enterprise Launch checkout.");
+          void goHome();
+          return;
+        }
+
+        const signInAttempt = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
+        if (!signInAttempt.error && signInAttempt.data.session) {
+          toast.success("Signed in! Continuing to $2,500 Enterprise Launch checkout.");
+          void goHome();
+          return;
+        }
+
+        const errMsg = error ? readAuthError(error, "") : "";
+        const signInErrMsg = signInAttempt.error ? readAuthError(signInAttempt.error, "") : "";
+        const isExisting =
+          /already registered|already exists|already been registered/i.test(errMsg) ||
+          (!error && Array.isArray(data.user?.identities) && data.user.identities.length === 0);
+        if (isExisting && /invalid login credentials/i.test(signInErrMsg)) {
+          toast.error(
+            "An account with this email already exists. Switch to Sign in with your password.",
+          );
+          return;
+        }
+
+        const localPart =
+          normalizedEmail
+            .split("@")[0]
+            ?.replace(/[._-]+/g, " ")
+            .trim() || "Principal";
+        const ownerName =
+          localPart.length >= 2
+            ? localPart.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 80)
+            : "Agency Principal";
+        const domain = normalizedEmail.split("@")[1]?.split(".")[0]?.trim() || "Enterprise";
+        const agencyName =
+          domain && !/^(gmail|yahoo|outlook|hotmail|icloud|proton)$/i.test(domain)
+            ? `${domain.charAt(0).toUpperCase()}${domain.slice(1)} Insurance Agency`
+            : `${ownerName} Agency`;
+        await submitWaitlistInquiry({
+          data: {
+            ownerName,
+            agencyName,
+            email: normalizedEmail,
+            volumeTier: "1000-5000",
+            message: "Agency Sign Up · Founder Enterprise ($2,500 Enterprise Launch)",
+          },
+        }).catch(() => undefined);
+
+        setCheckoutReservation({
+          email: normalizedEmail,
+          checkoutUrl: buildDirectCheckoutUrl(normalizedEmail),
+        });
+        toast.success(
+          "Onboarding application reserved! Review $2,500 Checkout & 24-Hour Approval Confirmation.",
+        );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: normalizedEmail,
           password,
         });
-        if (error) throw error;
+        if (error) throw new Error(readAuthError(error, "Invalid email or password."));
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Authentication failed.");
+      toast.error(readAuthError(err, "Unable to authenticate."));
     } finally {
       setBusy(false);
     }
@@ -346,6 +446,47 @@ function AuthPage() {
               {busy ? "Updating password…" : "Update Password"}
             </Button>
           </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (checkoutReservation) {
+    return (
+      <div className="flex min-h-[80vh] items-center justify-center px-4">
+        <div className="glass-card w-full max-w-xl space-y-4 rounded-2xl p-8 text-center">
+          <CheckCircle2 className="mx-auto h-9 w-9 text-[#10B981]" />
+          <h1 className="text-2xl font-semibold text-foreground">
+            $2,500 Checkout &amp; 24-Hour Approval Confirmation
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Agency onboarding reserved for{" "}
+            <strong className="text-foreground">{checkoutReservation.email}</strong>. Your dedicated
+            isolated enterprise tenant node is provisioned and approved within 24 hours (typically
+            under 1 hour), with an instant activation email the exact second it goes live.
+          </p>
+          {checkoutReservation.checkoutUrl ? (
+            <a
+              href={checkoutReservation.checkoutUrl}
+              className="inline-flex h-10 w-full items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-[#050505] hover:bg-neutral-200"
+            >
+              Proceed to $2,500 Enterprise Launch Checkout
+            </a>
+          ) : (
+            <Button type="button" onClick={() => navigate({ to: "/plans" })}>
+              Continue to $2,500 Checkout &amp; Onboarding
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setCheckoutReservation(null);
+              setMode("signin");
+            }}
+          >
+            Back to Sign In
+          </Button>
         </div>
       </div>
     );

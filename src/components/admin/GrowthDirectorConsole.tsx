@@ -1,4 +1,5 @@
 import { Megaphone, Volume2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { adminOutreachAction } from "@/lib/platform.functions";
 import { invokeNikoBrain, speakNikoReply } from "@/lib/niko-brain-client";
@@ -7,8 +8,7 @@ import { PushToTalk } from "@/components/agency/PushToTalk";
 
 export function extractEmailCommand(message: string): string | null {
   const isExplicitEmailCommand =
-    /^\s*(?:please\s+)?send\b/i.test(message) ||
-    /^\s*(?:please\s+)?email\s+to\b/i.test(message);
+    /^\s*(?:please\s+)?send\b/i.test(message) || /^\s*(?:please\s+)?email\s+to\b/i.test(message);
   if (!isExplicitEmailCommand || !/\bemail\b/i.test(message)) return null;
   const recipientClause = message.match(
     /\b(?:send\s+(?:an?\s+)?email\s+to|send\s+to|email\s+to)\s+([\s\S]+)/i,
@@ -114,15 +114,29 @@ export function GrowthDirectorConsole({
           const recipient = extractEmailCommand(transcript);
           if (recipient || isEmailSendIntent(transcript)) {
             if (!recipient) {
+              toast.error(
+                "Provide a valid recipient email address (e.g. send email to name@agency.com).",
+              );
               return "Email not sent: I couldn't identify a valid recipient address. Try “send email to name@agency.com.”";
             }
             try {
               const result = await sendGrowthDirectorEmail({ data: { recipient } });
+              if (result.alertDelivered) {
+                toast.success(
+                  `Email dispatched to ${recipient} & WhatsApp alert sent to Super-Admin.`,
+                );
+              } else {
+                toast.success(
+                  `Email dispatched to ${recipient} via ${result.sender} (${result.provider}).`,
+                );
+              }
               return result.alertDelivered
                 ? `Sent via Gmail pool to ${recipient} — escalated to Master Brain.`
                 : `Sent via Gmail pool to ${recipient}, but WhatsApp escalation failed; notify the Super-Admin from the Outreach panel.`;
             } catch (error) {
-              return `Email not sent to ${recipient}: ${error instanceof Error ? error.message : "Gmail dispatch failed."}`;
+              const msg = error instanceof Error ? error.message : "Gmail dispatch failed.";
+              toast.error(`Email not sent to ${recipient}: ${msg}`);
+              return `Email not sent to ${recipient}: ${msg}`;
             }
           }
 
@@ -138,6 +152,7 @@ export function GrowthDirectorConsole({
             if (!("summary" in result)) {
               throw new Error("Prospect discovery did not return a completion summary.");
             }
+            toast.success(result.summary);
             return result.summary;
           }
 

@@ -175,18 +175,22 @@ export function DemoCallCard() {
   const historyRef = useRef<RoleplayTurn[]>([]);
   const stageRef = useRef<CallStage>("intake");
   const elapsedRef = useRef(0);
+  const busyTurnRef = useRef(false);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
   const recorderMimeRef = useRef("audio/webm");
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const silenceSubmitTimerRef = useRef<number | null>(null);
+  const micFlushedRef = useRef(false);
   const mutedRef = useRef(false);
   const endingRef = useRef(false);
 
   historyRef.current = history;
   stageRef.current = stage;
   elapsedRef.current = elapsedSeconds;
+  busyTurnRef.current = busyTurn;
   mutedRef.current = muted;
 
   const stopAudioPlayback = useCallback(() => {
@@ -215,7 +219,15 @@ export function DemoCallCard() {
     return await blobToCompactDataUrl(recordedChunksRef.current, recorderMimeRef.current);
   }, []);
 
+  const clearSilenceTimer = useCallback(() => {
+    if (silenceSubmitTimerRef.current !== null) {
+      window.clearTimeout(silenceSubmitTimerRef.current);
+      silenceSubmitTimerRef.current = null;
+    }
+  }, []);
+
   const cleanupCallMedia = useCallback(() => {
+    clearSilenceTimer();
     if (recognitionRef.current) {
       try {
         recognitionRef.current.onend = null;
@@ -240,7 +252,7 @@ export function DemoCallCard() {
       mediaStreamRef.current = null;
     }
     stopAudioPlayback();
-  }, [stopAudioPlayback]);
+  }, [clearSilenceTimer, stopAudioPlayback]);
 
   useEffect(() => {
     return () => {
@@ -413,6 +425,22 @@ export function DemoCallCard() {
   const micSegmentRef = useRef("");
   const manualMicStopRef = useRef(false);
 
+  const flushCapturedSpeech = useCallback(() => {
+    clearSilenceTimer();
+    if (micFlushedRef.current) return;
+    const finalTranscript = [micCommittedRef.current, micSegmentRef.current]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    micCommittedRef.current = "";
+    micSegmentRef.current = "";
+    setLiveMicTranscript("");
+    if (finalTranscript && stageRef.current === "active") {
+      micFlushedRef.current = true;
+      void sendProspectTurn(finalTranscript);
+    }
+  }, [clearSilenceTimer, sendProspectTurn]);
+
   const startMicRecognition = useCallback(() => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
@@ -422,26 +450,22 @@ export function DemoCallCard() {
       return;
     }
     if (recognitionRef.current) {
+      clearSilenceTimer();
       manualMicStopRef.current = true;
-      const buffered = [micCommittedRef.current, micSegmentRef.current]
-        .filter(Boolean)
-        .join(" ")
-        .trim();
       try {
         recognitionRef.current.stop();
       } catch {
         recognitionRef.current = null;
         setListening(false);
-        setLiveMicTranscript("");
-        micCommittedRef.current = "";
-        micSegmentRef.current = "";
-        if (buffered) void sendProspectTurn(buffered);
+        flushCapturedSpeech();
       }
       return;
     }
 
     stopAudioPlayback();
+    clearSilenceTimer();
     manualMicStopRef.current = false;
+    micFlushedRef.current = false;
     micCommittedRef.current = "";
     micSegmentRef.current = "";
     setLiveMicTranscript("");
@@ -459,12 +483,38 @@ export function DemoCallCard() {
         micSegmentRef.current = seg;
         const combined = [micCommittedRef.current, seg].filter(Boolean).join(" ").trim();
         setLiveMicTranscript(combined);
+
+        clearSilenceTimer();
+        if (combined && !manualMicStopRef.current && stageRef.current === "active") {
+          silenceSubmitTimerRef.current = window.setTimeout(() => {
+            if (
+              recognitionRef.current !== rec ||
+              stageRef.current !== "active" ||
+              busyTurnRef.current
+            ) {
+              return;
+            }
+            manualMicStopRef.current = true;
+            try {
+              rec.stop();
+            } catch {
+              recognitionRef.current = null;
+              setListening(false);
+              flushCapturedSpeech();
+            }
+          }, 1500);
+        }
       };
       rec.onerror = (event?: { error?: string }) => {
         const code = event?.error;
         if (code !== "aborted" && code !== "no-speech") {
+          clearSilenceTimer();
           manualMicStopRef.current = true;
           setListening(false);
+          if (code === "not-allowed") {
+            setMicPermission("denied");
+            toast.error("Microphone permission denied — allow mic access or type below.");
+          }
         }
       };
       rec.onend = () => {
@@ -486,14 +536,10 @@ export function DemoCallCard() {
             // fall through if restart fails
           }
         }
+        clearSilenceTimer();
         recognitionRef.current = null;
         setListening(false);
-        setLiveMicTranscript("");
-        const finalTranscript = micCommittedRef.current.trim();
-        micCommittedRef.current = "";
-        if (finalTranscript) {
-          void sendProspectTurn(finalTranscript);
-        }
+        flushCapturedSpeech();
       };
       rec.start();
     };
@@ -501,8 +547,16 @@ export function DemoCallCard() {
     const recognition = new Ctor();
     recognitionRef.current = recognition;
     setListening(true);
-    bindAndStart(recognition);
-  }, [sendProspectTurn, stopAudioPlayback]);
+    try {
+      bindAndStart(recognition);
+    } catch {
+      recognitionRef.current = null;
+      setListening(false);
+      toast.error(
+        "Could not start microphone capture right now. Type or use quick objections below.",
+      );
+    }
+  }, [clearSilenceTimer, flushCapturedSpeech, stopAudioPlayback]);
 
   const launchDemoSession = async (rawVisitor: string, rawAgency: string) => {
     unlockBrowserAudio();
@@ -552,27 +606,35 @@ export function DemoCallCard() {
     stageRef.current = "active";
     setBusyTurn(true);
 
+    const safeGreetingName =
+      trimmedVisitor && !/^agency principal$/i.test(trimmedVisitor) ? trimmedVisitor : "there";
+    const fallbackGreeting = `Hey ${safeGreetingName}, I'm Niko—how many aged insurance leads are sitting untouched in your CRM right now?`;
+
     try {
       const hermesRules = hermesStrategyBlock || buildHermesSubAgentPromptBlock();
       const { reply } = await invokeNikoBrain({
         persona: "demo",
         mode: "demo_roleplay",
-        context: `Visitor: ${trimmedVisitor}. Agency: ${trimmedAgency}. Industry: ${niche}. Stated lead volume: ${statedVolume.trim() || "not provided"}. Active lines: ${activeLines} (${dailyDialsEstimate ?? 600} dials/day, ~${dailyTransfersEstimate ?? 48} transfers/day @ 8%). Modeled monthly commission recovery: ${commissionEstimate?.projectedMonthlyCommissionUsd ?? "not available"} USD using a ${COMMISSION_RECOVERY_ASSUMPTIONS.closerBindRate * 100}% modeled bind rate and $${COMMISSION_RECOVERY_ASSUMPTIONS.averageCommissionPerBoundPolicyUsd} average commission per bound policy. Full 3-to-5 minute consultative closing call; roleplay win-back objection first, then transition into ROI math.${hermesRules ? `\n\n${hermesRules}` : ""}`,
+        context: `Visitor: ${trimmedVisitor}. Agency: ${trimmedAgency}. Industry: ${niche}. Stated lead volume: ${statedVolume.trim() || "not provided"}. Active lines: ${activeLines} (${dailyDialsEstimate ?? 600} dials/day, ~${dailyTransfersEstimate ?? 48} transfers/day @ 8%). Modeled monthly commission recovery: ${commissionEstimate?.projectedMonthlyCommissionUsd ?? "not available"} USD using a ${COMMISSION_RECOVERY_ASSUMPTIONS.closerBindRate * 100}% modeled bind rate and $${COMMISSION_RECOVERY_ASSUMPTIONS.averageCommissionPerBoundPolicyUsd} average commission per bound policy. Full 3-to-5 minute consultative closing call.${hermesRules ? `\n\n${hermesRules}` : ""}`,
         messages: [
           {
             role: "user",
-            content:
-              "The live browser closer call has connected. Deliver a quick realistic win-back objection recovery roleplay snippet and ask how many aged leads or lines my agency wants to run.",
+            content: "__DEMO_OPENING_GREETING__",
           },
         ],
       });
       if (stageRef.current !== "active") return;
-      const openingTurn: RoleplayTurn = { role: "assistant", content: reply };
+      const openingReply = reply?.trim() || fallbackGreeting;
+      const openingTurn: RoleplayTurn = { role: "assistant", content: openingReply };
       historyRef.current = [openingTurn];
       setHistory([openingTurn]);
-      void speakAdvisorLine(reply);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not connect to Niko.");
+      void speakAdvisorLine(openingReply);
+    } catch {
+      if (stageRef.current !== "active") return;
+      const openingTurn: RoleplayTurn = { role: "assistant", content: fallbackGreeting };
+      historyRef.current = [openingTurn];
+      setHistory([openingTurn]);
+      void speakAdvisorLine(fallbackGreeting);
     } finally {
       setBusyTurn(false);
     }
@@ -956,7 +1018,7 @@ export function DemoCallCard() {
                       Listening (live transcript)
                     </span>
                     {liveMicTranscript ||
-                      "Speak naturally — pause freely, click Stop & Send to Niko when finished…"}
+                      "Listening — speak naturally, pause briefly to auto-send or click Stop & Send…"}
                   </div>
                 </div>
               )}
@@ -1146,7 +1208,7 @@ export function DemoCallCard() {
         )}
       </div>
 
-      {/* Mid-Call $2,500 Lemon Squeezy Instant Checkout Modal */}
+      {/* Mid-Call $2,500 Enterprise Launch Instant Checkout Modal */}
       <Dialog open={checkoutModalOpen} onOpenChange={setCheckoutModalOpen}>
         <DialogContent className="max-w-lg border-[#222222] bg-[#0E0E10] text-white">
           <DialogHeader>
@@ -1195,9 +1257,9 @@ export function DemoCallCard() {
 
             <ul className="space-y-1.5 text-[#A1A1AA]">
               {[
-                "A single closed U.S. Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission—closing just 1 or 2 of your 10 free qualified warm transfers (>20s closer talk time) covers your entire $2,500 Month-1 setup fee.",
-                "Written Beta Performance Guarantee: if we don't deliver all 10 qualified transfers as promised, you get a full refund.",
-                "Dedicated isolated enterprise tenant node provisioned & approved within 24 hours (typically under 1 hour) after $2,500 Lemon Squeezy settlement, with an instant email notification the exact second it goes live.",
+                "A single closed U.S. Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission—closing just 1 policy pays back the $2,500 setup plus 10 free qualified transfers (>20s closer talk time).",
+                "Written Beta Performance Guarantee: if we don't deliver all 10 qualified transfers as promised, you get a full refund guarantee.",
+                "Dedicated isolated enterprise tenant node provisioned & approved within 24 hours (typically under 1 hour) after $2,500 Enterprise Launch settlement, with an instant email notification the exact second it goes live.",
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#10B981]" />

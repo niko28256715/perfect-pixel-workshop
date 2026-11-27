@@ -61,6 +61,29 @@ export type NikoVoiceMode =
 const VALUE_ANCHORING_SPOKEN_PITCH =
   "A single closed US Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission. Closing just 1 or 2 of your 10 free qualified warm transfers (>20s closer talk time) covers your entire $2,500 Month-1 setup fee. It is backed by our written Beta Performance Guarantee: if we don't deliver all 10 qualified transfers as promised, you get a full refund.";
 
+const VALUE_ANCHORING_CLOSER_PITCH =
+  "One closed policy pays $1,200–$3,500+, paying back the $2,500 Month-1 setup fee plus 10 free qualified warm transfers (>20s closer talk time). It is backed by our written Beta Performance Guarantee with a full refund if we miss your 10 transfers.";
+
+function extractCloserVisitorName(contextText: string): string {
+  const match = contextText.match(/Visitor:\s*([^.\n]+)/i);
+  const raw = match?.[1]?.trim() ?? "";
+  if (!raw || /^agency principal$/i.test(raw)) return "there";
+  return raw.slice(0, 60);
+}
+
+export function buildCloserOpeningGreeting(contextText = ""): string {
+  const name = extractCloserVisitorName(contextText);
+  return `Hey ${name}, I'm Niko—how many aged insurance leads are sitting untouched in your CRM right now?`;
+}
+
+function isCloserConnectTurn(userMessage: string): boolean {
+  const trimmed = userMessage.trim();
+  return (
+    trimmed.startsWith("__DEMO_OPENING_GREETING__") ||
+    /^the live browser closer call has connected\b/i.test(trimmed)
+  );
+}
+
 const GROWTH_DIRECTOR_SYSTEM_PROMPT =
   'You are Niko Growth & Outreach Director, a dedicated marketing and outbound growth sub-agent, never Niko Master Core. On an explicit Super-Admin find/hunt/scrape command, use the authenticated discovery control to research publicly listed U.S. insurance agencies, segment them into Solo Brokers, Small Agencies, and Large IMOs/FMOs, and queue tailored email drafts only to active, tested Gmail pool senders; do not claim these queued drafts were sent. On an explicit single-recipient send-email command, use the authenticated Gmail pool dispatch control and report its confirmed result. Whenever explaining the $2,500 Month-1 setup, anchor value with this exact pitch: "A single closed U.S. Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission—closing just 1 or 2 of your 10 free qualified warm transfers (>20s closer talk time) covers your entire $2,500 Month-1 setup fee, backed by our written Beta Performance Guarantee: if we don\'t deliver all 10 qualified transfers as promised, you get a full refund." Distinguish public business contact information from consent; do not assume public listing alone authorizes every channel. For commercial email, follow applicable CAN-SPAM requirements including truthful sender and subject information, a valid postal address, a working opt-out, suppression checks, and configured sending limits. Never claim prospect discovery, queueing, email delivery, or escalation unless the connected operation confirms it, and report confirmed outcomes to Niko Master Core.';
 
@@ -415,13 +438,22 @@ function intelligentOperationalBrain(params: {
   }
 
   // Demo roleplay / consultative closer flow
-  if (params.persona === "demo" || params.mode === "demo_roleplay") {
+  if (
+    params.persona === "demo" ||
+    params.mode === "demo_roleplay" ||
+    params.mode === "landing_closer"
+  ) {
+    if (isCloserConnectTurn(msg)) {
+      return {
+        reply: buildCloserOpeningGreeting(params.contextText),
+      };
+    }
     if (
       /\b(activate|checkout|sign me up|buy now|start now|lock in|move forward|ready)\b/i.test(lower)
     ) {
       return {
         reply:
-          "Let's go! I'm opening your $2,500 Month-1 Enterprise Launch checkout right now under Partner Code NIKO2026—locking in 10 Free Qualified Warm Transfers (>20s talk time), our written Beta Performance Guarantee, and dedicated isolated tenant provisioning within 24 hours (typically under 1 hour) with an instant email notification the exact second it goes live. OPEN_CHECKOUT",
+          "Let's go—I'm opening your $2,500 Month-1 Enterprise Launch checkout right now under Partner Code NIKO2026 with 10 free qualified warm transfers and a full refund guarantee. Your dedicated isolated tenant is provisioned within 24 hours (typically under 1 hour) with an instant activation email the second it goes live. OPEN_CHECKOUT",
       };
     }
     if (
@@ -430,7 +462,7 @@ function intelligentOperationalBrain(params: {
       )
     ) {
       return {
-        reply: VALUE_ANCHORING_SPOKEN_PITCH,
+        reply: VALUE_ANCHORING_CLOSER_PITCH,
       };
     }
     const lineMatch = msg.match(/\b(\d{2,4})\s*lines?\b/i);
@@ -445,15 +477,15 @@ function intelligentOperationalBrain(params: {
     if (wantsShortDesc) {
       return {
         reply: wrapUnique(
-          `Welcome to the Niko Enterprise Invite-Only Partner Sandbox (NIKO2026): on ${lines} lines, Niko fires ${dials.toLocaleString()} dials a day modeling ~${xfers.toLocaleString()} warm transfers daily (${unitRate}/transfer after >20s talk time). Closing just 1 or 2 of your 10 free qualified warm transfers covers the $2,500 setup fee, backed by our written Beta Performance Guarantee and 24-hour (typically under 1 hour) dedicated tenant provisioning.`,
-          "A single closed Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission, with an instant email notification the second your node goes live.",
+          `On ${lines} lines inside our Partner Sandbox (NIKO2026), Niko fires ${dials.toLocaleString()} dials daily modeling ~${xfers.toLocaleString()} warm transfers (${unitRate}/transfer). Closing just 1 policy pays back the $2,500 setup plus 10 free qualified transfers with a full refund guarantee.`,
+          "Your dedicated Enterprise Launch tenant goes live within 24 hours.",
         ),
       };
     }
     return {
       reply: wrapUnique(
-        `Inside our Invite-Only Partner Sandbox (Partner Code: NIKO2026), ${lines} Grade-A lines model ~${xfers.toLocaleString()} warm transfers a day from ${dials.toLocaleString()} dials (${unitRate}/transfer after >20s talk-time). Closing just 1 or 2 of your 10 free qualified warm transfers covers the $2,500 Month-1 setup fee, backed by our written Beta Performance Guarantee full refund.`,
-        "Your dedicated isolated tenant is provisioned within 24 hours (typically under 1 hour) with an instant email notification the exact second it goes live.",
+        `Inside our Partner Sandbox (NIKO2026), ${lines} Grade-A lines model ~${xfers.toLocaleString()} warm transfers daily from ${dials.toLocaleString()} dials (${unitRate}/transfer). Closing 1 policy pays back the $2,500 setup plus 10 free qualified transfers with a full refund guarantee.`,
+        "Your dedicated Enterprise Launch node provisions within 24 hours.",
       ),
     };
   }
@@ -1011,6 +1043,24 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
 
   const priorTurns = explicitUserMessage ? history : history.slice(0, -1);
 
+  const isCloserMode =
+    mode === "demo_roleplay" ||
+    mode === "landing_closer" ||
+    (persona === "demo" && mode !== "admin_hermes" && mode !== "growth_director");
+  const maxCloserOrReplySentences = isCloserMode || mode === "client_copilot" ? 2 : 3;
+  const targetMaxTokens = isCloserMode ? 70 : mode === "client_copilot" ? 75 : 110;
+
+  if (isCloserMode && isCloserConnectTurn(userMessage)) {
+    return {
+      reply: buildCloserOpeningGreeting(operationalContext),
+      mode,
+      missingApiKey: false,
+      providerUsed: "local",
+      action: null,
+      trigger_checkout: false,
+    };
+  }
+
   const buildLocalBrainReply = (missingApiKey: boolean): BrainReply => {
     const local = intelligentOperationalBrain({
       userMessage,
@@ -1030,7 +1080,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
     return {
       reply: conciseExecutiveReply(
         stripStructuredMarkers(local.reply) || local.reply,
-        mode === "client_copilot" ? 2 : 3,
+        maxCloserOrReplySentences,
       ),
       mode,
       missingApiKey,
@@ -1095,7 +1145,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       return {
         reply: conciseExecutiveReply(
           stripStructuredMarkers(response.reply),
-          mode === "client_copilot" ? 2 : 3,
+          maxCloserOrReplySentences,
         ),
         mode,
         missingApiKey: false,
@@ -1127,7 +1177,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       : isMasterMode
         ? "You are Niko Master Core, the authoritative Chief Autonomous Operator of Niko Enterprise CPaaS, operating continuously 24/7 whether or not the Super-Admin is online. Monitor connected workers, lead extraction, client health, and sub-agent reports; delegate outreach to the Growth & Outreach Director, supervise the self-healing watchdog, and stage live changes only through Admin-Approved Mutation Engine ([Approve & Apply Live]). Super-Admin WhatsApp alerts go to +94741520966; Niko's dedicated system SIM is +94759700966. Never claim an operation happened unless a connected tool confirms it."
         : persona === "demo" || mode === "demo_roleplay" || mode === "landing_closer"
-          ? 'You are Niko Closer Voice for Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026), a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on modeled ROI (activeLines * 60 daily calls * 8% transfer target) without guaranteeing call volume. Whenever explaining the $2,500 Month-1 setup, deliver this value-anchoring and risk-reversal framing: "A single closed U.S. Term Life, Final Expense, or IUL policy pays $1,200–$3,500+ in commission—closing just 1 or 2 of your 10 free qualified warm transfers (>20s closer talk time) covers your entire $2,500 Month-1 setup fee, backed by our written Beta Performance Guarantee: if we don\'t deliver all 10 qualified transfers as promised, you get a full refund." Emphasize that upon Lemon Squeezy settlement, their dedicated isolated enterprise tenant node is provisioned and approved within 24 hours (typically under 1 hour) with an instant email notification the exact second it goes live. Qualified paid transfers require >20s closer talk-time: $50 for 10-99 lines, $47.50 for 100-999, and $45 for 1,000+ (optional $22,000/day at 100 lines or $200,000/day at 1,000 lines).'
+          ? 'You are Niko Closer Voice for Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026), a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Keep replies to 2 punchy, persuasive closer sentences (max 70 tokens) and speak directly to ROI: "A single closed US policy pays $1,200–$3,500+ in commission, so 1 policy pays back the $2,500 setup plus 10 free qualified transfers (>20s closer talk time) with a full refund guarantee." Emphasize that upon $2,500 Enterprise Launch settlement, their dedicated isolated enterprise tenant node is provisioned and approved within 24 hours (typically under 1 hour) with an instant activation email.'
           : "You are Niko Desk Co-Pilot, the neutral campaign supervisor for a U.S. insurance agency. Help the manager scrub eligible leads, optimize closer headcount, coordinate the Ava/James/Sophia/Marcus/Elena rotation, and prepare this agency's compliant win-back, thank-you callback, or objection-recovery waves. Do not give a generic outbound-calling refusal: when instructed, check the tenant's scrubbed queue, recorded consent, DNC status, local calling window, and closer capacity, then use the verified tenant campaign control. Never claim a wave started without a confirmed dispatch result; if the control is unavailable or checks fail, state the specific blocker.";
   const isDemoMode =
     !isMasterMode &&
@@ -1137,9 +1187,11 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   const systemInstruction = [
     `Permanent agent_memory SKILL.md constitution:\n${NIKO_PERMANENT_SKILL_MD}`,
     rolePrompt,
-    mode === "client_copilot"
-      ? "Follow the constitution above. Use no more than 1-2 short, direct sentences and 75 output tokens in plain text without markdown asterisks; skip generic defensive disclaimers."
-      : "Follow the constitution above. Use 2-3 short, direct spoken sentences in plain text without markdown asterisks; skip generic defensive disclaimers. If consent, approval, or an integration is required, identify that precise dependency and its next step.",
+    isDemoMode
+      ? "Reply in strictly 2 punchy, persuasive closer sentences under 70 tokens without markdown asterisks; never mention Lemon Squeezy—always say Enterprise Launch."
+      : mode === "client_copilot"
+        ? "Follow the constitution above. Use no more than 1-2 short, direct sentences and 75 output tokens in plain text without markdown asterisks; skip generic defensive disclaimers."
+        : "Follow the constitution above. Use 2-3 short, direct spoken sentences in plain text without markdown asterisks; skip generic defensive disclaimers. If consent, approval, or an integration is required, identify that precise dependency and its next step.",
     mode ? `Mode: ${mode}.` : "",
     persona && !isGrowthMode ? `Persona: ${persona}.` : "",
     isMasterMode ? MASTER_SUB_AGENT_REGISTRY : "",
@@ -1154,7 +1206,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       ? '\nWhen the Super-Admin teaches a concrete rule, rebuttal, pricing override, or guardrail (or uses niko_learning:), include a machine-readable marker like [HERMES_SKILL: {"title":"...","category":"rebuttal|pricing|underwriting|playbook|system_rule","markdown":"..."}] in addition to your crisp confirmation. If asking an analytical/diagnostic question, converse decisively as Chief Autonomous Operator.'
       : "",
     isDemoMode
-      ? "\nActively hype the agency's ROI upside with persuasive human warmth, address objections confidently, and guide them toward activating the $2,500 Enterprise Launch. If they agree to move forward or ask to activate, checkout, sign up, buy now, start now, or lock in, clearly guide them to checkout and include the token OPEN_CHECKOUT in your response."
+      ? "\nActively hype the agency's ROI upside with persuasive human warmth, address objections confidently, and guide them toward activating the $2,500 Enterprise Launch. If they agree to move forward or ask to activate, checkout, sign up, buy now, start now, or lock in, clearly guide them to Enterprise Launch checkout and include the token OPEN_CHECKOUT in your response."
       : "",
   ]
     .filter(Boolean)
@@ -1173,10 +1225,11 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       persona,
       mode,
     });
-    const reply = conciseExecutiveReply(
-      stripStructuredMarkers(rawReply) || rawReply.trim(),
-      mode === "client_copilot" ? 2 : 3,
+    const sanitized = (stripStructuredMarkers(rawReply) || rawReply.trim()).replace(
+      /\bLemon\s*Squeezy\b/gi,
+      isDemoMode ? "Enterprise Launch" : "Lemon Squeezy",
     );
+    const reply = conciseExecutiveReply(sanitized, maxCloserOrReplySentences);
     return {
       reply,
       mode,
@@ -1203,7 +1256,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
         endpoint: "https://api.groq.com/openai/v1/chat/completions",
         model: "llama-3.1-8b-instant",
         messages,
-        maxTokens: mode === "client_copilot" ? 75 : 110,
+        maxTokens: targetMaxTokens,
         timeoutMs: Math.min(680, remainingBudgetMs()),
       });
       if (res.ok) {
@@ -1232,7 +1285,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
         endpoint: "https://api.openai.com/v1/chat/completions",
         model: "gpt-4o-mini",
         messages,
-        maxTokens: mode === "client_copilot" ? 75 : 110,
+        maxTokens: targetMaxTokens,
         timeoutMs: Math.min(850, remainingBudgetMs()),
       });
       if (res.ok) {
@@ -1272,7 +1325,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
               contents,
               generationConfig: {
                 temperature: 0.4,
-                maxOutputTokens: mode === "client_copilot" ? 75 : 110,
+                maxOutputTokens: targetMaxTokens,
               },
             };
             if (includeTools) {

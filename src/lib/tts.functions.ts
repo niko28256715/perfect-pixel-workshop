@@ -170,7 +170,7 @@ export const generateNeuralVoice = createServerFn({ method: "POST" })
     if (!provider) {
       throw new Error("No neural voice provider is configured; browser speech is available.");
     }
-    const apiKey =
+    let apiKey =
       (data.provider === "auto" ? undefined : data.apiKey?.trim()) ||
       (provider === "easyvoice"
         ? process.env["EASYVOICE_API_KEY"]?.trim()
@@ -179,6 +179,41 @@ export const generateNeuralVoice = createServerFn({ method: "POST" })
           : provider === "openai"
             ? process.env["OPENAI_API_KEY"]?.trim()
             : process.env["ELEVENLABS_API_KEY"]?.trim());
+    if (!apiKey && (provider === "elevenlabs" || provider === "openai" || provider === "gemini")) {
+      const secretKeyName =
+        provider === "elevenlabs"
+          ? "ELEVENLABS_API_KEY"
+          : provider === "openai"
+            ? "OPENAI_API_KEY"
+            : "GEMINI_API_KEY";
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const secretsClient = supabaseAdmin as unknown as {
+          from: (table: string) => {
+            select: (cols: string) => {
+              eq: (
+                col: string,
+                val: string,
+              ) => {
+                maybeSingle: () => Promise<{
+                  data: { value?: string; secret_value?: string } | null;
+                  error: unknown;
+                }>;
+              };
+            };
+          };
+        };
+        const { data: vaultRow } = await secretsClient
+          .from("admin_secrets")
+          .select("value")
+          .eq("key", secretKeyName)
+          .maybeSingle();
+        const resolved = (vaultRow?.value ?? vaultRow?.secret_value ?? "").trim();
+        if (resolved) apiKey = resolved;
+      } catch {
+        // Ignore vault read error
+      }
+    }
     const cleanText = text
       .replace(/PROPOSAL:.*$/gims, "")
       .replace(/[*#_~`()]/g, "")
