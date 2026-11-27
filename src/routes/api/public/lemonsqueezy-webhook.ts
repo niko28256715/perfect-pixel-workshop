@@ -53,12 +53,13 @@ export const Route = createFileRoute("/api/public/lemonsqueezy-webhook")({
             return Response.json({ ok: true, duplicate: true, status: "pending_approval" });
 
           const confirmationText =
-            "Payment Received — Your Enterprise Node is being provisioned and will be approved within 24 hours (typically under 1 hour). You will receive an activation email the exact second your workspace goes live.";
+            "Payment Received — Your dedicated isolated production Enterprise Tenant Node is being provisioned and will be approved within 24 hours (typically under 1 hour). You will receive an instant activation email the exact second your workspace goes live (10 Free Qualified Warm Transfers >20s closer talk time and Full Beta Performance & Refund Guarantee included).";
           let receiptEmailStatus = "sent";
           try {
             await sendSetupLifecycleEmail({
               agencyId: payment.agencyId,
-              subject: "Payment received — your Niko Enterprise Node is provisioning",
+              subject:
+                "Payment received — your dedicated Niko Enterprise Tenant Node is provisioning",
               text: confirmationText,
               html: `<p>${confirmationText}</p>`,
             });
@@ -95,7 +96,14 @@ export const Route = createFileRoute("/api/public/lemonsqueezy-webhook")({
           });
           if (!alert.success)
             console.error(`Setup payment WhatsApp alert failed: ${alert.message}`);
-          return Response.json({ ok: true, duplicate: false, status: "pending_approval" });
+          return Response.json({
+            ok: true,
+            duplicate: false,
+            status: "pending_approval",
+            tenantIsolation: "dedicated_isolated_production",
+            provisioningWindow: "within 24 hours (typically under 1 hour)",
+            instantEmailActivation: true,
+          });
         }
 
         const { data, error } = await supabaseAdmin.rpc("apply_verified_payment", {

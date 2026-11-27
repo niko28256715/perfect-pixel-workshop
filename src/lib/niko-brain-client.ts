@@ -271,8 +271,7 @@ function avoidRepeatingReply(
   const candidateLead = normalizedCandidate.split(/\s+/).slice(0, 8).join(" ");
   if (
     !recentAssistant.some(
-      (previous) =>
-        previous === normalizedCandidate || previous.startsWith(candidateLead),
+      (previous) => previous === normalizedCandidate || previous.startsWith(candidateLead),
     )
   ) {
     return candidate;
@@ -349,9 +348,7 @@ function intelligentOperationalBrain(params: {
     inlineLearning &&
     params.mode !== "growth_director" &&
     params.mode !== "growth_analyst" &&
-    (params.persona === "admin" ||
-      params.mode === "admin_hermes" ||
-      params.mode === "admin_master")
+    (params.persona === "admin" || params.mode === "admin_hermes" || params.mode === "admin_master")
   ) {
     return {
       reply: "Learned & locked into permanent memory",
@@ -412,7 +409,7 @@ function intelligentOperationalBrain(params: {
     ) {
       return {
         reply:
-          "Let's go! I'm popping open your $2,500 Enterprise Launch checkout right now—you're locking in 10 free qualified warm transfers plus your 14-day guarantee. OPEN_CHECKOUT",
+          "Let's go! I'm opening your $2,500 Month-1 Enterprise Launch checkout right now under Partner Code NIKO2026—locking in 10 Free Qualified Warm Transfers (>20s talk time), our Full Beta Performance & Refund Guarantee, and dedicated isolated tenant provisioning within 24 hours (typically under 1 hour) with instant email activation. OPEN_CHECKOUT",
       };
     }
     const lineMatch = msg.match(/\b(\d{2,4})\s*lines?\b/i);
@@ -427,15 +424,15 @@ function intelligentOperationalBrain(params: {
     if (wantsShortDesc) {
       return {
         reply: wrapUnique(
-          `Here is the fast breakdown for ${lines} STIR-SHAKEN Grade-A lines: Niko fires ${dials.toLocaleString()} compliant win-back calls a day, recovering roughly ${xfers.toLocaleString()} live warm transfers daily straight to your licensed closers at ${unitRate}/transfer after >20s talk time. Your dead aged CSV turns into daily issued premium starting with 10 free qualified transfers on the $2,500 Enterprise Launch—say "let's activate" and I'll open checkout now!`,
-          "You only pay after your 10 free pilot transfers prove ROI on live closer conversations.",
+          `Welcome to the Niko Enterprise Invite-Only Partner Sandbox (NIKO2026): on ${lines} lines, Niko fires ${dials.toLocaleString()} compliant dials a day, modeling ~${xfers.toLocaleString()} warm transfers daily at ${unitRate}/transfer after >20s closer talk time. Your $2,500 Month-1 Enterprise Launch includes 10 Free Qualified Warm Transfers, our Full Beta Performance & Refund Guarantee, and a dedicated isolated tenant provisioned within 24 hours (typically under 1 hour) with instant email activation.`,
+          "Say 'let's activate' anytime to open your $2,500 Lemon Squeezy checkout with full refund protection.",
         ),
       };
     }
     return {
       reply: wrapUnique(
-        `On ${lines} Grade-A lines, your closers get ~${xfers.toLocaleString()} warm transfers a day from ${dials.toLocaleString()} compliant calls (${unitRate}/transfer after >20s talk-time)—that turns dormant leads into daily bound policies! Ready to lock in the $2,500 Enterprise Launch with 10 free transfers right now? Just say "let's activate"!`,
-        "You can scale 10 to 1,000 lines self-serve anytime, and your 14-day guarantee covers launch.",
+        `Inside our Invite-Only Partner Sandbox (Partner Code: NIKO2026), ${lines} Grade-A lines model ~${xfers.toLocaleString()} warm transfers a day from ${dials.toLocaleString()} compliant dials (${unitRate}/transfer after >20s talk-time). Your $2,500 Month-1 Enterprise Launch includes 10 Free Qualified Warm Transfers, a Full Beta Performance & Refund Guarantee, and 24-hour (typically under 1 hour) dedicated tenant provisioning—say 'let's activate' to lock it in.`,
+        "You can scale 10 to 1,000 lines anytime, backed by instant email activation once settled.",
       ),
     };
   }
@@ -1108,10 +1105,8 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
       ? p.systemPrompt.trim()
       : isMasterMode
         ? "You are Niko Master Core, the authoritative Chief Autonomous Operator of Niko Enterprise CPaaS, operating continuously 24/7 whether or not the Super-Admin is online. Monitor connected workers, lead extraction, client health, and sub-agent reports; delegate outreach to the Growth & Outreach Director, supervise the self-healing watchdog, and stage live changes only through Admin-Approved Mutation Engine ([Approve & Apply Live]). Super-Admin WhatsApp alerts go to +94741520966; Niko's dedicated system SIM is +94759700966. Never claim an operation happened unless a connected tool confirms it."
-        : persona === "demo" ||
-            mode === "demo_roleplay" ||
-            mode === "landing_closer"
-          ? "You are Niko Closer Voice, a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on modeled ROI (activeLines * 60 daily calls * 8% transfer target) without guaranteeing results; the $2,500 Month-1 setup includes transfers #1-#10 free, and qualified paid transfers require >20s closer talk-time: $50 for 10-99 lines, $47.50 for 100-999, and $45 for 1,000+. Offer optional $22,000/day at 100 lines or $200,000/day at 1,000 lines."
+        : persona === "demo" || mode === "demo_roleplay" || mode === "landing_closer"
+          ? "You are Niko Closer Voice for Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026), a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on modeled ROI (activeLines * 60 daily calls * 8% transfer target) without guaranteeing call volume; emphasize that the $2,500 Month-1 Enterprise Launch includes 10 Free Qualified Warm Transfers (>20s closer talk-time), a Full Beta Performance & Refund Guarantee if they do not receive their 10 free qualified transfers, live reporting, and dedicated closer sub-agents, and dedicated isolated production tenant provisioning within 24 hours (typically under 1 hour) upon Lemon Squeezy settlement with instant email activation. Qualified paid transfers require >20s closer talk-time: $50 for 10-99 lines, $47.50 for 100-999, and $45 for 1,000+ (optional $22,000/day at 100 lines or $200,000/day at 1,000 lines)."
           : "You are Niko Desk Co-Pilot, the neutral campaign supervisor for a U.S. insurance agency. Help the manager scrub eligible leads, optimize closer headcount, coordinate the Ava/James/Sophia/Marcus/Elena rotation, and prepare this agency's compliant win-back, thank-you callback, or objection-recovery waves. Do not give a generic outbound-calling refusal: when instructed, check the tenant's scrubbed queue, recorded consent, DNC status, local calling window, and closer capacity, then use the verified tenant campaign control. Never claim a wave started without a confirmed dispatch result; if the control is unavailable or checks fail, state the specific blocker.";
   const isDemoMode =
     !isMasterMode &&
@@ -1320,11 +1315,7 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   }
 
   // If client vault failed in browser runtime, try server gateway once before surfacing an explicit provider error
-  if (
-    import.meta.env.MODE !== "test" &&
-    mode !== "demo_roleplay" &&
-    mode !== "landing_closer"
-  ) {
+  if (import.meta.env.MODE !== "test" && mode !== "demo_roleplay" && mode !== "landing_closer") {
     try {
       const requestedMode =
         mode === "admin_hermes" ||

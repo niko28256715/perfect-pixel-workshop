@@ -642,15 +642,19 @@ export function DemoCallCard() {
         <div className="space-y-2 text-center">
           <div className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-white">
             <Headphones className="h-4 w-4 text-[#A1A1AA]" />
-            <span>{BROWSER_CONSULTATIVE_WINDOW.label}</span>
+            <span>
+              Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026) ·{" "}
+              {BROWSER_CONSULTATIVE_WINDOW.label}
+            </span>
           </div>
           <h2 id="executive-demo-title" className="text-2xl font-bold text-white sm:text-3xl">
             Speak Live With Niko Enterprise Closer
           </h2>
           <p className="text-sm leading-relaxed text-[#A1A1AA]">
-            Untimed live consultative discovery: hear an objection roleplay, see a modeled
-            commission projection from your line count and lead volume, and activate your $2,500
-            Enterprise Launch directly in-call.
+            Untimed live consultative discovery: hear an objection roleplay, model commission
+            recovery from your line count and lead volume, and activate the $2,500 Month-1
+            Enterprise Launch with 10 Free Qualified Warm Transfers (&gt;20s closer talk time) and
+            Full Beta Performance &amp; Refund Guarantee.
           </p>
         </div>
 
@@ -778,10 +782,7 @@ export function DemoCallCard() {
               </div>
             </div>
 
-            <div
-              aria-live="polite"
-              className="rounded-xl border border-[#222222] bg-[#050505] p-4"
-            >
+            <div aria-live="polite" className="rounded-xl border border-[#222222] bg-[#050505] p-4">
               <p className="text-xs font-medium uppercase tracking-wide text-[#A1A1AA]">
                 Modeled Daily Capacity &amp; Monthly Commission Recovery
               </p>
@@ -954,7 +955,8 @@ export function DemoCallCard() {
                       <span className="h-2 w-2 rounded-full bg-[#10B981]" />
                       Listening (live transcript)
                     </span>
-                    {liveMicTranscript || "Speak naturally — pause freely, click Stop & Send to Niko when finished…"}
+                    {liveMicTranscript ||
+                      "Speak naturally — pause freely, click Stop & Send to Niko when finished…"}
                   </div>
                 </div>
               )}
@@ -974,7 +976,9 @@ export function DemoCallCard() {
                   disabled={busyTurn}
                   className={cn(
                     "gap-1.5 border-[#222222]",
-                    listening ? "bg-white text-[#050505] font-semibold" : "bg-[#050505] text-white hover:bg-[#161618]",
+                    listening
+                      ? "bg-white text-[#050505] font-semibold"
+                      : "bg-[#050505] text-white hover:bg-[#161618]",
                   )}
                 >
                   {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -1151,8 +1155,9 @@ export function DemoCallCard() {
               $2,500 Enterprise Launch · Instant Checkout
             </DialogTitle>
             <DialogDescription className="text-[#A1A1AA]">
-              Pre-filled for {visitor || "Agency Principal"} at {agency || "your agency"}. Your live
-              call remains active while completing checkout.
+              Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026) for{" "}
+              {visitor || "Agency Principal"} at {agency || "your agency"}. Your live call remains
+              active while completing checkout.
             </DialogDescription>
           </DialogHeader>
 
@@ -1164,10 +1169,16 @@ export function DemoCallCard() {
                   {visitor || "Agency Principal"} · {agency || "Agency"}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[#A1A1AA]">Month-1 Provisioning</span>
-                <span className="font-mono text-white">
-                  Up to 1,000 lines · 10 Free Transfers · 14-Day Guarantee
+              <div className="flex justify-between gap-3">
+                <span className="text-[#A1A1AA]">Month-1 Enterprise Launch</span>
+                <span className="text-right font-mono text-white">
+                  10 Free Qualified Warm Transfers (&gt;20s talk time) · Full Beta Refund Guarantee
+                </span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#A1A1AA]">Dedicated Tenant SLA</span>
+                <span className="text-right font-mono text-white">
+                  24h provisioning (typically under 1 hour) · Instant email activation
                 </span>
               </div>
               <label className="block space-y-1 text-[#A1A1AA]">
@@ -1184,8 +1195,9 @@ export function DemoCallCard() {
 
             <ul className="space-y-1.5 text-[#A1A1AA]">
               {[
-                "Auto-provisions Closer Deck immediately upon Lemon Squeezy settlement",
-                "Sentinel chassis + Ava client outbound voice + 100/1,000-line volume discounts",
+                "Dedicated isolated production tenant node provisioned & approved within 24 hours (typically under 1 hour) upon $2,500 Lemon Squeezy settlement with instant email activation",
+                "10 Free Qualified Warm Transfers (>20s closer talk time) + Full Beta Performance & Refund Guarantee if deliverables are not met",
+                "Sentinel chassis + Ava/James/Sophia/Marcus/Elena sub-agents + live reporting",
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#10B981]" />
@@ -1216,7 +1228,8 @@ export function DemoCallCard() {
                     </Link>
                   ) : (
                     <p className="rounded-lg border border-[#27272A] bg-[#0E0E10] px-3 py-2 text-center text-[11px] text-[#A1A1AA]">
-                      Verify your active SIP Trunk above to unlock $2,500 Enterprise Launch checkout.
+                      Verify your active SIP Trunk above to unlock $2,500 Enterprise Launch
+                      checkout.
                     </p>
                   )}
                   <Button

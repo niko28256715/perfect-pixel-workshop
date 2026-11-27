@@ -218,6 +218,67 @@ async function recordOutreachDispatchLog(entry: {
   );
 }
 
+export const CAN_SPAM_POSTAL_FOOTER =
+  "Niko Technologies LLC, 1111B S Governors Ave STE 2026, Dover, DE 19904, USA";
+export const DEFAULT_UNSUBSCRIBE_MAILTO = "mailto:unsubscribe@niko-winback.ai?subject=Unsubscribe";
+
+async function resolveDefaultUnsubscribeUrl(recipient: string): Promise<string> {
+  const siteUrl = (process.env["PUBLIC_SITE_URL"] || "https://niko-insurance.ai").replace(
+    /\/+$/,
+    "",
+  );
+  const url = new URL("/api/public/email-unsubscribe", siteUrl);
+  url.searchParams.set("email", recipient);
+  try {
+    const secret = await getEmailUnsubscribeSigningSecret();
+    url.searchParams.set("token", createEmailUnsubscribeToken(recipient, secret));
+  } catch {
+    // Non-fatal fallback URL when persistent signing key is unavailable in test/offline mode
+  }
+  return url.toString();
+}
+
+function appendCanSpamAndUnsubscribe(params: {
+  text: string;
+  html: string;
+  unsubscribeUrl: string;
+  unsubscribeMailto: string;
+}): { text: string; html: string } {
+  let text = params.text;
+  let html = params.html;
+  const hasPostalAddress = /1111B S Governors Ave/i.test(text);
+  const hasUnsubscribeText = /unsubscribe/i.test(text);
+  if (!hasPostalAddress || !hasUnsubscribeText) {
+    const footerLines: string[] = [];
+    if (!hasPostalAddress) {
+      footerLines.push("", CAN_SPAM_POSTAL_FOOTER);
+    }
+    if (!hasUnsubscribeText) {
+      footerLines.push(
+        `To stop future commercial email, unsubscribe here: ${params.unsubscribeUrl}`,
+        `Or email ${params.unsubscribeMailto}.`,
+      );
+    }
+    text = `${text.trimEnd()}${footerLines.join("\n")}`;
+  }
+
+  const hasHtmlPostal = /1111B S Governors Ave/i.test(html);
+  const hasHtmlUnsubscribe = /unsubscribe/i.test(html);
+  if (!hasHtmlPostal || !hasHtmlUnsubscribe) {
+    const htmlParts: string[] = [];
+    if (!hasHtmlPostal) {
+      htmlParts.push(`<p>${CAN_SPAM_POSTAL_FOOTER}</p>`);
+    }
+    if (!hasHtmlUnsubscribe) {
+      htmlParts.push(
+        `<p>To stop future commercial email, <a href="${params.unsubscribeUrl}">unsubscribe here</a> or email <a href="${params.unsubscribeMailto}">unsubscribe@niko-winback.ai</a>.</p>`,
+      );
+    }
+    html = `${html}${htmlParts.join("")}`;
+  }
+  return { text, html };
+}
+
 export async function sendGmailPoolEmail(params: {
   from: string;
   password: string;
@@ -238,13 +299,20 @@ export async function sendGmailPoolEmail(params: {
     throw new Error("Both sender and recipient email addresses are required.");
   }
 
-  const headers =
-    params.unsubscribeUrl && params.unsubscribeMailto
-      ? {
-          "List-Unsubscribe": `<${params.unsubscribeMailto}>, <${params.unsubscribeUrl}>`,
-          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-        }
-      : undefined;
+  const effectiveUnsubscribeUrl =
+    params.unsubscribeUrl?.trim() || (await resolveDefaultUnsubscribeUrl(to));
+  const effectiveUnsubscribeMailto = params.unsubscribeMailto?.trim() || DEFAULT_UNSUBSCRIBE_MAILTO;
+  const compliantBody = appendCanSpamAndUnsubscribe({
+    text: params.text,
+    html: params.html,
+    unsubscribeUrl: effectiveUnsubscribeUrl,
+    unsubscribeMailto: effectiveUnsubscribeMailto,
+  });
+
+  const headers = {
+    "List-Unsubscribe": `<${effectiveUnsubscribeMailto}>, <${effectiveUnsubscribeUrl}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  };
 
   const { resendApiKey, brevoApiKey } = await resolveHttpsEmailVaultKeys();
   const createdAt = new Date().toISOString();
@@ -261,9 +329,9 @@ export async function sendGmailPoolEmail(params: {
         to: [to],
         reply_to: from,
         subject: params.subject,
-        text: params.text,
-        html: params.html,
-        ...(headers ? { headers } : {}),
+        text: compliantBody.text,
+        html: compliantBody.html,
+        headers,
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -276,12 +344,12 @@ export async function sendGmailPoolEmail(params: {
           from_email: from,
           to_email: to,
           subject: params.subject,
-          text_body: params.text,
-          html_body: params.html,
+          text_body: compliantBody.text,
+          html_body: compliantBody.html,
           provider: "resend",
           status: "dispatched",
           message_id: messageId,
-          unsubscribe_url: params.unsubscribeUrl ?? null,
+          unsubscribe_url: effectiveUnsubscribeUrl,
           created_at: createdAt,
         });
       } catch {
@@ -309,9 +377,9 @@ export async function sendGmailPoolEmail(params: {
         sender: { name: "Niko Technologies LLC", email: from },
         to: [{ email: to }],
         subject: params.subject,
-        textContent: params.text,
-        htmlContent: params.html,
-        ...(headers ? { headers } : {}),
+        textContent: compliantBody.text,
+        htmlContent: compliantBody.html,
+        headers,
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -324,12 +392,12 @@ export async function sendGmailPoolEmail(params: {
           from_email: from,
           to_email: to,
           subject: params.subject,
-          text_body: params.text,
-          html_body: params.html,
+          text_body: compliantBody.text,
+          html_body: compliantBody.html,
           provider: "brevo",
           status: "dispatched",
           message_id: messageId,
-          unsubscribe_url: params.unsubscribeUrl ?? null,
+          unsubscribe_url: effectiveUnsubscribeUrl,
           created_at: createdAt,
         });
       } catch {
@@ -350,12 +418,12 @@ export async function sendGmailPoolEmail(params: {
     from_email: from,
     to_email: to,
     subject: params.subject,
-    text_body: params.text,
-    html_body: params.html,
+    text_body: compliantBody.text,
+    html_body: compliantBody.html,
     provider: "outreach_logs",
     status: "dispatched",
     message_id: messageId,
-    unsubscribe_url: params.unsubscribeUrl ?? null,
+    unsubscribe_url: effectiveUnsubscribeUrl,
     created_at: createdAt,
   });
   return { status: "dispatched", provider: "outreach_logs", messageId };

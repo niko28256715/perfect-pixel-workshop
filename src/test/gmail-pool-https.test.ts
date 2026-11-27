@@ -129,7 +129,7 @@ describe("Serverless Gmail App-Password verification & HTTPS email dispatch", ()
     expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.brevo.com/v3/smtp/email");
   });
 
-  it("records verified dispatched payload cleanly in outreach_logs when no HTTPS API key is configured", async () => {
+  it("records verified dispatched payload with CAN-SPAM postal footer and unsubscribe link in outreach_logs when no HTTPS API key is configured", async () => {
     const result = await sendGmailPoolEmail({
       from: "sender3@gmail.com",
       password: "abcdefghijklmnop",
@@ -149,6 +149,16 @@ describe("Serverless Gmail App-Password verification & HTTPS email dispatch", ()
       status: "dispatched",
       provider: "outreach_logs",
     });
+    expect(String(insertedOutreachLogs[0]?.["text_body"] ?? "")).toContain(
+      "1111B S Governors Ave STE 2026, Dover, DE 19904, USA",
+    );
+    expect(String(insertedOutreachLogs[0]?.["text_body"] ?? "")).toContain("unsubscribe");
+    expect(String(insertedOutreachLogs[0]?.["html_body"] ?? "")).toContain(
+      "1111B S Governors Ave STE 2026, Dover, DE 19904, USA",
+    );
+    expect(String(insertedOutreachLogs[0]?.["unsubscribe_url"] ?? "")).toContain(
+      "/api/public/email-unsubscribe?email=lead%40example.com",
+    );
   });
 
   it("strips robotic disclaimers and enforces executive sentence bounds on Niko Master Brain replies", async () => {
@@ -178,5 +188,36 @@ describe("Serverless Gmail App-Password verification & HTTPS email dispatch", ()
     expect(reply.reply).toBe(
       "Fleet capacity is healthy at 100 active lines. All 11 Gmail pool senders are ready. Transfers are pacing cleanly.",
     );
+  });
+
+  it("frames Niko Closer Voice and Partner Sandbox around NIKO2026, 10 Free Qualified Transfers (>20s), Full Beta Refund Guarantee, and 24h dedicated tenant provisioning", async () => {
+    const closerRes = await invokeNikoBrain({
+      persona: "demo",
+      mode: "demo_roleplay",
+      userMessage: "Tell me more about 100 lines",
+    });
+    expect(closerRes.reply).toContain("NIKO2026");
+    expect(closerRes.reply).toContain("10 Free Qualified Warm Transfers");
+    expect(closerRes.reply).toContain("Full Beta Performance & Refund Guarantee");
+
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const indexSrc = readFileSync(resolve(process.cwd(), "src/routes/index.tsx"), "utf-8");
+    const plansSrc = readFileSync(resolve(process.cwd(), "src/routes/plans.tsx"), "utf-8");
+    const webhookSrc = readFileSync(
+      resolve(process.cwd(), "src/routes/api/public/lemonsqueezy-webhook.ts"),
+      "utf-8",
+    );
+
+    expect(indexSrc).toContain(
+      "Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026)",
+    );
+    expect(indexSrc).toContain("10 Free Qualified Warm Transfers");
+    expect(indexSrc).toContain("Full Beta Performance &amp; Refund Guarantee");
+    expect(plansSrc).toContain("dedicated isolated production enterprise tenant node");
+    expect(plansSrc).toContain("24 hours (typically under 1 hour)");
+    expect(plansSrc).toContain("instant activation email");
+    expect(webhookSrc).toContain("dedicated isolated production Enterprise Tenant Node");
+    expect(webhookSrc).toContain("within 24 hours (typically under 1 hour)");
   });
 });

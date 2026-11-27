@@ -56,7 +56,6 @@ const GOOGLE_SVG = (
   </svg>
 );
 
-
 const POST_AUTH_REDIRECT_KEY = "niko_post_auth_redirect";
 
 function isSafeInternalPath(path: string | null | undefined): path is string {
@@ -123,8 +122,7 @@ function AuthPage() {
   const goHome = useCallback(async () => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) return;
-    const preservedRedirect =
-      searchRedirect ?? readPostAuthRedirect();
+    const preservedRedirect = searchRedirect ?? readPostAuthRedirect();
     const selectedTier = tier || sessionStorage.getItem("niko-checkout-tier");
     if (selectedTier) {
       sessionStorage.setItem("niko-pending-tier-activation", selectedTier);
@@ -358,11 +356,13 @@ function AuthPage() {
       <div className="flex min-h-[80vh] items-center justify-center px-4">
         <div className="glass-card w-full max-w-xl space-y-4 rounded-2xl p-8 text-center">
           <NikoLogo size={40} />
-          <h1 className="text-2xl font-semibold text-foreground">Payment Received</h1>
+          <h1 className="text-2xl font-semibold text-foreground">
+            Payment Received · Dedicated Tenant Provisioning
+          </h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Your Enterprise Node is being provisioned and will be approved within 24 hours
-            (typically under 1 hour). You will receive an activation email the exact second your
-            workspace goes live.
+            Your dedicated isolated production enterprise tenant node is being provisioned and will
+            be approved within 24 hours (typically under 1 hour). You will receive an instant
+            activation email the exact second your workspace goes live.
           </p>
           <Button type="button" onClick={() => navigate({ to: "/plans" })}>
             Continue to onboarding status

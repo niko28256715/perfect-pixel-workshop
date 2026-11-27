@@ -118,7 +118,7 @@ export function InviteGate({ children }: { children: ReactNode }) {
       <>
         <div className="sticky top-0 z-50 border-b border-[#222222] bg-[#0E0E10] px-4 py-3 text-center font-mono text-xs font-bold tracking-[0.12em] text-white sm:text-sm">
           <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#10B981]" />
-          VERIFIED PARTNER INVITE UNLOCKED · PRIVATE ENTERPRISE SANDBOX
+          Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: {inviteCode})
         </div>
         {children}
       </>
@@ -129,14 +129,15 @@ export function InviteGate({ children }: { children: ReactNode }) {
     <main className="flex min-h-screen items-center justify-center bg-[#050505] px-4 py-12 text-white">
       <section className="w-full max-w-lg rounded-3xl border border-[#222222] bg-[#0E0E10] p-7 sm:p-10">
         <div className="mb-3 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#A1A1AA]">
-          Niko · Private Partner Program
+          Niko Enterprise — Invite-Only Partner Sandbox
         </div>
         <h1 className="text-2xl font-bold leading-tight text-white sm:text-3xl">
           Private Enterprise Access — Enter Partner Invite Code
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#A1A1AA]">
-          This enterprise sandbox is available to verified partners. Enter your invite code to
-          access the landing experience and 3–5 minute consultative AI closer call.
+          This Invite-Only Partner Sandbox (e.g. Partner Code: NIKO2026) is backed by 10 Free
+          Qualified Warm Transfers (&gt;20s closer talk time) in the $2,500 Month-1 Enterprise
+          Launch and our Full Beta Performance &amp; Refund Guarantee.
         </p>
         <form
           className="mt-6 flex flex-col gap-3 sm:flex-row"

@@ -128,7 +128,7 @@ function LandingContent() {
       >
         <div className="mx-auto max-w-3xl text-center">
           <p className="font-mono text-xs font-bold uppercase tracking-[0.18em] text-primary">
-            Niko Master Win-Back Architect
+            Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026)
           </p>
           <h1 className="mt-3 font-hero text-4xl font-extrabold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
             <span className="text-foreground/90">Speak Live With</span>
@@ -136,9 +136,12 @@ function LandingContent() {
             <span className="text-gradient-brand">Niko Enterprise Closer</span>
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Start an untimed consultative discovery conversation, get grounded ROI math (60
-            dials/line/day, 8% baseline transfers), and activate the $2,500 Enterprise Launch
-            mid-call when you are ready.
+            Start an untimed consultative discovery call, review grounded ROI math (60
+            dials/line/day, 8% baseline transfers), and activate the $2,500 Month-1 Enterprise
+            Launch with <strong>10 Free Qualified Warm Transfers (&gt;20s closer talk time)</strong>
+            , a <strong>Full Beta Performance &amp; Refund Guarantee</strong>, and dedicated
+            isolated production tenant provisioning within{" "}
+            <strong>24 hours (typically under 1 hour)</strong>.
           </p>
         </div>
 
@@ -532,20 +535,25 @@ function LandingContent() {
       <section id="pricing" className="space-y-10">
         <div className="mx-auto max-w-2xl space-y-3 text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-1 text-xs font-mono font-bold text-primary">
-            LIMITED TO THE FIRST 50 FOUNDER AGENCIES
+            NIKO ENTERPRISE — INVITE-ONLY PARTNER SANDBOX (PARTNER CODE: NIKO2026)
           </span>
-          <h2 className="mt-1 text-3xl font-bold text-foreground">30-Day Founder Package</h2>
+          <h2 className="mt-1 text-3xl font-bold text-foreground">
+            Month-1 Enterprise Launch · 30-Day Partner Sandbox
+          </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Full operations for one month, with 26 active calling days and automated Sunday rest
-            days. Niko helps agencies re-engage eligible policyholders and connect qualified
-            prospects with agency closers through live warm transfers.
+            Full operations for one month (26 active calling days, automated Sunday rest days),
+            backed by our <strong>Full Beta Performance &amp; Refund Guarantee</strong> if you do
+            not receive your 10 free qualified transfers, live reporting, and dedicated closer
+            sub-agents. Upon $2,500 Lemon Squeezy settlement, your dedicated isolated production
+            tenant is provisioned and approved within 24 hours (typically under 1 hour) with instant
+            email activation.
           </p>
         </div>
 
         <div className="mx-auto max-w-4xl rounded-3xl border-2 border-primary/50 bg-card/90 p-6 shadow-2xl backdrop-blur-xl sm:p-10">
           <div className="flex flex-col items-center text-center">
             <span className="rounded-full bg-primary/15 px-4 py-1 text-xs font-bold uppercase tracking-wide text-primary">
-              50% Beta Discount
+              50% Beta Discount · Partner Code: NIKO2026
             </span>
             <div className="mt-1 flex flex-wrap items-baseline justify-center gap-3">
               <span className="text-2xl text-muted-foreground line-through">$5,000</span>
@@ -553,17 +561,19 @@ function LandingContent() {
               <span className="text-sm text-muted-foreground"> for one month</span>
             </div>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              $2,500 provides the first 30 days of full Enterprise access: up to 1,000 active lines,
-              60 calls per line per day, all 5 calling voices, an 8:00 AM–8:00 PM prospect-local
-              TCPA window, and 10 complimentary warm transfers.
+              $2,500 provides the first 30 days of full Enterprise access on your dedicated isolated
+              production tenant: up to 1,000 active lines, 60 calls per line per day, all 5 calling
+              voices, an 8:00 AM–8:00 PM prospect-local TCPA window, and{" "}
+              <strong>10 Free Qualified Warm Transfers (&gt;20s closer talk time)</strong>.
             </p>
             <div className="mt-6 grid w-full gap-3 border-t border-border pt-6 text-left text-sm text-foreground/90 sm:grid-cols-2">
               {[
-                "10 free live warm transfers",
-                "All 5 outbound voices",
-                "BYO SIP trunk routing",
-                "Closer whisper line and daily audio briefing",
-                "WhatsApp lead cards and monthly report",
+                "10 Free Qualified Warm Transfers (>20s closer talk time)",
+                "Full Beta Performance & Refund Guarantee",
+                "Dedicated isolated tenant provisioned within 24h (typically <1h)",
+                "All 5 dedicated outbound closer sub-agent voices + live reporting",
+                "BYO SIP trunk routing + closer whisper line",
+                "Instant email activation on approval + WhatsApp lead cards",
               ].map((feature) => (
                 <div key={feature} className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
@@ -582,12 +592,16 @@ function LandingContent() {
               </div>
               <div className="rounded-2xl border border-border bg-background/50 p-4">
                 <h3 className="text-sm font-semibold text-foreground">100–999 lines</h3>
-                <p className="mt-2 text-sm text-foreground">$47.50 per transfer or $22,000/day flat</p>
+                <p className="mt-2 text-sm text-foreground">
+                  $47.50 per transfer or $22,000/day flat
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">Flat tier saves $2,000/day.</p>
               </div>
               <div className="rounded-2xl border border-border bg-background/50 p-4">
                 <h3 className="text-sm font-semibold text-foreground">1,000+ lines</h3>
-                <p className="mt-2 text-sm text-foreground">$45.00 per transfer or $200,000/day flat</p>
+                <p className="mt-2 text-sm text-foreground">
+                  $45.00 per transfer or $200,000/day flat
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">Flat tier saves $16,000/day.</p>
               </div>
             </div>
@@ -771,7 +785,10 @@ function LandingContent() {
             <a href="#demo-call" className="text-white hover:underline transition-colors">
               Test Live Browser Demo
             </a>
-            <Link to="/plans" className="text-[#A1A1AA] hover:text-white hover:underline transition-colors">
+            <Link
+              to="/plans"
+              className="text-[#A1A1AA] hover:text-white hover:underline transition-colors"
+            >
               Apply for Onboarding ($2,500)
             </Link>
           </div>

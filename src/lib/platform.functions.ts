@@ -296,17 +296,17 @@ export const adminApproveSetupPayment = createServerFn({ method: "POST" })
     if (updateError) throw new Error("Agency is live, but the approval record could not be updated.");
 
     const activationEmail = [
-      "Your Enterprise Node is now live.",
-      "Sign in to your Niko workspace to configure your agency and campaign.",
+      "Your dedicated isolated production Enterprise Tenant Node is now live.",
+      "Sign in to your Niko workspace to configure your agency, closer rotation, and 10 Free Qualified Warm Transfers (>20s closer talk time).",
     ].join("\n");
     let activationEmailStatus = "sent";
     try {
       const { sendSetupLifecycleEmail } = await import("./setup-payment-email.server");
       await sendSetupLifecycleEmail({
         agencyId: payment.agency_id,
-        subject: "Your Niko Enterprise Node is live",
+        subject: "Your dedicated Niko Enterprise Tenant Node is live",
         text: activationEmail,
-        html: "<p>Your Enterprise Node is now live.</p><p>Sign in to your Niko workspace to configure your agency and campaign.</p>",
+        html: "<p>Your dedicated isolated production Enterprise Tenant Node is now live.</p><p>Sign in to your Niko workspace to configure your agency, closer rotation, and 10 Free Qualified Warm Transfers (&gt;20s closer talk time).</p>",
       });
     } catch (activationError) {
       activationEmailStatus =

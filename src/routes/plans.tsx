@@ -193,22 +193,31 @@ function PlansPage() {
       <div className="mx-auto max-w-xl">
         {payment === "received" ? (
           <div className="space-y-4 rounded-2xl border border-[#222222] bg-[#0E0E10] p-8 text-center">
-            <ShieldCheck className="mx-auto h-9 w-9 text-white" />
-            <h1 className="text-2xl font-bold text-white">Payment Received</h1>
+            <ShieldCheck className="mx-auto h-9 w-9 text-[#10B981]" />
+            <div className="font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
+              Niko Enterprise — Invite-Only Partner Sandbox (Partner Code: NIKO2026)
+            </div>
+            <h1 className="text-2xl font-bold text-white">
+              Payment Received · Dedicated Tenant Provisioning
+            </h1>
             <p className="text-sm leading-relaxed text-[#D4D4D8]">
-              Your Enterprise Node is being provisioned and will be approved within 24 hours
-              (typically under 1 hour). You will receive an activation email the exact second your
-              workspace goes live.
+              Your dedicated isolated production enterprise tenant node is being provisioned and
+              will be approved within <strong>24 hours (typically under 1 hour)</strong>. You will
+              receive an <strong>instant activation email</strong> the exact second your workspace
+              goes live.
             </p>
-            <p className="text-xs text-[#A1A1AA]">
-              Access remains gated until the Super-Admin approves your activation.
+            <p className="text-xs leading-relaxed text-[#A1A1AA]">
+              Includes 10 Free Qualified Warm Transfers (&gt;20s closer talk time), live reporting,
+              dedicated closer sub-agents, and the Full Beta Performance &amp; Refund Guarantee.
+              Workspace access unlocks immediately upon activation approval.
             </p>
           </div>
         ) : (
           <>
             <div className="text-center">
               <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#A1A1AA]">
-                Limited to the first 50 agencies · 14-Day Guarantee
+                Invite-Only Partner Sandbox (Partner Code: NIKO2026) · Full Beta Performance &amp;
+                Refund Guarantee
               </span>
               <h1 className="mt-2 text-3xl font-bold text-white">
                 Activate $2,500 Enterprise Launch
@@ -218,7 +227,8 @@ function PlansPage() {
                 <span className="font-semibold text-white">
                   ${FOUNDER_BETA_PLAN.betaPriceUsd.toLocaleString()}
                 </span>{" "}
-                for Month 1 · Up to 1,000 lines · 10 Free Warm Transfers
+                for Month 1 · Up to 1,000 lines · 10 Free Qualified Warm Transfers (&gt;20s talk
+                time)
               </p>
             </div>
 
@@ -226,11 +236,13 @@ function PlansPage() {
               <div className="mt-10 space-y-4 rounded-2xl border border-[#222222] bg-[#0E0E10] p-7 text-center">
                 <Clock className="mx-auto h-8 w-8 text-white" />
                 <h2 className="text-lg font-semibold text-white">
-                  {entry.agency_name} — Ready for Activation
+                  {entry.agency_name} — Dedicated Tenant Ready for Provisioning
                 </h2>
                 <p className="text-sm text-[#A1A1AA]">
-                  Your $2,500 rate is reserved with 10 free warm transfers and a 14-day guarantee.
-                  Workspace access begins after Super-Admin approval.
+                  Your $2,500 Month-1 rate is reserved with 10 Free Qualified Warm Transfers
+                  (&gt;20s closer talk time) and a Full Beta Performance &amp; Refund Guarantee.
+                  Upon settlement, your dedicated isolated production tenant is provisioned and
+                  approved within 24 hours (typically under 1 hour) with instant email activation.
                 </p>
                 <div className="text-left">
                   <ByoSipTrunkGate
@@ -337,9 +349,10 @@ function PlansPage() {
                 />
 
                 <p className="flex items-center justify-center gap-1.5 text-center text-xs text-[#A1A1AA]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
-                  Payment confirmation is immediate; workspace activation requires Super-Admin
-                  approval.
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#10B981]" />
+                  Upon $2,500 Lemon Squeezy settlement, your dedicated isolated production tenant is
+                  provisioned and approved within 24 hours (typically under 1 hour) with instant
+                  email activation.
                 </p>
               </form>
             )}
