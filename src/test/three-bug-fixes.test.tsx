@@ -95,7 +95,7 @@ describe("Three Bug Fixes Regression Suite", () => {
     vi.useRealTimers();
   });
 
-  it("limits live Niko replies to two plain spoken sentences", async () => {
+  it("limits live Niko replies to three plain spoken executive sentences", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -119,7 +119,7 @@ describe("Three Bug Fixes Regression Suite", () => {
       messages: [{ role: "user", content: "Give me a short update." }],
     });
 
-    expect(result.reply).toBe("First sentence. Second sentence.");
+    expect(result.reply).toBe("First sentence. Second sentence. Third sentence.");
     expect(result.reply).not.toContain("**");
   });
 
@@ -313,7 +313,8 @@ describe("Three Bug Fixes Regression Suite", () => {
 
     // Step 1: CSV Upload + Auto DNC/TCPA Diagnostic & Niko Desk Co-Pilot neutral voice
     expect(await screen.findByText(/Zero-Touch Intake Pipeline/i)).toBeDefined();
-    expect(screen.getByText(/Niko Desk Co-Pilot/i)).toBeDefined();
+    expect(screen.getByRole("region", { name: /Active Agency Sub-Agent Team/i })).toBeDefined();
+    expect(screen.getByRole("heading", { name: /Niko Desk Co-Pilot \(Manager Assistant\)/i })).toBeDefined();
     expect(screen.getByText(/Neutral assistant voice/i)).toBeDefined();
     expect(screen.queryByText(/5 Client Outbound Voices · Primary/i)).toBeNull();
     expect(screen.queryByText(/Carrier SIP Trunk URI/i)).toBeNull();
@@ -329,7 +330,9 @@ describe("Three Bug Fixes Regression Suite", () => {
     expect(screen.getByText(/Carrier SIP Trunk URI/i)).toBeDefined();
     // 5 compliant client voices w/ preview buttons (never Niko Master Baritone)
     for (const voice of ["Ava", "James", "Sophia", "Marcus", "Elena"]) {
-      expect(screen.getByRole("button", { name: `Preview ${voice} voice` })).toBeDefined();
+      expect(
+        screen.getAllByRole("button", { name: `Preview Closer Voice: ${voice}` }).length,
+      ).toBeGreaterThanOrEqual(2);
     }
     expect(screen.queryByText(/Niko Master Baritone/i)).toBeNull();
 

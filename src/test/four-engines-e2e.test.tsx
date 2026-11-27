@@ -88,15 +88,16 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
       apiKey: "el-test-eleven-vault",
     });
 
-    // Strict 4-tier voice profile routing + Senior Closer 1.02 pacing
+    // Strict voice profile routing + Senior Closer 1.01 client calling cadence
     expect(NIKO_PROFILE_VOICES.admin_hermes).toBe("niko");
     expect(NIKO_PROFILE_VOICES.growth_analyst).toBe("hermes");
     expect(NIKO_PROFILE_VOICES.growth_director).toBe("hermes");
     expect(NIKO_PROFILE_VOICES.demo_roleplay).toBe("assistant");
     expect(NIKO_PROFILE_VOICES.client_copilot).toBe("assistant");
     expect(CLOSER_VOICE.rate).toBe(1.02);
+    expect(openAiVoiceForProfile("client_copilot")).toBe("nova");
     for (const voiceKey of ["ava", "james", "sophia", "marcus", "elena"] as const) {
-      expect(VOICES[voiceKey].rate).toBe(1.02);
+      expect(VOICES[voiceKey].rate).toBe(1.01);
     }
 
     // All ElevenLabs & OpenAI voice IDs across Admin, Sub-Agent, Closer, Co-Pilot, and 5 outbound agents are distinct
@@ -265,11 +266,12 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
             status: "pending_approval",
           },
         ]}
-        onStage={vi.fn()}
         onApproveDeploy={onApproveDeploy}
       />,
     );
 
+    expect(screen.getByText("Auto-Staged Mutation Queue")).toBeDefined();
+    expect(screen.queryByPlaceholderText(/Before|After|Code Diff/i)).toBeNull();
     const approveBtn = screen.getByRole("button", { name: /\[Approve & Apply Live\]/i });
     fireEvent.click(approveBtn);
     expect(onApproveDeploy).toHaveBeenCalledWith("mut-1");

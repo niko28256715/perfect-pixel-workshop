@@ -73,7 +73,7 @@ export const VOICES: Record<VoiceId, VoiceConfig> = {
     role: "High-Energy Senior Closer · Warm Inflection · Term & Mortgage Protection",
     gender: "female",
     pitch: 1.03,
-    rate: 1.02,
+    rate: 1.01,
     openers: [getAgencyWinbackOpener({ agentName: "Ava" })],
   },
   james: {
@@ -81,7 +81,7 @@ export const VOICES: Record<VoiceId, VoiceConfig> = {
     role: "Senior Underwriting Closer · Warm Authority · Universal Life & Policy Audit",
     gender: "male",
     pitch: 0.96,
-    rate: 1.02,
+    rate: 1.01,
     openers: [getAgencyWinbackOpener({ agentName: "James" })],
   },
   sophia: {
@@ -89,7 +89,7 @@ export const VOICES: Record<VoiceId, VoiceConfig> = {
     role: "Strategic Senior Closer · Empathetic Legacy Consultant · Whole Life & Burial",
     gender: "female",
     pitch: 1.03,
-    rate: 1.02,
+    rate: 1.01,
     openers: [getAgencyWinbackOpener({ agentName: "Sophia" })],
   },
   marcus: {
@@ -97,7 +97,7 @@ export const VOICES: Record<VoiceId, VoiceConfig> = {
     role: "Senior Advisor Closer · Confident, Warm & Institutional",
     gender: "male",
     pitch: 0.97,
-    rate: 1.02,
+    rate: 1.01,
     openers: [getAgencyWinbackOpener({ agentName: "Marcus" })],
   },
   elena: {
@@ -105,7 +105,7 @@ export const VOICES: Record<VoiceId, VoiceConfig> = {
     role: "Empathetic Senior Closer · Warm, Persuasive & Reassuring",
     gender: "female",
     pitch: 1.04,
-    rate: 1.02,
+    rate: 1.01,
     openers: [getAgencyWinbackOpener({ agentName: "Elena" })],
   },
 };
@@ -784,8 +784,8 @@ export function openAiVoiceForProfile(profile: NikoVoiceProfile): string {
   if (profile === "admin_hermes") return "onyx";
   if (profile === "growth_analyst" || profile === "growth_director") return "echo";
   if (profile === "demo_roleplay") return "fable";
-  if (profile === "client_copilot") return "alloy";
-  if (profile === "ava") return "nova";
+  if (profile === "client_copilot") return "nova";
+  if (profile === "ava") return "alloy";
   if (profile === "james") return "ash";
   if (profile === "sophia") return "shimmer";
   if (profile === "marcus") return "sage";

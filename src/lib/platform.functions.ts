@@ -1281,6 +1281,20 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
       () => repo.readProspectsStore(),
       [] as any,
     );
+    const utcDayStart = new Date();
+    utcDayStart.setUTCHours(0, 0, 0, 0);
+    const demoCallsTodayCount = await safeQuery(
+      "demo_calls.today_count",
+      async () => {
+        const { count, error } = await supabaseAdmin
+          .from("demo_calls")
+          .select("id", { count: "exact", head: true })
+          .gte("created_at", utcDayStart.toISOString());
+        if (error) throw error;
+        return count ?? 0;
+      },
+      0,
+    );
     const controls = await safeRead(
       "repo.readAgencyControls",
       () => repo.readAgencyControls(),
@@ -1533,6 +1547,7 @@ export const adminGetCommandDeckData = createServerFn({ method: "POST" })
       outreach: safeOutreach,
       channelReplies: safeChannelReplies,
       prospects,
+      demoCallsTodayCount,
       priceWaitlist: safePriceWaitlist,
       complianceLogs: safeComplianceLogs,
       dids: safeDids,

@@ -341,20 +341,11 @@ export function writeApprovedOverrides(next: Record<string, string>): void {
   } catch {}
 }
 
-async function copyToClipboard(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success("Copied to clipboard.");
-  } catch {
-    toast.error("Could not copy to clipboard.");
-  }
-}
-
 export function inferMutationProposalFromText(
   text: string,
 ): Omit<StagedSystemMutation, "id" | "createdAt" | "status"> | null {
   const trimmed = text.trim();
-  const command = trimmed.match(/^(?:mutation|code_edit):\s*(.+)$/is);
+  const command = trimmed.match(/^mutation:\s*(.+)$/is);
   if (!command) return null;
   const proposal = command[1].trim();
   const isStructural = /(component|route|tsx|ts|css|api|code|file|structural|github)/i.test(
@@ -394,202 +385,59 @@ export function inferMutationProposalFromText(
 
 export function SystemMutationsPanel({
   proposals,
-  onStage,
   onApproveDeploy,
 }: {
   proposals: StagedSystemMutation[];
-  onStage: (proposal: Omit<StagedSystemMutation, "id" | "createdAt" | "status">) => void;
   onApproveDeploy: (id: string) => void;
 }) {
-  const [target, setTarget] = useState("Live UI copy / pricing / scripts / routing");
-  const [before, setBefore] = useState("");
-  const [after, setAfter] = useState("");
-  const [scope, setScope] = useState<StagedSystemMutation["scope"]>("dynamic_config");
-  const [patch, setPatch] = useState("");
-  const staged = proposals[0] ?? null;
-
-  const stageManual = () => {
-    if (!after.trim()) {
-      toast.error("Provide the proposed After state before staging a mutation.");
-      return;
-    }
-    onStage({
-      requestedBy: "Super-Admin",
-      scope,
-      target: target.trim() || "System configuration",
-      summary: `Manual mutation proposal staged for ${target.trim() || "system configuration"}`,
-      before: before.trim() || "Current live value",
-      after: after.trim(),
-      githubPatch:
-        patch.trim() ||
-        `diff --git a/<target-file> b/<target-file>\n--- a/<target-file>\n+++ b/<target-file>\n@@\n- ${before.trim() || "current"}\n+ ${after.trim()}\n`,
-      liveOverrideKey: scope === "dynamic_config" ? `manual_override_${Date.now()}` : undefined,
-      liveOverrideValue: scope === "dynamic_config" ? after.trim() : undefined,
-    });
-    setAfter("");
-    setPatch("");
-    toast.success("Mutation staged. Super-Admin approval is required before any apply/deploy.");
-  };
+  const pending = proposals.filter((proposal) => proposal.status === "pending_approval");
 
   return (
     <section className="rounded-xl border border-[#222222] bg-[#0E0E10] p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-white">Admin-Approved System Mutations</h3>
+          <h3 className="text-sm font-semibold text-white">Auto-Staged Mutation Queue</h3>
           <p className="mt-0.5 text-[11px] text-[#A1A1AA]">
-            Hermes/Niko can propose changes, but zero mutations apply without explicit Super-Admin
-            approval. Structural edits ship as copyable GitHub patches; approved dynamic config
-            applies as an instant live UI/database override.
+            Type mutation: in Niko Master chat to stage a proposal. Nothing applies
+            without Super-Admin approval; structural edits still require a repository deployment.
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded border border-[#222222] bg-[#050505] px-2.5 py-1 font-mono text-[10px] text-[#A1A1AA]">
           <span className="h-2 w-2 rounded-full bg-[#EF4444]" />
-          APPROVAL REQUIRED
+          {pending.length} PENDING
         </span>
       </div>
 
-      <div className="flex w-full flex-col gap-3">
-        <label className="block w-full space-y-1.5">
-          <span className="block font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
-            Target
-          </span>
-          <Input
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            placeholder="Target (UI copy / pricing / scripts / routing)"
-            className="h-9 w-full border-[#222222] bg-[#050505] text-xs text-white placeholder:text-[#A1A1AA]"
-          />
-        </label>
-        <label className="block w-full space-y-1.5">
-          <span className="block font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
-            Scope
-          </span>
-          <select
-            value={scope}
-            onChange={(e) => setScope(e.target.value as StagedSystemMutation["scope"])}
-            className="h-9 w-full rounded-md border border-[#222222] bg-[#050505] px-3 text-xs text-white"
-          >
-            <option value="dynamic_config">
-              Dynamic config (instant live override after approval)
-            </option>
-            <option value="structural_code">Structural code (copyable GitHub patch)</option>
-          </select>
-        </label>
-        <label className="block w-full space-y-1.5">
-          <span className="block font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
-            Before (current state)
-          </span>
-          <Textarea
-            value={before}
-            onChange={(e) => setBefore(e.target.value)}
-            placeholder="Before (current state)"
-            className="min-h-[84px] w-full border-[#222222] bg-[#050505] text-xs text-white placeholder:text-[#A1A1AA]"
-          />
-        </label>
-        <label className="block w-full space-y-1.5">
-          <span className="block font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
-            After (proposed mutation)
-          </span>
-          <Textarea
-            value={after}
-            onChange={(e) => setAfter(e.target.value)}
-            placeholder="After (proposed mutation)"
-            className="min-h-[84px] w-full border-[#222222] bg-[#050505] text-xs text-white placeholder:text-[#A1A1AA]"
-          />
-        </label>
-        <label className="block w-full space-y-1.5">
-          <span className="block font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
-            Optional structural GitHub patch
-          </span>
-          <Textarea
-            value={patch}
-            onChange={(e) => setPatch(e.target.value)}
-            placeholder="Optional structural GitHub patch (copyable). Leave blank to auto-generate a review patch."
-            className="min-h-[96px] w-full border-[#222222] bg-[#050505] font-mono text-[11px] text-white placeholder:text-[#A1A1AA]"
-          />
-        </label>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          onClick={stageManual}
-          className="h-9 bg-white px-4 font-semibold text-[#050505] hover:bg-neutral-200"
-        >
-          Stage Mutation Proposal
-        </Button>
-      </div>
-
-      {staged ? (
-        <div className="rounded-lg border border-[#222222] bg-[#050505] p-3.5 space-y-3 text-[11px]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-semibold text-white">Before -&gt; After Mutation Proposal</div>
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-white">
-              <span
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  staged.status === "approved_applied" ? "bg-[#10B981]" : "bg-[#EF4444]",
-                )}
-              />
-              {staged.status === "approved_applied" ? "APPROVED & DEPLOYED" : "PENDING APPROVAL"}
-            </span>
-          </div>
-          <div className="text-[#A1A1AA]">
-            <strong className="text-white">Target:</strong> {staged.target} |{" "}
-            <strong className="text-white">Scope:</strong>{" "}
-            {staged.scope === "dynamic_config" ? "Dynamic config" : "Structural code"}
-          </div>
-          <div className="flex w-full flex-col gap-2">
-            <div className="rounded border border-[#222222] bg-[#0E0E10] p-2.5">
-              <div className="mb-1 font-mono text-[10px] text-[#A1A1AA]">BEFORE</div>
-              <pre className="whitespace-pre-wrap text-[#A1A1AA]">{staged.before}</pre>
-            </div>
-            <div className="rounded border border-[#222222] bg-[#0E0E10] p-2.5">
-              <div className="mb-1 font-mono text-[10px] text-white">AFTER</div>
-              <pre className="whitespace-pre-wrap text-white">{staged.after}</pre>
-            </div>
-          </div>
-          <div className="rounded border border-[#222222] bg-[#0E0E10] p-2.5">
-            <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] text-[#A1A1AA]">
-                COPYABLE GITHUB CODE PATCH (STRUCTURAL EDITS)
-              </span>
+      {pending.length > 0 ? (
+        <div className="space-y-2">
+          {pending.map((proposal) => (
+            <article
+              key={proposal.id}
+              className="flex flex-col gap-3 rounded-lg border border-[#222222] bg-[#050505] p-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0 space-y-1 text-[11px]">
+                <p className="font-semibold text-white">{proposal.target}</p>
+                <p className="break-normal text-[#A1A1AA]">{proposal.after}</p>
+                <p className="font-mono text-[10px] text-[#77777F]">
+                  {proposal.scope === "dynamic_config" ? "Dynamic config" : "Structural code"} ·{" "}
+                  {new Date(proposal.createdAt).toLocaleString()}
+                </p>
+              </div>
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
-                className="h-6 border-[#222222] bg-[#050505] px-2 text-[10px] text-white hover:bg-[#161618]"
-                onClick={() => void copyToClipboard(staged.githubPatch)}
+                onClick={() => onApproveDeploy(proposal.id)}
+                className="shrink-0 bg-white text-[#050505] hover:bg-neutral-200 font-semibold"
               >
-                Copy Patch
+                [Approve &amp; Apply Live]
               </Button>
-            </div>
-            <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[10px] text-[#A1A1AA]">
-              {staged.githubPatch}
-            </pre>
-          </div>
-          {staged.status !== "approved_applied" ? (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => onApproveDeploy(staged.id)}
-              className="h-8 bg-white text-[#050505] hover:bg-neutral-200 font-semibold"
-            >
-              [Approve &amp; Apply Live]
-            </Button>
-          ) : (
-            <div className="text-[#A1A1AA]">
-              Applied by Super-Admin approval.{" "}
-              {staged.scope === "dynamic_config"
-                ? "Instant live DB/UI override recorded."
-                : "Structural patch approved for GitHub/repo application."}
-            </div>
-          )}
+            </article>
+          ))}
         </div>
       ) : (
         <div className="text-[11px] text-[#A1A1AA]">
-          No staged mutation proposal. Hermes/Niko suggestions and Super-Admin requests can be
-          staged here before approval.
+          No pending mutation proposals. Prefix a Super-Admin chat command with mutation: to
+          auto-stage it here.
         </div>
       )}
     </section>
@@ -1402,7 +1250,6 @@ export function MasterAgentCommandConsole({
               <RuntimeSelfHealingPanel />
               <SystemMutationsPanel
                 proposals={stagedMutations}
-                onStage={stageProposal}
                 onApproveDeploy={approveProposal}
               />
             </div>

@@ -568,6 +568,26 @@ function LandingContent() {
                 </div>
               ))}
             </div>
+            <div className="mt-6 grid w-full gap-3 text-left md:grid-cols-3">
+              <div className="rounded-2xl border border-border bg-background/50 p-4">
+                <h3 className="text-sm font-semibold text-foreground">10–99 lines</h3>
+                <p className="mt-2 text-sm text-foreground">$50.00 per qualified transfer</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Transfers #1–#10 are free with the $2,500 Month-1 setup; paid transfers require
+                  more than 20 seconds of closer talk time.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-border bg-background/50 p-4">
+                <h3 className="text-sm font-semibold text-foreground">100–999 lines</h3>
+                <p className="mt-2 text-sm text-foreground">$47.50 per transfer or $22,000/day flat</p>
+                <p className="mt-1 text-xs text-muted-foreground">Flat tier saves $2,000/day.</p>
+              </div>
+              <div className="rounded-2xl border border-border bg-background/50 p-4">
+                <h3 className="text-sm font-semibold text-foreground">1,000+ lines</h3>
+                <p className="mt-2 text-sm text-foreground">$45.00 per transfer or $200,000/day flat</p>
+                <p className="mt-1 text-xs text-muted-foreground">Flat tier saves $16,000/day.</p>
+              </div>
+            </div>
             <div className="mt-8 grid w-full gap-4 text-left md:grid-cols-2">
               <div className="rounded-2xl border border-border bg-background/50 p-4">
                 <h3 className="text-sm font-semibold text-foreground">26 Active Calling Days</h3>

@@ -1131,7 +1131,7 @@ export const speakAssistantVoice = createServerFn({ method: "POST" })
     const audio = await synthesizeClientOrAssistantAudio(
       `Speak clearly in a calm, neutral assistant voice: ${data.text}`,
       ASSISTANT_NEURAL_VOICE,
-      "alloy",
+      "nova",
     );
     return { audio };
   });

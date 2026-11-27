@@ -17,14 +17,12 @@ const mockRpc = vi.fn();
 const mockFrom = vi.fn();
 
 describe("explicit mutation command trigger", () => {
-  it("only stages chat proposals when a directive starts with mutation: or code_edit:", () => {
+  it("only stages chat proposals when a directive starts with mutation:", () => {
     expect(inferMutationProposalFromText("Please update the homepage copy")).toBeNull();
     expect(inferMutationProposalFromText("mutation: change the pricing tier label")?.after).toBe(
       "change the pricing tier label",
     );
-    expect(inferMutationProposalFromText("code_edit: update the dashboard component")?.scope).toBe(
-      "structural_code",
-    );
+    expect(inferMutationProposalFromText("code_edit: update the dashboard component")).toBeNull();
     expect(inferMutationProposalFromText("Please run mutation: update pricing")).toBeNull();
   });
 });

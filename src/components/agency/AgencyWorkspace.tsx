@@ -63,6 +63,7 @@ import {
   type PlanId,
 } from "@/lib/plans";
 import { PushToTalk } from "@/components/agency/PushToTalk";
+import { NikoAlgorithmStatus } from "@/components/common/NikoAlgorithmStatus";
 import { clientVoiceId } from "@/lib/client-voices";
 import { ClientCompanion } from "@/components/agency/ClientCompanion";
 import { SupportWidget } from "@/components/agency/SupportWidget";
@@ -589,8 +590,8 @@ export function AgencyWorkspace({
   const bentoLines = Math.min(1000, Math.max(10, Number(ext.activeLines) || activeLineCount || 10));
   const bentoDialsPerDay = bentoLines * CALLS_PER_DID_DAILY_CAP;
   const bentoTransfersPerDay = Math.round(bentoDialsPerDay * 0.08);
-  const isSundayNow = now.getDay() === 0;
-  const withinCallingWindow = !isSundayNow && now.getHours() >= 8 && now.getHours() < 20;
+  const isSundayNow = windowStatus.isSunday;
+  const withinCallingWindow = windowStatus.anyOpen;
   const hyperAggressive = Boolean(agency.auto_calling);
   const hotDealCards = transfers.slice(0, 12);
   const latestHermesScript =
@@ -793,6 +794,22 @@ export function AgencyWorkspace({
                   })}
                 </div>
 
+                <ActiveAgencySubAgentTeam
+                  agency={agency}
+                  activeLines={bentoLines}
+                  callingWindowOpen={windowStatus.anyOpen}
+                  isSunday={windowStatus.isSunday}
+                  campaignReady={
+                    Boolean(agency.paid && agency.auto_calling) &&
+                    !transferLockoutActive &&
+                    windowStatus.anyOpen
+                  }
+                  calls={agency.calls_made}
+                  transfers={agency.transfers}
+                  queued={leads.filter((lead) => lead.status === "queued").length}
+                  script={agency.knowledge || ""}
+                />
+
                 {guideOpen && bentoTab === "launcher" && (
                   <section
                     aria-label="Personal Sub-Agent Guide Trip"
@@ -880,29 +897,6 @@ export function AgencyWorkspace({
                       />
                     </section>
 
-                    <section className="w-full rounded-xl border border-[#222222] bg-[#0E0E10] p-4">
-                      <div className="mb-3 flex items-center justify-between">
-                        <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
-                          Quick Voice Test · {agency.agent_voice || "Ava"}
-                        </h2>
-                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#A1A1AA]">
-                          <span
-                            className={cn(
-                              "h-2 w-2 rounded-full",
-                              withinCallingWindow ? "bg-[#10B981]" : "bg-[#A1A1AA]",
-                            )}
-                          />
-                          {withinCallingWindow ? "Ready" : "Standby"}
-                        </span>
-                      </div>
-                      <PushToTalk
-                        agentName={agency.agent_name || "Ava"}
-                        agencyName={agency.agency_name || "Your Agency"}
-                        tenantId={agency.user_id}
-                        stats={pushToTalkStats}
-                      />
-                    </section>
-
                     <div className="flex justify-end">
                       <Button
                         type="button"
@@ -970,29 +964,32 @@ export function AgencyWorkspace({
                           Custom deposit (min $500, partial unlock). Cleared: $
                           {clearedBalance.toLocaleString()}.
                         </p>
-                        <div className="mt-3 flex flex-wrap gap-2">
+                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
                           <span
                             className={cn(
-                              "rounded-md border px-2 py-1 font-mono text-[10px]",
+                              "rounded-md border px-2 py-1 text-[10px]",
                               bentoLines >= 100
                                 ? "border-white bg-white text-[#050505]"
                                 : "border-[#222222] bg-[#050505] text-[#A1A1AA]",
                             )}
                           >
-                            $47.50 @ 100 lines
+                            10–99 lines: $50.00 / qualified transfer
                           </span>
                           <span
                             className={cn(
-                              "rounded-md border px-2 py-1 font-mono text-[10px]",
+                              "rounded-md border px-2 py-1 text-[10px]",
                               bentoLines >= 1000
                                 ? "border-white bg-white text-[#050505]"
                                 : "border-[#222222] bg-[#050505] text-[#A1A1AA]",
                             )}
                           >
-                            $45 @ 1,000 lines
+                            100–999 lines: $47.50 / transfer or $22,000/day flat · saves $2,000/day
                           </span>
-                          <span className="rounded-md border border-[#222222] bg-[#050505] px-2 py-1 font-mono text-[10px] text-[#A1A1AA]">
-                            $50 base
+                          <span className="rounded-md border border-[#222222] bg-[#050505] px-2 py-1 text-[10px] text-[#A1A1AA]">
+                            1,000+ lines: $45.00 / transfer or $200,000/day flat · saves $16,000/day
+                          </span>
+                          <span className="rounded-md border border-[#222222] bg-[#050505] px-2 py-1 text-[10px] text-[#A1A1AA]">
+                            Transfers #1–#10 free with the $2,500 Month-1 setup; qualified paid transfers require &gt;20s closer talk time.
                           </span>
                         </div>
                         <Button
@@ -1292,14 +1289,6 @@ export function AgencyWorkspace({
                   </div>
                 </div>
 
-                <ClientCompanion
-                  agencyName={agency.agency_name || "Your Agency"}
-                  tenantId={agency.user_id}
-                  calls={agency.calls_made}
-                  transfers={agency.transfers}
-                  queued={leads.filter((lead) => lead.status === "queued").length}
-                  script={agency.knowledge || ""}
-                />
               </aside>
             </div>
           </div>
@@ -1327,6 +1316,165 @@ export function AgencyWorkspace({
         />
       )}
     </div>
+  );
+}
+
+function ActiveAgencySubAgentTeam({
+  agency,
+  activeLines,
+  callingWindowOpen,
+  isSunday,
+  campaignReady,
+  calls,
+  transfers,
+  queued,
+  script,
+}: {
+  agency: Agency;
+  activeLines: number;
+  callingWindowOpen: boolean;
+  isSunday: boolean;
+  campaignReady: boolean;
+  calls: number;
+  transfers: number;
+  queued: number;
+  script: string;
+}) {
+  const [previewingVoice, setPreviewingVoice] = useState<string | null>(null);
+  const rotation = new Set(
+    ((agency.caller_voices ?? []).length > 0
+      ? agency.caller_voices ?? []
+      : [agency.agent_voice || "Ava", "James", "Sophia"]
+    ).slice(0, 3),
+  );
+  const teamStatus = agency.paid ? "TEAM ACTIVE" : "ONBOARDING";
+  const campaignStatus = campaignReady
+    ? "CAMPAIGN READY"
+    : isSunday
+      ? "SUNDAY BLACKOUT"
+      : callingWindowOpen
+        ? "STANDBY"
+        : "OUTSIDE RECIPIENT WINDOW";
+
+  const previewVoice = (voiceName: string) => {
+    unlockBrowserAudio();
+    if (previewingVoice === voiceName) {
+      stopVoice();
+      setPreviewingVoice(null);
+      return;
+    }
+    stopVoice();
+    setPreviewingVoice(voiceName);
+    fallbackBrowserSpeech(
+      clientVoiceId(voiceName),
+      getAgencyWinbackOpener({
+        prospectName: "David",
+        agentName: voiceName,
+        agencyName: agency.agency_name || "your agency",
+        policyType: agency.niche || "Term Life",
+      }),
+      () => setPreviewingVoice((current) => (current === voiceName ? null : current)),
+    );
+  };
+
+  return (
+    <section
+      aria-label="Active Agency Sub-Agent Team"
+      className="mb-4 space-y-3 rounded-xl border border-[#222222] bg-[#0E0E10] p-4"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold text-white">Active Agency Sub-Agent Team</h2>
+          <p className="mt-1 text-[11px] text-[#A1A1AA]">
+            Niko Desk Co-Pilot supervises campaign pacing, TCPA/DNC diagnostics, closer coverage,
+            and the 3-second whisper dossier generated before each qualified live transfer.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5 font-mono text-[9px]">
+          <span className="rounded-full border border-[#222222] bg-[#050505] px-2.5 py-1 text-white">
+            {teamStatus}
+          </span>
+          <span className="rounded-full border border-[#222222] bg-[#050505] px-2.5 py-1 text-[#D4D4D8]">
+            {campaignStatus}
+          </span>
+          <span className="rounded-full border border-[#222222] bg-[#050505] px-2.5 py-1 text-[#D4D4D8]">
+            CO-PILOT · NOVA
+          </span>
+        </div>
+      </div>
+
+      <NikoAlgorithmStatus states={agency.states} />
+
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+        <div className="min-w-0">
+          <ClientCompanion
+            agencyName={agency.agency_name || "Your Agency"}
+            tenantId={agency.user_id}
+            calls={calls}
+            transfers={transfers}
+            queued={queued}
+            script={script}
+            activeLines={activeLines}
+            campaignStatus={campaignStatus}
+          />
+        </div>
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold text-white">
+              Five Senior Closer Sub-Agents · 3-Voice, 7-Day Rotation
+            </h3>
+            <span className="font-mono text-[9px] text-[#A1A1AA]">
+              Preview persuasive closer cadence
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {CALLER_VOICES.map((voiceName) => {
+              const config = VOICES[voiceName.toLowerCase() as keyof typeof VOICES];
+              const isPrimary = (agency.agent_voice || agency.agent_name) === voiceName;
+              const isRotating = rotation.has(voiceName);
+              const isPlaying = previewingVoice === voiceName;
+              return (
+                <article
+                  key={voiceName}
+                  className="flex min-w-0 flex-col justify-between gap-2 rounded-xl border border-[#222222] bg-[#050505] p-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="break-normal text-xs font-semibold text-white">
+                        {voiceName}
+                      </span>
+                      {isPrimary && (
+                        <span className="rounded-full border border-[#333333] px-1.5 py-0.5 font-mono text-[8px] text-[#D4D4D8]">
+                          PRIMARY
+                        </span>
+                      )}
+                      {isRotating && (
+                        <span className="rounded-full border border-[#333333] px-1.5 py-0.5 font-mono text-[8px] text-[#D4D4D8]">
+                          ROTATION
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 break-normal text-[10px] leading-relaxed text-[#A1A1AA]">
+                      {config?.role ?? "Senior insurance closer"}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Preview Closer Voice: ${voiceName}`}
+                    onClick={() => previewVoice(voiceName)}
+                    className="w-full border-[#222222] bg-[#0E0E10] text-[10px] text-white hover:bg-[#161618]"
+                  >
+                    {isPlaying ? "Stop Preview" : "[Preview Closer Voice]"}
+                  </Button>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -2430,7 +2578,7 @@ function AgentStudioSection({
                 Click Preview to audition voice cadence
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {CALLER_VOICES.map((voiceName) => {
                 const cfg = VOICES[voiceName.toLowerCase() as keyof typeof VOICES];
                 const isPrimary = agentVoice === voiceName;
@@ -2446,7 +2594,7 @@ function AgentStudioSection({
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="break-words text-xs font-semibold text-white">
+                        <span className="break-normal text-xs font-semibold text-white">
                           {voiceName}
                         </span>
                         {isPrimary ? (
@@ -2455,7 +2603,7 @@ function AgentStudioSection({
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-1 break-words text-[11px] text-[#A1A1AA]">
+                      <p className="mt-1 break-normal text-[11px] text-[#A1A1AA]">
                         {cfg?.role ?? "Compliant Life Insurance Sub-Agent"}
                       </p>
                     </div>
@@ -2485,7 +2633,7 @@ function AgentStudioSection({
                         type="button"
                         size="sm"
                         variant="outline"
-                        aria-label={`Preview ${voiceName} voice`}
+                        aria-label={`Preview Closer Voice: ${voiceName}`}
                         onClick={() => handlePreviewVoice(voiceName)}
                         className="h-7 border-[#222222] bg-[#0E0E10] px-2 text-[11px] text-white hover:bg-[#161618]"
                       >
@@ -2497,7 +2645,7 @@ function AgentStudioSection({
                         ) : (
                           <>
                             <Volume2 className="mr-1 h-3 w-3 text-white" />
-                            Preview
+                            Preview Closer Voice
                           </>
                         )}
                       </Button>

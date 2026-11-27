@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Bot, Send, Volume2, Lightbulb } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { appendNikoChatMessage, readNikoChannelTurns } from "@/lib/chat-history"
 
 type Message = { role: "user" | "assistant"; text: string };
 const initialClientGreeting = (agencyName: string) =>
-  `Hello, I'm your neutral agency desk assistant for ${agencyName}. Ask about workspace counters or submit custom carrier strategies to admin.`;
+  `Hello, I'm the neutral Niko Desk Co-Pilot for ${agencyName}. I can help review campaign pacing, TCPA/DNC diagnostics, closer coverage, and the 3-second transfer-whisper workflow.`;
 
 export function ClientCompanion({
   agencyName,
@@ -21,6 +21,8 @@ export function ClientCompanion({
   transfers,
   queued,
   script,
+  activeLines,
+  campaignStatus,
 }: {
   agencyName: string;
   tenantId: string;
@@ -28,8 +30,11 @@ export function ClientCompanion({
   transfers: number;
   queued?: number;
   script: string;
+  activeLines: number;
+  campaignStatus: string;
 }) {
   const channel = `client_copilot_${tenantId}` as const;
+  const transcriptRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<"chat" | "strategy">("chat");
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -45,6 +50,11 @@ export function ClientCompanion({
   >("general");
 
   const [thinking, setThinking] = useState(false);
+
+  useEffect(() => {
+    const transcript = transcriptRef.current;
+    if (transcript) transcript.scrollTop = transcript.scrollHeight;
+  }, [messages]);
 
   useEffect(() => {
     try {
@@ -75,7 +85,7 @@ export function ClientCompanion({
     try {
       const { reply } = await invokeNikoBrain({
         mode: "client_copilot",
-        context: `Agency: ${agencyName}. Calls: ${calls}. Transfers: ${transfers}. Queued leads: ${queued ?? "unknown"}. Approved opener: ${script}`,
+        context: `Agency: ${agencyName}. Active lines: ${activeLines}. Campaign status: ${campaignStatus}. Calls: ${calls}. Transfers: ${transfers}. Queued leads: ${queued ?? "unknown"}. Approved opener: ${script}. Help the manager review eligible lead diagnostics, campaign pacing, closer staffing, and the pre-transfer whisper process. Never treat missing consent or unverified DNC status as cleared.`,
         messages: next.slice(-20).map((m) => ({ role: m.role, content: m.text })),
       });
       setMessages((current) => [...current, { role: "assistant", text: reply }]);
@@ -129,7 +139,7 @@ export function ClientCompanion({
           </div>
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
-              Niko Desk Co-Pilot
+              Niko Desk Co-Pilot (Manager Assistant)
             </h2>
             <p className="text-[10px] text-[#A1A1AA]">
               Neutral workspace guide &amp; strategy intake
@@ -166,7 +176,11 @@ export function ClientCompanion({
 
       {mode === "chat" ? (
         <>
-          <div className="max-h-56 space-y-2 overflow-y-auto pr-1" aria-live="polite">
+          <div
+            ref={transcriptRef}
+            className="max-h-56 space-y-2 overflow-y-auto pr-1"
+            aria-live="polite"
+          >
             {messages.map((message, index) => (
               <div
                 key={`${message.role}-${index}`}

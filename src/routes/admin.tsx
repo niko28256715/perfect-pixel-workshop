@@ -34,6 +34,7 @@ import { FounderWaitlistDesk } from "@/components/admin/FounderWaitlistDesk";
 import { LaunchReadiness } from "@/components/admin/LaunchReadiness";
 import { SipWaitlistDesk } from "@/components/admin/SipWaitlistDesk";
 import { NotificationChannelsSelector } from "@/components/common/NotificationChannelsSelector";
+import { NikoAlgorithmStatus } from "@/components/common/NikoAlgorithmStatus";
 import { SUPER_ADMIN_EMAILS } from "@/lib/admin-identity";
 import {
   CashDeskHub,
@@ -107,6 +108,133 @@ type AdminSubPage =
   | "vault";
 
 type AdminView = "overview" | "fleet" | "brain" | "cash" | "outreach" | "compliance" | "vault";
+
+function DailyScalingIntelligence({ data }: { data: CommandDeckDataset }) {
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  const outreachTouches = data.outreach.reduce(
+    (total, account) => total + Number(account.sent_today || 0),
+    0,
+  );
+  const outreachCapacity = Number(data.outreachSchedule?.totalDailyCapacity || 0);
+  const settledToday = data.settlements.filter(
+    (settlement) => settlement.status === "settled" && settlement.settled_at?.startsWith(todayUtc),
+  );
+  const settledAgencyCount = new Set(settledToday.map((settlement) => settlement.agency_id)).size;
+  const revenueToday = settledToday.reduce((total, settlement) => total + settlement.amount, 0);
+  const agencyTarget = Number(data.acquisitionCycle?.targetSignups || 0);
+  const revenueTarget = agencyTarget * 2500;
+  const nicheStats = new Map<string, { calls: number; transfers: number }>();
+  for (const agency of data.fleet) {
+    const niche = agency.niche?.trim() || "";
+    if (!niche) continue;
+    const stats = nicheStats.get(niche) ?? { calls: 0, transfers: 0 };
+    stats.calls += Number(agency.calls_made || 0);
+    stats.transfers += Number(agency.transfers || 0);
+    nicheStats.set(niche, stats);
+  }
+  const topNiche = [...nicheStats.entries()]
+    .filter(([, stats]) => stats.calls > 0)
+    .sort((a, b) => b[1].transfers / b[1].calls - a[1].transfers / a[1].calls)[0];
+  const topStates = new Map<string, number>();
+  for (const agency of data.fleet) {
+    for (const state of agency.states ?? []) {
+      topStates.set(state, (topStates.get(state) ?? 0) + 1);
+    }
+  }
+  const stateCoverage = [...topStates.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([state]) => state)
+    .join(", ");
+  const latestSavedHook = [...(data.trainingMemory?.winningScripts ?? [])]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const totalCalls = data.fleet.reduce((total, agency) => total + Number(agency.calls_made || 0), 0);
+  const totalTransfers = data.fleet.reduce((total, agency) => total + Number(agency.transfers || 0), 0);
+  const transferRate = totalCalls > 0 ? (totalTransfers / totalCalls) * 100 : null;
+  const activeSenders = data.outreach.filter((account) => account.status === "active");
+  const senderHealthOk =
+    activeSenders.length > 0 && activeSenders.every((account) => account.bounce_rate <= 3);
+  const scaleTriggerMet =
+    transferRate !== null && transferRate >= 8 && outreachTouches >= outreachCapacity * 0.8 && senderHealthOk;
+
+  const metrics = [
+    {
+      label: "Outreach Touches",
+      target: outreachCapacity > 0 ? `${outreachCapacity.toLocaleString()} capacity` : "Not configured",
+      achieved: outreachTouches.toLocaleString(),
+    },
+    {
+      label: "Live Demos",
+      target: "Not configured",
+      achieved: Number(data.demoCallsTodayCount ?? 0).toLocaleString(),
+    },
+    {
+      label: "Settled Agencies",
+      target: agencyTarget > 0 ? agencyTarget.toLocaleString() : "Not configured",
+      achieved: settledAgencyCount.toLocaleString(),
+    },
+    {
+      label: "Settled Revenue",
+      target: agencyTarget > 0 ? `$${revenueTarget.toLocaleString()}` : "Not configured",
+      achieved: `$${revenueToday.toLocaleString()}`,
+    },
+  ];
+
+  return (
+    <section className="bento-tile space-y-3 p-4">
+      <div>
+        <h2 className="text-sm font-semibold text-white">
+          Daily Target vs. Achieved &amp; 100x Scaling Intelligence
+        </h2>
+        <p className="text-[11px] text-[#A1A1AA]">
+          Measured UTC-day activity; targets are shown only where capacity or acquisition goals are
+          configured.
+        </p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {metrics.map((metric) => (
+          <div className="rounded-lg border border-[#222222] bg-[#050505] p-3" key={metric.label}>
+            <p className="text-[10px] uppercase tracking-wide text-[#A1A1AA]">{metric.label}</p>
+            <p className="mt-1 text-[11px] text-[#A1A1AA]">Target: {metric.target}</p>
+            <p className="text-sm font-semibold tabular-nums text-white">
+              Achieved: {metric.achieved}
+            </p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 text-[11px]">
+          <h3 className="mb-2 font-semibold text-white">Detected Patterns</h3>
+          <p className="text-[#A1A1AA]">
+            {topNiche
+              ? `Highest observed fleet transfer rate by niche: ${topNiche[0]} (${((topNiche[1].transfers / topNiche[1].calls) * 100).toFixed(1)}% across ${topNiche[1].calls.toLocaleString()} calls).`
+              : "Niche-level call outcomes are not available yet."}
+          </p>
+          <p className="mt-1 text-[#A1A1AA]">
+            Active agency state coverage: {stateCoverage || "not reported"}; state-level transfer
+            outcomes and email-hook attribution are not currently recorded.
+          </p>
+          <p className="mt-1 text-[#A1A1AA]">
+            Latest saved closer hook:{" "}
+            {latestSavedHook?.anonymizedTranscript || "No saved hook available."}
+          </p>
+        </div>
+        <div className="rounded-lg border border-[#222222] bg-[#050505] p-3 text-[11px]">
+          <h3 className="mb-2 font-semibold text-white">Next 100x Scaling Triggers</h3>
+          <p className="text-[#A1A1AA]">
+            {scaleTriggerMet
+              ? "Trigger met: fleet conversion is at least 8%, active senders are at or below 3% bounce, and 80% of configured daily outreach capacity is used; add verified, consent-authorized capacity."
+              : "Scale trigger: reach at least 8% fleet transfer conversion, keep every active sender at or below 3% bounce, and use 80% of configured daily outreach capacity before adding verified senders."}
+          </p>
+          <p className="mt-1 text-[#A1A1AA]">
+            Keep DNC/consent checks and recipient-local calling windows in force; rank states and
+            email hooks only after outcome attribution is captured.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 // Every legacy or deep-linked ?tab= value maps cleanly onto one of the admin rail views.
 const ADMIN_TAB_PANELS: Record<AdminSubPage, AdminView> = {
@@ -1375,6 +1503,21 @@ function EnterpriseAdmin() {
                   </aside>
                 </div>
 
+                <DailyScalingIntelligence data={deckData} />
+                <section className="bento-tile space-y-3 p-4">
+                  <div>
+                    <h2 className="text-sm font-semibold text-white">
+                      Core Telephony &amp; Compliance Algorithm
+                    </h2>
+                    <p className="text-[11px] text-[#A1A1AA]">
+                      Engine limits and recipient-state calling window status.
+                    </p>
+                  </div>
+                  <NikoAlgorithmStatus
+                    states={deckData.fleet.flatMap((agency) => agency.states ?? [])}
+                  />
+                </section>
+
                 {/* Bottom Row: Fleet Revenue & Conversion Charts + Runtime Watchdog & Admin-Approved Mutations */}
                 <div className="grid gap-2.5 xl:grid-cols-2">
                   <section className="bento-tile p-4 space-y-3">
@@ -1595,7 +1738,6 @@ function EnterpriseAdmin() {
                         <RuntimeSelfHealingPanel />
                         <SystemMutationsPanel
                           proposals={stagedMutations}
-                          onStage={handleStageMutation}
                           onApproveDeploy={handleApproveMutation}
                         />
                       </div>

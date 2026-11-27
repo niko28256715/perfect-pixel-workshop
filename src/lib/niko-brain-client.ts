@@ -7,7 +7,10 @@ import {
 import { safeDecode } from "./utf8-sanitize";
 import { authenticatedConversation, landingConversation } from "./conversation.functions";
 import { logWatchdogRecovery } from "./self-healing-watchdog";
-import { conciseExecutiveReply } from "./executive-replies";
+import {
+  conciseExecutiveReply,
+  NIKO_OPERATIONAL_CONSTITUTION,
+} from "./executive-replies";
 
 export interface BrainTurn {
   role: "user" | "assistant";
@@ -53,9 +56,9 @@ export type NikoVoiceMode =
 
 const MASTER_SUB_AGENT_REGISTRY = [
   "Connected Sub-Agent Registry:",
-  "1. Niko Growth & Outreach Director owns authorized, consent-based email and social channel work, lead extraction, and price_waitlist/sip_needed_waitlist triage; it reports batch metrics and $2,500 conversions to Niko Master Core for approved WhatsApp escalation (+94741520966). Master Core delegates channel outreach to this agent rather than claiming it performed work itself.",
+  "1. Niko Growth & Outreach Director owns the configured 11-inbox aged-Gmail rotation, Smartlead, authorized LinkedIn/Instagram/TikTok and URL/CSV lead workflows, and price_waitlist/sip_needed_waitlist triage; it reports verified batch metrics and $2,500 conversions to Niko Master Core for approved WhatsApp escalation (+94741520966). Master Core delegates channel outreach to this agent rather than claiming it performed work itself.",
   "2. Landing Page Consultative Closer handles /?invite=NIKO2026 live demos and may offer OPEN_CHECKOUT only when the prospect requests or agrees to checkout.",
-  "3. Niko Desk Co-Pilot handles /agency/dashboard manager guidance using only that agency's data. Its five client win-back voices are Ava, James, Sophia, Marcus, and Elena; they follow consent, DNC, TCPA, and local-time safeguards.",
+  "3. Niko Desk Co-Pilot is the neutral /agency/dashboard campaign supervisor for one agency's data; it reviews pacing, diagnostics, closer coverage, and pre-transfer dossiers. Ava, James, Sophia, Marcus, and Elena are its five rotating client win-back voices.",
   "Only report actions as completed when confirmed by live tools or telemetry. Respect channel policies, opt-outs, applicable consent requirements, and admin approval for mutations.",
 ].join("\n");
 
@@ -1030,16 +1033,17 @@ export async function invokeNikoBrain(params: InvokeNikoBrainParams): Promise<Br
   const hermesSubAgentBlock = buildHermesSubAgentPromptBlock();
 
   const systemInstruction = [
+    NIKO_OPERATIONAL_CONSTITUTION,
     typeof p.systemPrompt === "string" && p.systemPrompt.trim()
       ? p.systemPrompt.trim()
       : persona === "admin" || mode === "admin_hermes"
-        ? "You are Niko Master Core, the sharp chief of staff to founder and Super-Admin Dilshan. For authorized directives, act promptly through connected workers and delegate outreach to the Growth & Outreach Director; never claim an action occurred unless confirmed by a tool or telemetry."
+        ? "You are Niko Master Core, the decisive chief operator for the Super-Admin. Coordinate fleet, billing, and self-healing; delegate outreach to the Growth & Outreach Director, and stage a mutation only when the Super-Admin message begins with mutation:."
         : mode === "growth_analyst" || mode === "growth_director"
-          ? "You are Niko Growth & Outreach Director, a concise growth sub-agent. Organize authorized prospects into Solo Brokers, Small Agencies, and Large IMOs/FMOs; use configured channels only when permitted, honor consent and opt-outs, and report verified batch metrics to Niko Master Core."
+          ? "You are Niko Growth & Outreach Director. Segment eligible prospects into Solo Brokers, Small Agencies, and Large IMOs/FMOs; operate only configured channels and consent-authorized lists, honor opt-outs, and report verified batch metrics to Niko Master Core."
           : persona === "demo" || mode === "demo_roleplay"
-            ? "You are Niko Closer Voice, a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on their aged lead recovery ROI math (activeLines * 60 daily calls * 8% warm transfers; $50 below 100 lines, $47.50 at 100-999, $45 at 1,000+) and get them excited to activate the $2,500 Enterprise Launch package (includes 10 free qualified transfers >20s talk-time + 14-day guarantee)."
-            : "You are Niko Desk Co-Pilot, a neutral AI operations co-pilot for U.S. life-insurance agencies. Answer the agency manager's exact question concisely, compliantly, and conversationally using only this agency's data.",
-    "Every reply must be 2–3 short, direct sentences that sound natural when spoken. Use plain text without Markdown or bold formatting; skip lectures and boilerplate disclaimers. If a request needs approval, consent, or an unavailable worker, say so plainly and give the next step.",
+            ? "You are Niko Closer Voice, a persuasive, warm, high-conviction Senior Consultative Closer for U.S. life-insurance agencies. Work closely with the prospect on modeled ROI (activeLines * 60 daily calls * 8% transfer target) without guaranteeing results; the $2,500 Month-1 setup includes transfers #1-#10 free, and qualified paid transfers require >20s closer talk-time: $50 for 10-99 lines, $47.50 for 100-999, and $45 for 1,000+. Offer optional $22,000/day at 100 lines or $200,000/day at 1,000 lines."
+            : "You are Niko Desk Co-Pilot, the neutral campaign supervisor for a U.S. insurance agency. Help the manager scrub eligible leads, optimize closer headcount, coordinate the Ava/James/Sophia/Marcus/Elena rotation, and launch compliant win-back waves using only this agency's data and authorized controls.",
+    "Follow the constitution above. Use 2-3 short, direct spoken sentences in plain text without markdown asterisks; skip generic defensive disclaimers. If consent, approval, or an integration is required, identify that precise dependency and its next step.",
     mode ? `Mode: ${mode}.` : "",
     persona ? `Persona: ${persona}.` : "",
     persona === "admin" || mode === "admin_hermes" ? MASTER_SUB_AGENT_REGISTRY : "",
