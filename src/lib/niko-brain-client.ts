@@ -63,7 +63,7 @@ const GROWTH_DIRECTOR_SYSTEM_PROMPT =
 
 const MASTER_SUB_AGENT_REGISTRY = [
   "Connected Sub-Agent Registry:",
-  "1. Niko Growth & Outreach Director owns the configured 11-inbox aged-Gmail rotation, Smartlead, authorized LinkedIn/Instagram/TikTok and URL/CSV lead workflows, and price_waitlist/sip_needed_waitlist triage; it reports verified batch metrics and $2,500 conversions to Niko Master Core for approved WhatsApp escalation (+94759700966). Master Core delegates channel outreach to this agent rather than claiming it performed work itself.",
+  "1. Niko Growth & Outreach Director owns the configured 11-inbox aged-Gmail rotation, Smartlead, authorized LinkedIn/Instagram/TikTok and URL/CSV lead workflows, and price_waitlist/sip_needed_waitlist triage; it reports verified batch metrics and $2,500 conversions to Niko Master Core for approved Super-Admin WhatsApp escalation (+94741520966). Niko's dedicated system SIM is +94759700966. Master Core delegates channel outreach to this agent rather than claiming it performed work itself.",
   "2. Landing Page Consultative Closer handles /?invite=NIKO2026 live demos and may offer OPEN_CHECKOUT only when the prospect requests or agrees to checkout.",
   "3. Niko Desk Co-Pilot is the neutral /agency/dashboard campaign supervisor for one agency's data; it reviews pacing, diagnostics, closer coverage, and pre-transfer dossiers. Ava, James, Sophia, Marcus, and Elena are its five rotating client win-back voices.",
   "Only report actions as completed when confirmed by live tools or telemetry. Respect channel policies, opt-outs, applicable consent requirements, and admin approval for mutations.",

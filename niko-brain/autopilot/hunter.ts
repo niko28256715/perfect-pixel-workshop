@@ -495,11 +495,15 @@ async function logLiveFeed(
 }
 
 async function notifySuperAdminWhatsApp(supabase: any, message: string) {
-  const phone = stripInvalidUtf8(
+  const configuredPhone = stripInvalidUtf8(
     getAdminSecret("SUPER_ADMIN_WHATSAPP") ||
       process.env.SUPER_ADMIN_WHATSAPP ||
-      "+94759700966",
+      "",
   ).trim();
+  const phone =
+    configuredPhone && configuredPhone !== "+94759700966"
+      ? configuredPhone
+      : "+94741520966";
   const now = new Date().toISOString();
   const safeMessage = stripInvalidUtf8(message).slice(0, 1000);
   const { sendSuperAdminEngineAlert } = await import("@/lib/whatsapp");
@@ -518,7 +522,7 @@ async function notifySuperAdminWhatsApp(supabase: any, message: string) {
     if (prefVal?.destination) {
       const savedDestination = stripInvalidUtf8(prefVal.destination);
       preferredDestination =
-        savedDestination === "+94741520966" ? "+94759700966" : savedDestination;
+        savedDestination === "+94759700966" ? "+94741520966" : savedDestination;
     }
     if (Array.isArray(prefVal?.channels) && prefVal.channels.length > 0) {
       configuredChannels = prefVal.channels;

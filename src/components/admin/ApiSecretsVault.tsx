@@ -117,7 +117,7 @@ const FIELDS: Array<{
   {
     key: "SUPER_ADMIN_WHATSAPP",
     label: "SUPER_ADMIN_WHATSAPP",
-    placeholder: "+94759700966",
+    placeholder: "+94741520966",
     description:
       "Super-Admin WhatsApp destination for priority alerts and live sync notifications.",
     group: "WhatsApp Alerts",
@@ -125,9 +125,9 @@ const FIELDS: Array<{
   {
     key: "NIKO_DEDICATED_PHONE",
     label: "NIKO_DEDICATED_PHONE",
-    placeholder: "+94771234567",
+    placeholder: "+94759700966",
     description:
-      "Niko's dedicated Sri Lankan SIM WhatsApp Business number for priority revenue & Transfer #10 alerts.",
+      "Niko's dedicated system SIM, separate from the Super-Admin alert destination.",
     group: "WhatsApp Alerts",
   },
   {
@@ -510,7 +510,7 @@ export function ApiSecretsVault() {
             "Super-Admin WhatsApp number validated. Add WHATSAPP_CLOUD_API_TOKEN for live delivery.";
       } else if (key === "WHATSAPP_CLOUD_API_TOKEN") {
         message = testWhatsAppConfig(
-          fields.SUPER_ADMIN_WHATSAPP?.value?.trim() || "+10000000000",
+          fields.SUPER_ADMIN_WHATSAPP?.value?.trim() || "+94741520966",
           value,
         );
       }

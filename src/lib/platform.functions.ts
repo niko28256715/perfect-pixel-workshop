@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isSuperAdminEmail } from "@/lib/admin-identity";
 import { MASTER_NEURAL_VOICE } from "./client-voice-tts";
 import { getAgencyCallingWindowStatus } from "./cadence";
 import { isBlacklisted, MIN_LINE_REPUTATION, sanitizeLifeInsurancePitch } from "./compliance";
@@ -85,6 +86,59 @@ async function assertAdmin(ctx: AdminRpcContext) {
   });
   if (error || !data) throw new Error("Only the Super-Admin can do this.");
 }
+
+const agencySupportTicketSchema = z.object({
+  category: z.enum(["problem", "question", "idea"]),
+  subject: z.string().trim().min(1).max(120),
+  content: z.string().trim().min(1).max(2000),
+});
+
+export const submitAgencySupportTicket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => agencySupportTicketSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: agency, error: agencyError } = await supabaseAdmin
+      .from("agency_profiles")
+      .select("agency_name")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (agencyError) throw new Error("Could not verify the agency for this support request.");
+
+    const { data: ticket, error } = await supabaseAdmin
+      .from("agency_feedback")
+      .insert({
+        user_id: context.userId,
+        agency_name: agency?.agency_name?.trim() || "Agency Workspace",
+        category: data.category,
+        subject: data.subject,
+        content: data.content,
+        status: "pending_review",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(`Could not submit support request: ${error.message}`);
+    return { id: ticket.id };
+  });
+
+export const adminListAgencySupportTickets = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const email = typeof context.claims["email"] === "string" ? context.claims["email"] : "";
+    if (!isSuperAdminEmail(email)) {
+      throw new Error("Only the verified Super-Admin can view support tickets.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("agency_feedback")
+      .select("id,agency_name,category,subject,content,status,created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(`Could not load support requests: ${error.message}`);
+    return data ?? [];
+  });
 
 /**
  * Pillar 2.1: processFundsSettlement (Super-Admin only)
@@ -1944,7 +1998,7 @@ export const adminOutreachAction = createServerFn({ method: "POST" })
         `Segments: ${result.segments["Solo Brokers"] ?? 0} Solo Brokers, ${result.segments["Small Agencies"] ?? 0} Small Agencies, ` +
         `${result.segments["Large IMOs/FMOs"] ?? 0} Large IMOs/FMOs.`;
       const { sendSuperAdminEngineAlert } = await import("./whatsapp");
-      const alert = await sendSuperAdminEngineAlert(summary, "+94759700966");
+      const alert = await sendSuperAdminEngineAlert(summary, "+94741520966");
       return { ok: true, ...result, escalationDelivered: alert.success, summary };
     }
 

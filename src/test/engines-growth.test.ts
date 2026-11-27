@@ -13,6 +13,7 @@ import {
 } from "../../niko-brain/autopilot/outreach";
 import {
   buildAdminApprovalUrl,
+  getNikoDedicatedPhone,
   getSuperAdminWhatsAppTarget,
   sendSuperAdminApprovalAlert,
 } from "@/lib/whatsapp";
@@ -32,6 +33,17 @@ vi.mock("@/integrations/supabase/client", () => ({
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+describe("separate Niko and Super-Admin WhatsApp destinations", () => {
+  it("does not route Super-Admin alerts to Niko's dedicated SIM", () => {
+    vi.stubEnv("SUPER_ADMIN_WHATSAPP", "");
+    vi.stubEnv("NIKO_ADMIN_WHATSAPP", "");
+    vi.stubEnv("NIKO_DEDICATED_PHONE", "+94759700966");
+
+    expect(getSuperAdminWhatsAppTarget()).toBe("+94741520966");
+    expect(getNikoDedicatedPhone()).toBe("+94759700966");
+  });
 });
 
 const SAMPLE_ACCOUNTS: OutreachAccountRecord[] = [

@@ -146,7 +146,11 @@ export function runMarketingSubAgentCycle(params: {
   const largeImos = Math.max(1, Math.round(params.prospectsCount * 0.18));
   const smallAgencies = Math.max(1, Math.round(params.prospectsCount * 0.48));
   const soloBrokers = Math.max(0, params.prospectsCount - largeImos - smallAgencies);
-  const waTarget = params.superAdminWhatsapp || "+94759700966";
+  const configuredAdminWhatsapp = params.superAdminWhatsapp?.trim();
+  const waTarget =
+    configuredAdminWhatsapp && configuredAdminWhatsapp !== "+94759700966"
+      ? configuredAdminWhatsapp
+      : "+94741520966";
   const conversionsCount = Math.max(0, params.conversionsSettled ?? 0);
   const conversionNote =
     conversionsCount > 0

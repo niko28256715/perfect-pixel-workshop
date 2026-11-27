@@ -38,8 +38,8 @@ const agencySaveSchema = alertPreferencesSchema.extend({
   agencyId: z.string().trim().optional(),
 });
 
-const DEFAULT_ADMIN_DESTINATION = "+94759700966";
-const LEGACY_ADMIN_DESTINATION = "+94741520966";
+const DEFAULT_ADMIN_DESTINATION = "+94741520966";
+const LEGACY_ADMIN_DESTINATION = "+94759700966";
 const DEFAULT_CHANNELS: AlertChannelOption[] = ["WhatsApp Message", "SMS"];
 
 function normalizeAlertPreferences(raw: unknown, fallbackDest = ""): AlertPreferencesPayload {

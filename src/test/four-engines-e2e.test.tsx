@@ -420,7 +420,7 @@ describe("Niko 4 Core Functional Engines — End-to-End Verification", () => {
         cycle.segmentBreakdown.smallAgencies +
         cycle.segmentBreakdown.largeImos,
     ).toBe(50);
-    expect(cycle.escalatedToMasterBrain).toContain("+94759700966");
+    expect(cycle.escalatedToMasterBrain).toContain("+94741520966");
     expect(cycle.escalatedToMasterBrain).toContain("$2,500");
 
     // DNC outcomes come from explicit registry results, never phone-prefix guesses.

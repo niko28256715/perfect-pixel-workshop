@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { DemoCallCard } from "@/components/landing/DemoCallCard";
+import { BetaGuaranteeBanner } from "@/components/common/BetaGuaranteeBanner";
 import { InviteGate } from "@/components/InviteGate";
 import { NikoVisorAvatar } from "@/components/NikoVisorAvatar";
 import { submitWaitlistInquiry } from "@/lib/learning.functions";
@@ -119,6 +120,7 @@ function LandingContent() {
 
   return (
     <div className="space-y-24 py-6 text-foreground select-none">
+      <BetaGuaranteeBanner />
       {/* 1. HOME HERO: Live Consultative Voice Closer */}
       <section
         id="hero"

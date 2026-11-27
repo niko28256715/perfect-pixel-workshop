@@ -53,19 +53,21 @@ export async function sendWhatsAppNotification(params: {
 }
 
 export function getSuperAdminWhatsAppTarget(): string {
-  return (
-    process.env["NIKO_DEDICATED_PHONE"]?.trim() ||
-    process.env["SUPER_ADMIN_WHATSAPP"]?.trim() ||
-    process.env["NIKO_ADMIN_WHATSAPP"]?.trim() ||
-    ""
-  );
+  const configured =
+    process.env["SUPER_ADMIN_WHATSAPP"]?.trim() || process.env["NIKO_ADMIN_WHATSAPP"]?.trim();
+  return configured && configured !== "+94759700966" ? configured : "+94741520966";
+}
+
+export function getNikoDedicatedPhone(): string {
+  const configured = process.env["NIKO_DEDICATED_PHONE"]?.trim();
+  return configured && configured !== "+94741520966" ? configured : "+94759700966";
 }
 
 export async function sendSuperAdminEngineAlert(
   body: string,
   recipient?: string,
 ): Promise<{ success: boolean; message: string }> {
-  const to = recipient || getSuperAdminWhatsAppTarget() || "+94759700966";
+  const to = recipient || getSuperAdminWhatsAppTarget();
   const result = await sendWhatsAppNotification({ to, body: body.slice(0, 1000) });
   if (!result.success) {
     console.error(`Super-Admin WhatsApp alert was not delivered: ${result.message}`);

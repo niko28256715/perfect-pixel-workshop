@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, LifeBuoy, Loader2, Send, Sparkles } from "lucide-react";
+import { LifeBuoy, Loader2, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { invokeNikoBrain } from "@/lib/niko-brain-client";
+import { submitAgencySupportTicket } from "@/lib/platform.functions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,11 +16,9 @@ import { Textarea } from "@/components/ui/textarea";
 
 export function SupportWidget({
   agencyName,
-  userId,
   stats,
 }: {
   agencyName?: string | undefined;
-  userId?: string | undefined;
   stats?: string | undefined;
 }) {
   const [open, setOpen] = useState(false);
@@ -45,30 +43,11 @@ export function SupportWidget({
     setBusy(true);
     setErrorMsg(null);
     try {
-      const resolvedUserId = userId || (await supabase.auth.getUser()).data.user?.id || undefined;
       const resolvedAgency = agencyName?.trim() || "Agency Workspace";
-
-      if (resolvedUserId) {
-        const { data, error } = await supabase
-          .from("agency_feedback")
-          .insert({
-            user_id: resolvedUserId,
-            agency_name: resolvedAgency,
-            category,
-            subject: trimmedSubject,
-            content: trimmedMessage,
-            status: "pending_review",
-          })
-          .select("id")
-          .single();
-
-        if (error) {
-          throw new Error(error.message);
-        }
-        setSavedTicketId(data?.id ?? "logged");
-      } else {
-        setSavedTicketId("session");
-      }
+      const ticket = await submitAgencySupportTicket({
+        data: { category, subject: trimmedSubject, content: trimmedMessage },
+      });
+      setSavedTicketId(ticket.id);
 
       try {
         const { reply } = await invokeNikoBrain({
@@ -78,6 +57,9 @@ export function SupportWidget({
         });
         setConciergeReply(reply);
       } catch (error) {
+        setConciergeReply(
+          "Your request is in the support queue. Niko guidance is temporarily unavailable; the team can follow up from the inbox.",
+        );
         toast.error(error instanceof Error ? error.message : "AI support response is unavailable.");
       }
 
@@ -107,10 +89,10 @@ export function SupportWidget({
         variant="outline"
         onClick={() => setOpen(true)}
         className="h-9 border-[#222222] bg-[#0E0E10] px-3.5 text-xs font-medium text-white hover:bg-[#161618] whitespace-nowrap"
-        aria-label="Ask My Agent"
+        aria-label="Report Issue / Request Custom Feature"
       >
         <LifeBuoy className="mr-1.5 h-3.5 w-3.5 text-white" />
-        <span>Ask My Agent</span>
+        <span>Report Issue / Request Custom Feature</span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -123,7 +105,7 @@ export function SupportWidget({
               Agency Support &amp; Desk
             </DialogTitle>
             <DialogDescription className="text-xs text-[#A1A1AA]">
-              Instant Niko guidance · Synced to Super-Admin Feedback Desk
+              Support ticket is sent to the Super-Admin Support &amp; Custom Requests Inbox.
             </DialogDescription>
           </DialogHeader>
 
@@ -167,8 +149,8 @@ export function SupportWidget({
                   className="mt-1 h-9 w-full rounded-md border border-[#222222] bg-[#050505] px-3 text-xs text-white"
                 >
                   <option value="question">Question</option>
-                  <option value="problem">Technical Issue</option>
-                  <option value="idea">Feature / Playbook Idea</option>
+                  <option value="problem">Report an Issue</option>
+                  <option value="idea">Request a Custom Feature</option>
                 </select>
               </label>
               <Input
@@ -181,7 +163,7 @@ export function SupportWidget({
               <Textarea
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
-                placeholder="Ask Niko a setup question or report an issue…"
+                placeholder="Describe the issue or feature you need…"
                 rows={4}
                 maxLength={2000}
                 className="border-[#222222] bg-[#050505] text-xs text-white"
@@ -202,7 +184,7 @@ export function SupportWidget({
                 ) : (
                   <Send className="h-3.5 w-3.5" />
                 )}
-                {busy ? "Routing Request…" : "Send & Get Instant Answer"}
+                {busy ? "Sending Support Request…" : "Submit Support Request"}
               </Button>
             </form>
           )}

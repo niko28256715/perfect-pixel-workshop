@@ -33,6 +33,7 @@ import { ChatHistoryButton } from "@/components/admin/ChatHistoryButton";
 import { FounderWaitlistDesk } from "@/components/admin/FounderWaitlistDesk";
 import { LaunchReadiness } from "@/components/admin/LaunchReadiness";
 import { SipWaitlistDesk } from "@/components/admin/SipWaitlistDesk";
+import { SupportRequestsInbox } from "@/components/admin/SupportRequestsInbox";
 import { NotificationChannelsSelector } from "@/components/common/NotificationChannelsSelector";
 import { NikoAlgorithmStatus } from "@/components/common/NikoAlgorithmStatus";
 import { SUPER_ADMIN_EMAILS } from "@/lib/admin-identity";
@@ -1007,9 +1008,10 @@ function EnterpriseAdmin() {
     railItems.find((item) => item.view === activeView)?.label ?? "Command Overview";
   const dedicatedSimPhone = useMemo(() => {
     try {
-      return getAdminSecret("NIKO_DEDICATED_PHONE") || getAdminSecret("SUPER_ADMIN_WHATSAPP") || "";
+      const configured = getAdminSecret("NIKO_DEDICATED_PHONE");
+      return configured && configured !== "+94741520966" ? configured : "+94759700966";
     } catch {
-      return "";
+      return "+94759700966";
     }
   }, [activeTab, deckData]);
 
@@ -1504,6 +1506,7 @@ function EnterpriseAdmin() {
                 </div>
 
                 <DailyScalingIntelligence data={deckData} />
+                <SupportRequestsInbox />
                 <section className="bento-tile space-y-3 p-4">
                   <div>
                     <h2 className="text-sm font-semibold text-white">

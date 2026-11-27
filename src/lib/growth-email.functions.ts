@@ -141,7 +141,7 @@ export const sendGrowthDirectorEmail = createServerFn({ method: "POST" })
 
     const alert = await sendSuperAdminEngineAlert(
       `Growth Director email sent to ${recipient} via ${reservation.email}.`,
-      "+94759700966",
+      "+94741520966",
     );
     return {
       ok: true as const,

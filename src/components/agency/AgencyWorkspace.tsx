@@ -67,6 +67,7 @@ import { NikoAlgorithmStatus } from "@/components/common/NikoAlgorithmStatus";
 import { clientVoiceId } from "@/lib/client-voices";
 import { ClientCompanion } from "@/components/agency/ClientCompanion";
 import { SupportWidget } from "@/components/agency/SupportWidget";
+import { BetaGuaranteeBanner } from "@/components/common/BetaGuaranteeBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -607,6 +608,7 @@ export function AgencyWorkspace({
 
   return (
     <div className="space-y-3 text-white">
+      <BetaGuaranteeBanner />
       {previewMode && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#222222] bg-[#0E0E10] px-4 py-2.5 text-xs text-white">
           <div className="flex items-center gap-2 font-medium">
@@ -1315,7 +1317,6 @@ export function AgencyWorkspace({
       {!previewMode && (
         <SupportWidget
           agencyName={agency.agency_name || "Your Agency"}
-          userId={agency.user_id}
           stats={pushToTalkStats}
         />
       )}

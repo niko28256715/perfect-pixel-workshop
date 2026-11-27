@@ -209,12 +209,12 @@ describe("V1.0 Triple Launch Update", () => {
 
   it("4. NotificationChannelsSelector supports all 7 channels and saves multi-channel dispatch preferences", async () => {
     mockGetAdminAlertPreferences.mockResolvedValue({
-      destination: "+94759700966",
+      destination: "+94741520966",
       channels: ["WhatsApp Message", "SMS"],
       updated_at: "2026-11-26T00:00:00.000Z",
     });
     mockSaveAdminAlertPreferences.mockResolvedValue({
-      destination: "+94759700966",
+      destination: "+94741520966",
       channels: ["WhatsApp Message", "SMS", "Telegram", "Instagram DM"],
       updated_at: "2026-11-26T01:00:00.000Z",
     });
@@ -243,7 +243,7 @@ describe("V1.0 Triple Launch Update", () => {
     await waitFor(() => {
       expect(mockSaveAdminAlertPreferences).toHaveBeenCalledWith({
         data: {
-          destination: "+94759700966",
+          destination: "+94741520966",
           channels: ["WhatsApp Message", "SMS", "Telegram", "Instagram DM"],
         },
       });

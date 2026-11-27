@@ -44,5 +44,5 @@ export function buildPersonaHookPrompt(persona: "principal" | "solo", niche: str
 
 export function scaleDirective(settledRevenueCents: number) {
   if (settledRevenueCents < 250_000) return null;
-  return { requiresApproval: true as const, title: "Scale to 50 Workspace Domains + Paid Demo Ads", whatsapp: { to: "+94759700966", body: "NIKO: verified settled revenue reached $2,500. Review the scale directive in the admin approvals desk; no domains or ads have been purchased." } };
+  return { requiresApproval: true as const, title: "Scale to 50 Workspace Domains + Paid Demo Ads", whatsapp: { to: "+94741520966", body: "NIKO: verified settled revenue reached $2,500. Review the scale directive in the admin approvals desk; no domains or ads have been purchased." } };
 }
