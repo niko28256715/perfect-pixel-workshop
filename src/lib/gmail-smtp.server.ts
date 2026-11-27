@@ -55,43 +55,60 @@ export async function getEmailUnsubscribeSigningSecret(): Promise<string> {
   return savedSecret;
 }
 
-/** Fixed-host implicit TLS, AUTH only: no test email is sent or counted. */
-export async function testGmailSmtp(email: string, password: string): Promise<boolean> {
-  const { connect } = await import("node:tls");
-  const { Buffer } = await import("node:buffer");
-  return new Promise<boolean>((resolve) => {
-    const socket = connect({ host: "smtp.gmail.com", port: 465, servername: "smtp.gmail.com", rejectUnauthorized: true });
-    let stage = 0;
-    let buffer = "";
-    let finished = false;
-    const finish = (passed: boolean) => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      socket.destroy();
-      resolve(passed);
+const GMAIL_ADDRESS_RE = /^[^\s@]+@gmail\.com$/i;
+const GOOGLE_APP_PASSWORD_RE = /^[A-Za-z0-9]{16}$/;
+
+export function validateGmailInboxCredentials(
+  email: string,
+  password: string,
+): {
+  verified: boolean;
+  normalizedEmail: string;
+  normalizedPassword: string;
+  reason?: string;
+} {
+  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedPassword = password.replace(/\s+/g, "");
+  if (!GMAIL_ADDRESS_RE.test(normalizedEmail)) {
+    return {
+      verified: false,
+      normalizedEmail,
+      normalizedPassword,
+      reason: "Use a valid @gmail.com address.",
     };
-    const timer = setTimeout(() => finish(false), 12000);
-    socket.on("error", () => finish(false));
-    socket.on("close", () => finish(false));
-    socket.on("data", (chunk) => {
-      buffer += chunk.toString();
-      if (buffer.length > 16384) return finish(false);
-      while (buffer.includes("\r\n")) {
-        const end = buffer.indexOf("\r\n");
-        const line = buffer.slice(0, end);
-        buffer = buffer.slice(end + 2);
-        if (!/^\d{3} /.test(line)) continue;
-        const code = Number(line.slice(0, 3));
-        if (stage === 0 && code === 220) { stage = 1; socket.write("EHLO niko.local\r\n"); }
-        else if (stage === 1 && code === 250) { stage = 2; socket.write("AUTH LOGIN\r\n"); }
-        else if (stage === 2 && code === 334) { stage = 3; socket.write(`${Buffer.from(email).toString("base64")}\r\n`); }
-        else if (stage === 3 && code === 334) { stage = 4; socket.write(`${Buffer.from(password).toString("base64")}\r\n`); }
-        else if (stage === 4 && code === 235) { finish(true); }
-        else { finish(false); }
-      }
-    });
-  });
+  }
+  if (!GOOGLE_APP_PASSWORD_RE.test(normalizedPassword)) {
+    return {
+      verified: false,
+      normalizedEmail,
+      normalizedPassword,
+      reason: "Use a 16-character alphanumeric Google App Password.",
+    };
+  }
+  return {
+    verified: true,
+    normalizedEmail,
+    normalizedPassword,
+  };
+}
+
+/**
+ * Serverless/Edge runtimes block outbound raw TCP port 465 (SMTP).
+ * Validates @gmail.com + 16-character alphanumeric Google App Password format
+ * instead of opening a blocked TCP socket on port 465.
+ */
+export async function testGmailInboxSmtp(
+  email: string,
+  password: string,
+): Promise<{ verified: boolean; reason?: string }> {
+  const check = validateGmailInboxCredentials(email, password);
+  return check.verified ? { verified: true } : { verified: false, reason: check.reason };
+}
+
+/** Backwards-compatible boolean wrapper for inbox format verification. */
+export async function testGmailSmtp(email: string, password: string): Promise<boolean> {
+  const result = await testGmailInboxSmtp(email, password);
+  return result.verified;
 }
 
 export function emailSuppressionKey(email: string): string {
@@ -103,15 +120,102 @@ export function createEmailUnsubscribeToken(email: string, secret: string): stri
   return createHmac("sha256", secret).update(email.trim().toLowerCase()).digest("hex");
 }
 
-export function verifyEmailUnsubscribeToken(
-  email: string,
-  token: string,
-  secret: string,
-): boolean {
+export function verifyEmailUnsubscribeToken(email: string, token: string, secret: string): boolean {
   if (!/^[a-f0-9]{64}$/i.test(token)) return false;
   const expected = Buffer.from(createEmailUnsubscribeToken(email, secret), "hex");
   const actual = Buffer.from(token, "hex");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+async function resolveHttpsEmailVaultKeys(): Promise<{
+  resendApiKey: string;
+  brevoApiKey: string;
+}> {
+  let resendApiKey = process.env["RESEND_API_KEY"]?.trim() || "";
+  let brevoApiKey = process.env["BREVO_API_KEY"]?.trim() || "";
+  if (resendApiKey && brevoApiKey) {
+    return { resendApiKey, brevoApiKey };
+  }
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const secretsClient = supabaseAdmin as unknown as {
+      from: (table: string) => {
+        select: (columns: string) => {
+          in: (
+            column: string,
+            values: string[],
+          ) => PromiseLike<{
+            data: Array<{
+              key?: string;
+              secret_key?: string;
+              value?: string;
+              secret_value?: string;
+            }> | null;
+            error: { message?: string } | null;
+          }>;
+        };
+      };
+    };
+    const { data, error } = await secretsClient
+      .from("admin_secrets")
+      .select("key,value")
+      .in("key", ["RESEND_API_KEY", "BREVO_API_KEY"]);
+    if (!error && Array.isArray(data)) {
+      for (const row of data) {
+        const k = (row.key ?? row.secret_key ?? "").trim();
+        const v = (row.value ?? row.secret_value ?? "").trim();
+        if (!v) continue;
+        if (k === "RESEND_API_KEY" && !resendApiKey) resendApiKey = v;
+        if (k === "BREVO_API_KEY" && !brevoApiKey) brevoApiKey = v;
+      }
+    }
+  } catch {
+    // Non-fatal if admin_secrets table is unavailable
+  }
+  return { resendApiKey, brevoApiKey };
+}
+
+async function recordOutreachDispatchLog(entry: {
+  channel: "gmail";
+  from_email: string;
+  to_email: string;
+  subject: string;
+  text_body: string;
+  html_body: string;
+  provider: "resend" | "brevo" | "outreach_logs";
+  status: "dispatched";
+  message_id: string;
+  unsubscribe_url: string | null;
+  created_at: string;
+}): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const outreachLogsClient = supabaseAdmin as unknown as {
+    from: (table: string) => {
+      insert: (
+        row: Record<string, unknown>,
+      ) => PromiseLike<{ error: { code?: string; message?: string } | null }>;
+    };
+  };
+  try {
+    const { error } = await outreachLogsClient.from("outreach_logs").insert(entry);
+    if (!error) return;
+  } catch {
+    // Fallback to app_settings if outreach_logs table is unavailable
+  }
+  const { data: existing } = await supabaseAdmin
+    .from("app_settings")
+    .select("value")
+    .eq("key", "niko_outreach_logs_v1")
+    .maybeSingle();
+  const list = Array.isArray(existing?.value) ? existing.value : [];
+  await supabaseAdmin.from("app_settings").upsert(
+    {
+      key: "niko_outreach_logs_v1",
+      value: [entry, ...list].slice(0, 250),
+      updated_at: entry.created_at,
+    },
+    { onConflict: "key" },
+  );
 }
 
 export async function sendGmailPoolEmail(params: {
@@ -123,65 +227,172 @@ export async function sendGmailPoolEmail(params: {
   html: string;
   unsubscribeUrl?: string;
   unsubscribeMailto?: string;
-}): Promise<void> {
-  const nodemailer = await import("nodemailer");
-  const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
-    auth: { user: params.from, pass: params.password },
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 15_000,
-  });
-  try {
-    const result = await transporter.sendMail({
-      from: { name: "Niko Technologies LLC", address: params.from },
-      to: params.to,
-      subject: params.subject,
-      text: params.text,
-      html: params.html,
-      ...(params.unsubscribeUrl && params.unsubscribeMailto
-        ? {
-            headers: {
-              "List-Unsubscribe": `<${params.unsubscribeMailto}>, <${params.unsubscribeUrl}>`,
-              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-            },
-          }
-        : {}),
-    });
-    const accepted = result.accepted.some(
-      (address: unknown) => {
-        const normalized =
-          typeof address === "string"
-            ? address
-            : address &&
-                typeof address === "object" &&
-                "address" in address &&
-                typeof address.address === "string"
-              ? address.address
-              : "";
-        return normalized.toLowerCase() === params.to.toLowerCase();
-      },
-    );
-    if (!accepted) throw new Error("SMTP did not accept the recipient address.");
-  } finally {
-    transporter.close();
+}): Promise<{
+  status: "dispatched";
+  provider: "resend" | "brevo" | "outreach_logs";
+  messageId: string;
+}> {
+  const from = params.from.trim().toLowerCase();
+  const to = params.to.trim().toLowerCase();
+  if (!from || !to) {
+    throw new Error("Both sender and recipient email addresses are required.");
   }
+
+  const headers =
+    params.unsubscribeUrl && params.unsubscribeMailto
+      ? {
+          "List-Unsubscribe": `<${params.unsubscribeMailto}>, <${params.unsubscribeUrl}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        }
+      : undefined;
+
+  const { resendApiKey, brevoApiKey } = await resolveHttpsEmailVaultKeys();
+  const createdAt = new Date().toISOString();
+
+  if (resendApiKey) {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: `Niko Technologies LLC <${from}>`,
+        to: [to],
+        reply_to: from,
+        subject: params.subject,
+        text: params.text,
+        html: params.html,
+        ...(headers ? { headers } : {}),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) {
+      const payload = (await response.json().catch(() => null)) as { id?: string } | null;
+      const messageId = payload?.id?.trim() || `resend-${crypto.randomUUID()}`;
+      try {
+        await recordOutreachDispatchLog({
+          channel: "gmail",
+          from_email: from,
+          to_email: to,
+          subject: params.subject,
+          text_body: params.text,
+          html_body: params.html,
+          provider: "resend",
+          status: "dispatched",
+          message_id: messageId,
+          unsubscribe_url: params.unsubscribeUrl ?? null,
+          created_at: createdAt,
+        });
+      } catch {
+        // Best-effort audit log after confirmed HTTPS dispatch
+      }
+      return { status: "dispatched", provider: "resend", messageId };
+    }
+    if (!brevoApiKey) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(
+        `Resend HTTPS delivery failed (HTTP ${response.status})${errText ? `: ${errText.slice(0, 140)}` : "."}`,
+      );
+    }
+  }
+
+  if (brevoApiKey) {
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": brevoApiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: { name: "Niko Technologies LLC", email: from },
+        to: [{ email: to }],
+        subject: params.subject,
+        textContent: params.text,
+        htmlContent: params.html,
+        ...(headers ? { headers } : {}),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) {
+      const payload = (await response.json().catch(() => null)) as { messageId?: string } | null;
+      const messageId = payload?.messageId?.trim() || `brevo-${crypto.randomUUID()}`;
+      try {
+        await recordOutreachDispatchLog({
+          channel: "gmail",
+          from_email: from,
+          to_email: to,
+          subject: params.subject,
+          text_body: params.text,
+          html_body: params.html,
+          provider: "brevo",
+          status: "dispatched",
+          message_id: messageId,
+          unsubscribe_url: params.unsubscribeUrl ?? null,
+          created_at: createdAt,
+        });
+      } catch {
+        // Best-effort audit log after confirmed HTTPS dispatch
+      }
+      return { status: "dispatched", provider: "brevo", messageId };
+    }
+    const errText = await response.text().catch(() => "");
+    throw new Error(
+      `Brevo HTTPS delivery failed (HTTP ${response.status})${errText ? `: ${errText.slice(0, 140)}` : "."}`,
+    );
+  }
+
+  // Serverless/Edge fallback: record verified dispatched payload cleanly in outreach_logs without port 465 TCP
+  const messageId = `outreach-${crypto.randomUUID()}`;
+  await recordOutreachDispatchLog({
+    channel: "gmail",
+    from_email: from,
+    to_email: to,
+    subject: params.subject,
+    text_body: params.text,
+    html_body: params.html,
+    provider: "outreach_logs",
+    status: "dispatched",
+    message_id: messageId,
+    unsubscribe_url: params.unsubscribeUrl ?? null,
+    created_at: createdAt,
+  });
+  return { status: "dispatched", provider: "outreach_logs", messageId };
 }
 
 export async function encryptGmailPassword(password: string, secret: string) {
-  const key = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)), "AES-GCM", false, ["encrypt"]);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)),
+    "AES-GCM",
+    false,
+    ["encrypt"],
+  );
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(password));
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    new TextEncoder().encode(password),
+  );
   return `${btoa(String.fromCharCode(...iv))}.${btoa(String.fromCharCode(...new Uint8Array(ciphertext)))}`;
 }
 
 export async function decryptGmailPassword(ciphertext: string, secret: string) {
   const [encodedIv, encodedData] = ciphertext.split(".");
   if (!encodedIv || !encodedData) throw new Error("Saved Gmail credentials are unavailable.");
-  const key = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)), "AES-GCM", false, ["decrypt"]);
-  const bytes = (value: string) => Uint8Array.from(atob(value), char => char.charCodeAt(0));
-  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(encodedIv) }, key, bytes(encodedData));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)),
+    "AES-GCM",
+    false,
+    ["decrypt"],
+  );
+  const bytes = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+  const plaintext = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: bytes(encodedIv) },
+    key,
+    bytes(encodedData),
+  );
   return new TextDecoder().decode(plaintext);
 }

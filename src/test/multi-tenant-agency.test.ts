@@ -102,11 +102,11 @@ describe("Enterprise Multi-Agency Onboarding & Multi-Tenant Operations", () => {
 
   it("auditions 5 institutional voice personas with distinct cadences and pitch", () => {
     expect(Object.keys(STUDIO_VOICES).length).toBe(5);
-    expect(STUDIO_VOICES.ava.rate).toBe(1.02);
-    expect(STUDIO_VOICES.james.rate).toBe(1.02);
-    expect(STUDIO_VOICES.sophia.rate).toBe(1.02);
+    expect(STUDIO_VOICES.ava.rate).toBe(1.03);
+    expect(STUDIO_VOICES.james.rate).toBe(1.0);
+    expect(STUDIO_VOICES.sophia.rate).toBe(0.98);
     expect(STUDIO_VOICES.marcus.rate).toBe(1.02);
-    expect(STUDIO_VOICES.elena.rate).toBe(1.02);
+    expect(STUDIO_VOICES.elena.rate).toBe(0.99);
   });
 
   it("processes 3-signal WhatsApp disposition: DONE records sale, NOT_DONE cycles callback, LOSS holds 48h for basic", () => {

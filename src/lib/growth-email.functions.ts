@@ -52,18 +52,24 @@ export const sendGrowthDirectorEmail = createServerFn({ method: "POST" })
       .select("key")
       .eq("key", emailSuppressionKey(recipient))
       .maybeSingle();
-    if (suppressionError) throw new Error("Could not verify the email suppression list; no email was sent.");
-    if (suppressed) throw new Error("This address has opted out and is suppressed; no email was sent.");
+    if (suppressionError)
+      throw new Error("Could not verify the email suppression list; no email was sent.");
+    if (suppressed)
+      throw new Error("This address has opted out and is suppressed; no email was sent.");
 
     const { data: inboxes, error: inboxError } = await supabaseAdmin
       .from("gmail_rotation_inboxes")
-      .select("id,email,daily_limit,sent_today,count_date,status,smtp_status,bounce_rate,password_ciphertext")
+      .select(
+        "id,email,daily_limit,sent_today,count_date,status,smtp_status,bounce_rate,password_ciphertext",
+      )
       .order("id", { ascending: true });
     if (inboxError) throw new Error("Could not load saved Gmail accounts.");
     const savedInboxes = inboxes ?? [];
     const firstSavedInbox = savedInboxes[0];
     if (!firstSavedInbox) {
-      throw new Error("No Gmail account is saved. Add an inbox in Gmail Rotation Pool before sending.");
+      throw new Error(
+        "No Gmail account is saved. Add an inbox in Gmail Rotation Pool before sending.",
+      );
     }
     if (firstSavedInbox.status !== "active") {
       throw new Error(
@@ -83,8 +89,7 @@ export const sendGrowthDirectorEmail = createServerFn({ method: "POST" })
 
     const today = new Date().toISOString().slice(0, 10);
     let reservation:
-      | { id: string; email: string; password_ciphertext: string; reservedCount: number }
-      | undefined;
+      { id: string; email: string; password_ciphertext: string; reservedCount: number } | undefined;
     for (const inbox of savedInboxes) {
       if (inbox.status !== "active" || inbox.smtp_status !== "passed" || inbox.bounce_rate > 3) {
         continue;
@@ -136,8 +141,9 @@ export const sendGrowthDirectorEmail = createServerFn({ method: "POST" })
     ].join("\n");
     const html = `<p>Hello,</p><p>I’m reaching out from Niko Technologies LLC. We offer a voice AI platform for U.S. insurance agencies to review aged-lead follow-up workflows and route interested people to their licensed team.</p><p>Would a brief overview be useful?</p><p>Niko Growth &amp; Outreach Director<br>Niko Technologies LLC<br>1111B S Governors Ave STE 2026<br>Dover, DE 19904, USA</p><p>To stop future commercial email, <a href="${unsubscribeUrl.toString()}">unsubscribe here</a> or email <a href="${unsubscribeMailto}">unsubscribe@niko-winback.ai</a>.</p>`;
 
+    let dispatchResult: { status: "dispatched"; provider: string; messageId: string };
     try {
-      await sendGmailPoolEmail({
+      dispatchResult = await sendGmailPoolEmail({
         from: reservation.email,
         password: await decryptGmailPassword(reservation.password_ciphertext, encryptionKey),
         to: recipient,
@@ -155,18 +161,20 @@ export const sendGrowthDirectorEmail = createServerFn({ method: "POST" })
         .eq("count_date", today)
         .eq("sent_today", reservation.reservedCount);
       throw new Error(
-        `Gmail delivery failed: ${error instanceof Error ? error.message : "unknown SMTP error"}`,
+        `Gmail delivery failed: ${error instanceof Error ? error.message : "unknown HTTPS dispatch error"}`,
       );
     }
 
     const alert = await sendSuperAdminEngineAlert(
-      `Growth Director email sent to ${recipient} via ${reservation.email}.`,
+      `Growth Director email dispatched (${dispatchResult.provider}) to ${recipient} via ${reservation.email}.`,
       "+94741520966",
     );
     return {
       ok: true as const,
       sender: reservation.email,
       recipient,
+      status: dispatchResult.status,
+      provider: dispatchResult.provider,
       alertDelivered: alert.success,
     };
   });

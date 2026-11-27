@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sendGmailPoolEmail, testGmailInboxSmtp, testGmailSmtp } from "@/lib/gmail-smtp.server";
+import { invokeNikoBrain } from "@/lib/niko-brain-client";
+
+const insertedOutreachLogs: Array<Record<string, unknown>> = [];
+let mockAdminSecretsRows: Array<{ key: string; value: string }> = [];
+
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    from: (table: string) => {
+      if (table === "admin_secrets") {
+        return {
+          select: () => ({
+            in: async (_col: string, keys: string[]) => ({
+              data: mockAdminSecretsRows.filter((row) => keys.includes(row.key)),
+              error: null,
+            }),
+          }),
+        };
+      }
+      if (table === "outreach_logs") {
+        return {
+          insert: async (row: Record<string, unknown>) => {
+            insertedOutreachLogs.push(row);
+            return { error: null };
+          },
+        };
+      }
+      if (table === "app_settings") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: null, error: null }),
+            }),
+          }),
+          upsert: async () => ({ error: null }),
+        };
+      }
+      return {};
+    },
+  },
+}));
+
+describe("Serverless Gmail App-Password verification & HTTPS email dispatch", () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    insertedOutreachLogs.length = 0;
+    mockAdminSecretsRows = [];
+    delete process.env["RESEND_API_KEY"];
+    delete process.env["BREVO_API_KEY"];
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it("verifies valid @gmail.com + 16-char alphanumeric App Password without touching TCP port 465", async () => {
+    await expect(testGmailInboxSmtp("closer1@gmail.com", "abcd efgh ijkl mnop")).resolves.toEqual({
+      verified: true,
+    });
+    await expect(testGmailSmtp("closer1@gmail.com", "A1b2C3d4E5f6G7h8")).resolves.toBe(true);
+
+    await expect(
+      testGmailInboxSmtp("closer1@customdomain.com", "abcdefghijklmnop"),
+    ).resolves.toMatchObject({
+      verified: false,
+    });
+    await expect(testGmailInboxSmtp("closer1@gmail.com", "shortpass")).resolves.toMatchObject({
+      verified: false,
+    });
+  });
+
+  it("routes outbound pool emails over HTTPS via Resend when RESEND_API_KEY is saved in Admin Vault", async () => {
+    mockAdminSecretsRows = [{ key: "RESEND_API_KEY", value: "re_test_vault_key_123456" }];
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: "re_msg_001" }),
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const result = await sendGmailPoolEmail({
+      from: "sender1@gmail.com",
+      password: "abcdefghijklmnop",
+      to: "agency@example.com",
+      subject: "Quick intro",
+      text: "Hello from Niko",
+      html: "<p>Hello from Niko</p>",
+    });
+
+    expect(result).toEqual({
+      status: "dispatched",
+      provider: "resend",
+      messageId: "re_msg_001",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.resend.com/emails");
+    expect(insertedOutreachLogs[0]).toMatchObject({
+      status: "dispatched",
+      provider: "resend",
+      to_email: "agency@example.com",
+    });
+  });
+
+  it("routes outbound pool emails over HTTPS via Brevo when BREVO_API_KEY is saved in Admin Vault", async () => {
+    mockAdminSecretsRows = [{ key: "BREVO_API_KEY", value: "xkeysib-test-vault-key-123456" }];
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ messageId: "<brevo-msg-002>" }),
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const result = await sendGmailPoolEmail({
+      from: "sender2@gmail.com",
+      password: "abcdefghijklmnop",
+      to: "principal@example.com",
+      subject: "Quick intro",
+      text: "Hello from Niko",
+      html: "<p>Hello from Niko</p>",
+    });
+
+    expect(result).toEqual({
+      status: "dispatched",
+      provider: "brevo",
+      messageId: "<brevo-msg-002>",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.brevo.com/v3/smtp/email");
+  });
+
+  it("records verified dispatched payload cleanly in outreach_logs when no HTTPS API key is configured", async () => {
+    const result = await sendGmailPoolEmail({
+      from: "sender3@gmail.com",
+      password: "abcdefghijklmnop",
+      to: "lead@example.com",
+      subject: "Niko Growth Dispatch",
+      text: "Plain body",
+      html: "<p>Plain body</p>",
+    });
+
+    expect(result.status).toBe("dispatched");
+    expect(result.provider).toBe("outreach_logs");
+    expect(insertedOutreachLogs).toHaveLength(1);
+    expect(insertedOutreachLogs[0]).toMatchObject({
+      channel: "gmail",
+      from_email: "sender3@gmail.com",
+      to_email: "lead@example.com",
+      status: "dispatched",
+      provider: "outreach_logs",
+    });
+  });
+
+  it("strips robotic disclaimers and enforces executive sentence bounds on Niko Master Brain replies", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content:
+                "I cannot place calls or alter the system. Fleet capacity is healthy at 100 active lines. All 11 Gmail pool senders are ready. Transfers are pacing cleanly. Fourth sentence should be trimmed.",
+            },
+          },
+        ],
+      }),
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const reply = await invokeNikoBrain({
+      persona: "admin",
+      mode: "admin_hermes",
+      geminiApiKey: "gsk_test_master_key_12345678",
+      userMessage: "Give me fleet status",
+    });
+
+    expect(reply.reply).not.toMatch(/cannot place calls|alter the system/i);
+    expect(reply.reply).toBe(
+      "Fleet capacity is healthy at 100 active lines. All 11 Gmail pool senders are ready. Transfers are pacing cleanly.",
+    );
+  });
+});

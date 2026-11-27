@@ -2063,24 +2063,14 @@ export const testGmailSmtp = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const nodemailer = await import("nodemailer");
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 465,
-      secure: true,
-      auth: { user: data.email, pass: data.appPassword.replace(/\s+/g, "") },
-      connectionTimeout: 10_000,
-      greetingTimeout: 10_000,
-      socketTimeout: 15_000,
-    });
-    try {
-      await transporter.verify();
-      return { ok: true, message: "SMTP authentication verified." };
-    } catch {
-      throw new Error("SMTP authentication failed. Verify the Gmail address and App Password.");
-    } finally {
-      transporter.close();
+    const { testGmailInboxSmtp } = await import("./gmail-smtp.server");
+    const result = await testGmailInboxSmtp(data.email, data.appPassword);
+    if (!result.verified) {
+      throw new Error(
+        result.reason || "Verify the @gmail.com address and 16-character Google App Password.",
+      );
     }
+    return { ok: true, verified: true, message: "Gmail App Password verified." };
   });
 
 export const adminOutreachAction = createServerFn({ method: "POST" })

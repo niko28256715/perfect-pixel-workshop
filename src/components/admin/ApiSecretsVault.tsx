@@ -80,6 +80,22 @@ const FIELDS: Array<{
     group: "Studio Neural Voice Key",
   },
   {
+    key: "RESEND_API_KEY",
+    label: "RESEND_API_KEY (optional HTTPS email)",
+    placeholder: "re_...",
+    description:
+      "Optional Resend HTTPS API key for serverless outbound email delivery (avoids blocked port 465).",
+    group: "Gmail Pool & Cold Email",
+  },
+  {
+    key: "BREVO_API_KEY",
+    label: "BREVO_API_KEY (optional HTTPS email)",
+    placeholder: "xkeysib-...",
+    description:
+      "Optional Brevo HTTPS transactional email API key for serverless outbound delivery.",
+    group: "Gmail Pool & Cold Email",
+  },
+  {
     key: "SMARTLEAD_INSTANTLY_API_KEY",
     label: "SMARTLEAD_INSTANTLY_API_KEY (optional)",
     placeholder: "Smartlead/Instantly API key",
@@ -491,6 +507,8 @@ export function ApiSecretsVault() {
     const value = fields[key]?.value?.trim() ?? "";
     const needsValue = ![
       "GEMINI_API_KEY", // can fall back to saved OPENAI_API_KEY
+      "RESEND_API_KEY",
+      "BREVO_API_KEY",
       "SMARTLEAD_INSTANTLY_API_KEY",
       "LINKEDIN_ACCOUNT_ID",
       "INSTAGRAM_ACCOUNT_ID",
@@ -521,6 +539,15 @@ export function ApiSecretsVault() {
         message = await testCheckoutUrl(value);
       } else if (key === "LEMONSQUEEZY_WEBHOOK_SECRET") {
         message = testWebhookSecret(value);
+      } else if (key === "RESEND_API_KEY") {
+        if (!value) message = "Optional Resend key not set (falls back to Brevo or outreach_logs).";
+        else if (!value.startsWith("re_") || value.length < 12)
+          throw new Error("RESEND_API_KEY should start with re_.");
+        else message = "Resend HTTPS API key format accepted.";
+      } else if (key === "BREVO_API_KEY") {
+        if (!value) message = "Optional Brevo key not set (falls back to outreach_logs).";
+        else if (value.length < 16) throw new Error("BREVO_API_KEY looks too short.");
+        else message = "Brevo HTTPS API key format accepted.";
       } else if (key === "SMARTLEAD_INSTANTLY_API_KEY") {
         if (!value)
           message = "Optional Smartlead/Instantly key not set (Gmail pool can still dispatch).";
