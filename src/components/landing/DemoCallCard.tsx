@@ -500,9 +500,10 @@ export function DemoCallCard() {
             } catch {
               recognitionRef.current = null;
               setListening(false);
-              flushCapturedSpeech();
             }
-          }, 1500);
+            // Submit on pause even if the browser never fires onend.
+            flushCapturedSpeech();
+          }, 1300);
         }
       };
       rec.onerror = (event?: { error?: string }) => {
@@ -610,27 +611,8 @@ export function DemoCallCard() {
       trimmedVisitor && !/^agency principal$/i.test(trimmedVisitor) ? trimmedVisitor : "there";
     const fallbackGreeting = `Hey ${safeGreetingName}, I'm Niko—how many aged insurance leads are sitting untouched in your CRM right now?`;
 
+    // Always open with the same clear greeting.
     try {
-      const hermesRules = hermesStrategyBlock || buildHermesSubAgentPromptBlock();
-      const { reply } = await invokeNikoBrain({
-        persona: "demo",
-        mode: "demo_roleplay",
-        context: `Visitor: ${trimmedVisitor}. Agency: ${trimmedAgency}. Industry: ${niche}. Stated lead volume: ${statedVolume.trim() || "not provided"}. Active lines: ${activeLines} (${dailyDialsEstimate ?? 600} dials/day, ~${dailyTransfersEstimate ?? 48} transfers/day @ 8%). Modeled monthly commission recovery: ${commissionEstimate?.projectedMonthlyCommissionUsd ?? "not available"} USD using a ${COMMISSION_RECOVERY_ASSUMPTIONS.closerBindRate * 100}% modeled bind rate and $${COMMISSION_RECOVERY_ASSUMPTIONS.averageCommissionPerBoundPolicyUsd} average commission per bound policy. Full 3-to-5 minute consultative closing call.${hermesRules ? `\n\n${hermesRules}` : ""}`,
-        messages: [
-          {
-            role: "user",
-            content: "__DEMO_OPENING_GREETING__",
-          },
-        ],
-      });
-      if (stageRef.current !== "active") return;
-      const openingReply = reply?.trim() || fallbackGreeting;
-      const openingTurn: RoleplayTurn = { role: "assistant", content: openingReply };
-      historyRef.current = [openingTurn];
-      setHistory([openingTurn]);
-      void speakAdvisorLine(openingReply);
-    } catch {
-      if (stageRef.current !== "active") return;
       const openingTurn: RoleplayTurn = { role: "assistant", content: fallbackGreeting };
       historyRef.current = [openingTurn];
       setHistory([openingTurn]);

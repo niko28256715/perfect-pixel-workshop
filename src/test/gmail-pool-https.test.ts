@@ -129,36 +129,45 @@ describe("Serverless Gmail App-Password verification & HTTPS email dispatch", ()
     expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.brevo.com/v3/smtp/email");
   });
 
-  it("records verified dispatched payload with CAN-SPAM postal footer and unsubscribe link in outreach_logs when no HTTPS API key is configured", async () => {
+  it("refuses to report a send when no email delivery key is configured", async () => {
+    await expect(
+      sendGmailPoolEmail({
+        from: "sender3@gmail.com",
+        password: "abcdefghijklmnop",
+        to: "lead@example.com",
+        subject: "Niko Growth Dispatch",
+        text: "Plain body",
+        html: "<p>Plain body</p>",
+      }),
+    ).rejects.toThrow(/nothing was sent/);
+    expect(insertedOutreachLogs).toHaveLength(0);
+  });
+
+  it("rotates to the next comma-separated Brevo key when one hits its quota", async () => {
+    process.env["BREVO_API_KEY"] = "xkeysib-first-key-aaaaaaaa, xkeysib-second-key-bbbbbbbb";
+    const usedKeys: string[] = [];
+    const fetchMock = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
+      const key = (init.headers as Record<string, string>)["api-key"] ?? "";
+      usedKeys.push(key);
+      if (usedKeys.length === 1) {
+        return { ok: false, status: 429, text: async () => "daily limit" };
+      }
+      return { ok: true, status: 201, json: async () => ({ messageId: "<rotated-1>" }) };
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
     const result = await sendGmailPoolEmail({
       from: "sender3@gmail.com",
       password: "abcdefghijklmnop",
       to: "lead@example.com",
-      subject: "Niko Growth Dispatch",
-      text: "Plain body",
-      html: "<p>Plain body</p>",
+      subject: "Niko",
+      text: "Body",
+      html: "<p>Body</p>",
     });
-
-    expect(result.status).toBe("dispatched");
-    expect(result.provider).toBe("outreach_logs");
-    expect(insertedOutreachLogs).toHaveLength(1);
-    expect(insertedOutreachLogs[0]).toMatchObject({
-      channel: "gmail",
-      from_email: "sender3@gmail.com",
-      to_email: "lead@example.com",
-      status: "dispatched",
-      provider: "outreach_logs",
-    });
-    expect(String(insertedOutreachLogs[0]?.["text_body"] ?? "")).toContain(
-      "1111B S Governors Ave STE 2026, Dover, DE 19904, USA",
-    );
-    expect(String(insertedOutreachLogs[0]?.["text_body"] ?? "")).toContain("unsubscribe");
-    expect(String(insertedOutreachLogs[0]?.["html_body"] ?? "")).toContain(
-      "1111B S Governors Ave STE 2026, Dover, DE 19904, USA",
-    );
-    expect(String(insertedOutreachLogs[0]?.["unsubscribe_url"] ?? "")).toContain(
-      "/api/public/email-unsubscribe?email=lead%40example.com",
-    );
+    expect(result).toEqual({ status: "dispatched", provider: "brevo", messageId: "<rotated-1>" });
+    expect(usedKeys).toHaveLength(2);
+    expect(usedKeys[0]).not.toBe(usedKeys[1]);
+    expect(String(insertedOutreachLogs[0]?.["text_body"] ?? "")).toContain("1111B S Governors Ave");
+    expect(insertedOutreachLogs[0]?.["message_id"]).toBe("<rotated-1>");
   });
 
   it("strips robotic disclaimers and enforces executive sentence bounds on Niko Master Brain replies", async () => {

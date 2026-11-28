@@ -889,7 +889,19 @@ async function tryElevenLabsTts(
   const key = getClientNeuralTtsKey();
   const isLandingCloser = profile === "landing_closer" || profile === "demo_roleplay";
   if (isLandingCloser) {
-    if (key?.provider !== "elevenlabs") {
+    // Public closer voice is synthesized server-side; no key ever lives in the browser.
+    try {
+      const response = await fetch("/api/public/demo-tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.slice(0, 400) }),
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!response.ok || playbackId !== currentPlaybackId) return null;
+      const blob = await response.blob();
+      if (!blob.size || playbackId !== currentPlaybackId) return null;
+      return new Audio(URL.createObjectURL(blob));
+    } catch {
       return null;
     }
   }

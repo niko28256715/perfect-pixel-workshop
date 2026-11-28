@@ -175,6 +175,25 @@ async function resolveHttpsEmailVaultKeys(): Promise<{
   return { resendApiKey, brevoApiKey };
 }
 
+/** Splits a comma/newline-separated BREVO_API_KEY value into unique keys. */
+export function parseBrevoApiKeys(raw: string): string[] {
+  return Array.from(
+    new Set(
+      raw
+        .split(/[,\n]/)
+        .map((k) => k.trim())
+        .filter((k) => k.length >= 20),
+    ),
+  );
+}
+
+/** Rotation order starting at a random offset so free-tier quotas are spread across keys. */
+export function brevoKeyRotationOrder(keys: string[], offset: number): string[] {
+  if (keys.length === 0) return [];
+  const start = ((offset % keys.length) + keys.length) % keys.length;
+  return [...keys.slice(start), ...keys.slice(0, start)];
+}
+
 async function recordOutreachDispatchLog(entry: {
   channel: "gmail";
   from_email: string;
@@ -290,7 +309,7 @@ export async function sendGmailPoolEmail(params: {
   unsubscribeMailto?: string;
 }): Promise<{
   status: "dispatched";
-  provider: "resend" | "brevo" | "outreach_logs";
+  provider: "resend" | "brevo";
   messageId: string;
 }> {
   const from = params.from.trim().toLowerCase();
@@ -365,16 +384,28 @@ export async function sendGmailPoolEmail(params: {
     }
   }
 
-  if (brevoApiKey) {
+  const brevoKeys = brevoKeyRotationOrder(
+    parseBrevoApiKeys(brevoApiKey),
+    Math.floor(Math.random() * 1_000_000),
+  );
+  if (brevoKeys.length === 0) {
+    throw new Error(
+      "No email delivery key is configured. Add BREVO_API_KEY in the Admin Vault; nothing was sent.",
+    );
+  }
+
+  let lastError = "";
+  for (const key of brevoKeys) {
     const response = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: {
-        "api-key": brevoApiKey,
+        "api-key": key,
         "Content-Type": "application/json",
         Accept: "application/json",
       },
       body: JSON.stringify({
         sender: { name: "Niko Technologies LLC", email: from },
+        replyTo: { email: from },
         to: [{ email: to }],
         subject: params.subject,
         textContent: compliantBody.text,
@@ -385,7 +416,11 @@ export async function sendGmailPoolEmail(params: {
     });
     if (response.ok) {
       const payload = (await response.json().catch(() => null)) as { messageId?: string } | null;
-      const messageId = payload?.messageId?.trim() || `brevo-${crypto.randomUUID()}`;
+      const messageId = payload?.messageId?.trim();
+      if (!messageId) {
+        lastError = "Brevo accepted the request without a message ID.";
+        continue;
+      }
       try {
         await recordOutreachDispatchLog({
           channel: "gmail",
@@ -406,27 +441,11 @@ export async function sendGmailPoolEmail(params: {
       return { status: "dispatched", provider: "brevo", messageId };
     }
     const errText = await response.text().catch(() => "");
-    throw new Error(
-      `Brevo HTTPS delivery failed (HTTP ${response.status})${errText ? `: ${errText.slice(0, 140)}` : "."}`,
-    );
+    lastError = `HTTP ${response.status}${errText ? `: ${errText.slice(0, 140)}` : ""}`;
+    // Quota, auth or plan errors: rotate to the next key. Content errors: stop.
+    if (![401, 402, 403, 429].includes(response.status) && response.status < 500) break;
   }
-
-  // Serverless/Edge fallback: record verified dispatched payload cleanly in outreach_logs without port 465 TCP
-  const messageId = `outreach-${crypto.randomUUID()}`;
-  await recordOutreachDispatchLog({
-    channel: "gmail",
-    from_email: from,
-    to_email: to,
-    subject: params.subject,
-    text_body: compliantBody.text,
-    html_body: compliantBody.html,
-    provider: "outreach_logs",
-    status: "dispatched",
-    message_id: messageId,
-    unsubscribe_url: effectiveUnsubscribeUrl,
-    created_at: createdAt,
-  });
-  return { status: "dispatched", provider: "outreach_logs", messageId };
+  throw new Error(`Brevo HTTPS delivery failed (${lastError || "unknown error"}).`);
 }
 
 export async function encryptGmailPassword(password: string, secret: string) {
