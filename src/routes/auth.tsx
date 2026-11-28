@@ -16,7 +16,7 @@ import { submitWaitlistInquiry } from "@/lib/learning.functions";
 export const Route = createFileRoute("/auth")({
   ssr: false,
   validateSearch: (s: Record<string, unknown>) => ({
-    redirect: typeof s.redirect === "string" && s.redirect.startsWith("/") ? s.redirect : undefined,
+    redirect: typeof s.redirect === "string" && isSafeInternalPath(s.redirect) ? s.redirect : undefined,
     tier: s.tier === "basic" || s.tier === "pro" || s.tier === "enterprise" ? s.tier : undefined,
     mode: s.mode === "reset" || s.mode === "signup" ? s.mode : undefined,
     ...(s.payment === "received" ? { payment: "received" as const } : {}),
@@ -61,7 +61,12 @@ const GOOGLE_SVG = (
 const POST_AUTH_REDIRECT_KEY = "niko_post_auth_redirect";
 
 function isSafeInternalPath(path: string | null | undefined): path is string {
-  return Boolean(path && path.startsWith("/") && !path.startsWith("//"));
+  if (!path || !path.startsWith("/") || path.startsWith("//") || /[\\\s]/.test(path.slice(0, 3))) return false;
+  try {
+    return new URL(path, "https://niko.local").origin === "https://niko.local";
+  } catch {
+    return false;
+  }
 }
 
 function rememberPostAuthRedirect(path?: string | null) {
@@ -160,7 +165,7 @@ function AuthPage() {
 
     // Preserve invite/landing route for unauthenticated/demo visitors instead of forcing /plans.
     if (
-      preservedRedirect &&
+      isSafeInternalPath(preservedRedirect) &&
       (preservedRedirect === "/" ||
         preservedRedirect.startsWith("/?") ||
         preservedRedirect.includes("invite="))
@@ -390,7 +395,7 @@ function AuthPage() {
       } else {
         const preservedRedirect = readPostAuthRedirect();
         if (
-          preservedRedirect &&
+          isSafeInternalPath(preservedRedirect) &&
           (preservedRedirect === "/" ||
             preservedRedirect.startsWith("/?") ||
             preservedRedirect.includes("invite="))

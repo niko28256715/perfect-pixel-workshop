@@ -11,12 +11,13 @@ export const Route = createFileRoute("/api/cron/niko-autopilot")({
 
 async function handleAutopilotCron(request: Request): Promise<Response> {
   const cronSecret = process.env["CRON_SECRET"]?.trim();
-  if (cronSecret) {
-    const auth = request.headers.get("authorization") || "";
-    const bearer = auth.match(/^Bearer\s+([^\s]+)$/i)?.[1] || "";
-    if (bearer !== cronSecret) {
-      return Response.json({ error: "Unauthorized cron trigger." }, { status: 401 });
-    }
+  if (!cronSecret) {
+    return Response.json({ error: "Cron trigger is not configured." }, { status: 503 });
+  }
+  const auth = request.headers.get("authorization") || "";
+  const bearer = auth.match(/^Bearer\s+([^\s]+)$/i)?.[1] || "";
+  if (bearer !== cronSecret) {
+    return Response.json({ error: "Unauthorized cron trigger." }, { status: 401 });
   }
 
   try {

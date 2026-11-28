@@ -889,27 +889,6 @@ async function tryElevenLabsTts(
   const key = getClientNeuralTtsKey();
   const isLandingCloser = profile === "landing_closer" || profile === "demo_roleplay";
   if (isLandingCloser) {
-    try {
-      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = setTimeout(() => controller?.abort(), 10_000);
-      const res = await fetch("/api/public/landing-tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: text.slice(0, 600) }),
-        ...(controller ? { signal: controller.signal } : {}),
-      }).finally(() => clearTimeout(timer));
-      if (res.ok) {
-        const payload = (await res.json().catch(() => null)) as {
-          base64Audio?: string;
-          mimeType?: string;
-        } | null;
-        if (payload?.base64Audio && playbackId === currentPlaybackId) {
-          return new Audio(`data:${payload.mimeType || "audio/mp3"};base64,${payload.base64Audio}`);
-        }
-      }
-    } catch {
-      // Fall through to browser speech or authenticated vault preview if available
-    }
     if (key?.provider !== "elevenlabs") {
       return null;
     }

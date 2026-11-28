@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { getValidInviteCodes, isValidInviteCode } from "@/lib/invite-codes";
+import { verifyInviteCode } from "@/lib/invite.functions";
 import { submitWaitlistInquiry } from "@/lib/learning.functions";
 
 export function InviteGate({ children }: { children: ReactNode }) {
@@ -16,7 +16,6 @@ export function InviteGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    const codes = getValidInviteCodes(import.meta.env["VITE_INVITE_CODES"] ?? "");
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       if (active) setAuthenticated(Boolean(session?.user));
     });
@@ -34,28 +33,39 @@ export function InviteGate({ children }: { children: ReactNode }) {
       );
     }
 
-    const acceptedCode = codes.has(queryCode) ? queryCode : codes.has(storedCode) ? storedCode : "";
-    if (acceptedCode) {
-      setInviteCode(acceptedCode);
-      if (codes.has(queryCode)) {
+    const candidates = [queryCode, storedCode].filter(Boolean);
+    void (async () => {
+      for (const candidate of candidates) {
         try {
-          window.localStorage.setItem("niko_invite_code", acceptedCode);
-        } catch (error) {
-          toast.error(
-            error instanceof Error
-              ? `Invite verified, but could not save it in this browser: ${error.message}`
-              : "Invite verified, but could not save it in this browser.",
-          );
+          const { valid } = await verifyInviteCode({ data: { code: candidate } });
+          if (!active) return;
+          if (!valid) continue;
+          setInviteCode(candidate);
+          if (candidate === queryCode) {
+            try {
+              window.localStorage.setItem("niko_invite_code", candidate);
+            } catch {
+              // storage unavailable; invite still applies for this visit
+            }
+            query.delete("invite");
+            const remainingQuery = query.toString();
+            window.history.replaceState(
+              window.history.state,
+              "",
+              `${window.location.pathname}${remainingQuery ? `?${remainingQuery}` : ""}${window.location.hash}`,
+            );
+          }
+          return;
+        } catch {
+          // try next candidate
         }
-        query.delete("invite");
-        const remainingQuery = query.toString();
-        window.history.replaceState(
-          window.history.state,
-          "",
-          `${window.location.pathname}${remainingQuery ? `?${remainingQuery}` : ""}${window.location.hash}`,
-        );
       }
-    }
+      if (storedCode) {
+        try {
+          window.localStorage.removeItem("niko_invite_code");
+        } catch {}
+      }
+    })();
 
     void supabase.auth
       .getSession()
@@ -141,10 +151,16 @@ export function InviteGate({ children }: { children: ReactNode }) {
         </p>
         <form
           className="mt-6 flex flex-col gap-3 sm:flex-row"
-          onSubmit={(event) => {
+          onSubmit={async (event) => {
             event.preventDefault();
             const code = enteredCode.trim().toUpperCase();
-            if (!isValidInviteCode(code, import.meta.env["VITE_INVITE_CODES"] ?? "")) {
+            let valid = false;
+            try {
+              ({ valid } = await verifyInviteCode({ data: { code } }));
+            } catch {
+              valid = false;
+            }
+            if (!valid) {
               toast.error("That partner invite code is not valid.");
               return;
             }

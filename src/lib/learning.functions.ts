@@ -927,6 +927,7 @@ function estimateMonthlyRevenueFromVolume(statedVolume?: string): {
 }
 
 export const demoHotDeal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator(
     z.object({
       visitor: z.string().trim().min(1).max(80),
@@ -1126,6 +1127,7 @@ export const speakClientVoice = createServerFn({ method: "POST" })
 
 /** Neutral speech for in-app assistance; client caller and master voices are not accepted here. */
 export const speakAssistantVoice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator(z.object({ text: z.string().trim().min(1).max(600) }))
   .handler(async ({ data }) => {
     const audio = await synthesizeClientOrAssistantAudio(

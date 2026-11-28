@@ -22,7 +22,6 @@ import { Route as ApiPublicElevateWebhookRouteImport } from './routes/api/public
 import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email-unsubscribe'
 import { Route as ApiPublicLemonsqueezyWebhookRouteImport } from './routes/api/public/lemonsqueezy-webhook'
 import { Route as ApiPublicVoiceTelemetryRouteImport } from './routes/api/public/voice-telemetry'
-import { Route as ApiVoiceDemoCallRouteImport } from './routes/api/voice/demo-call'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -91,11 +90,6 @@ const ApiPublicVoiceTelemetryRoute = ApiPublicVoiceTelemetryRouteImport.update({
   path: '/api/public/voice-telemetry',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiVoiceDemoCallRoute = ApiVoiceDemoCallRouteImport.update({
-  id: '/api/voice/demo-call',
-  path: '/api/voice/demo-call',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -111,7 +105,6 @@ export interface FileRoutesByFullPath {
   '/api/public/email-unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/lemonsqueezy-webhook': typeof ApiPublicLemonsqueezyWebhookRoute
   '/api/public/voice-telemetry': typeof ApiPublicVoiceTelemetryRoute
-  '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -127,7 +120,6 @@ export interface FileRoutesByTo {
   '/api/public/email-unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/lemonsqueezy-webhook': typeof ApiPublicLemonsqueezyWebhookRoute
   '/api/public/voice-telemetry': typeof ApiPublicVoiceTelemetryRoute
-  '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -144,7 +136,6 @@ export interface FileRoutesById {
   '/api/public/email-unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/lemonsqueezy-webhook': typeof ApiPublicLemonsqueezyWebhookRoute
   '/api/public/voice-telemetry': typeof ApiPublicVoiceTelemetryRoute
-  '/api/voice/demo-call': typeof ApiVoiceDemoCallRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -162,7 +153,6 @@ export interface FileRouteTypes {
     | '/api/public/email-unsubscribe'
     | '/api/public/lemonsqueezy-webhook'
     | '/api/public/voice-telemetry'
-    | '/api/voice/demo-call'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -178,7 +168,6 @@ export interface FileRouteTypes {
     | '/api/public/email-unsubscribe'
     | '/api/public/lemonsqueezy-webhook'
     | '/api/public/voice-telemetry'
-    | '/api/voice/demo-call'
   id:
     | '__root__'
     | '/'
@@ -194,7 +183,6 @@ export interface FileRouteTypes {
     | '/api/public/email-unsubscribe'
     | '/api/public/lemonsqueezy-webhook'
     | '/api/public/voice-telemetry'
-    | '/api/voice/demo-call'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -211,7 +199,6 @@ export interface RootRouteChildren {
   ApiPublicEmailUnsubscribeRoute: typeof ApiPublicEmailUnsubscribeRoute
   ApiPublicLemonsqueezyWebhookRoute: typeof ApiPublicLemonsqueezyWebhookRoute
   ApiPublicVoiceTelemetryRoute: typeof ApiPublicVoiceTelemetryRoute
-  ApiVoiceDemoCallRoute: typeof ApiVoiceDemoCallRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -307,13 +294,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicVoiceTelemetryRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/voice/demo-call': {
-      id: '/api/voice/demo-call'
-      path: '/api/voice/demo-call'
-      fullPath: '/api/voice/demo-call'
-      preLoaderRoute: typeof ApiVoiceDemoCallRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -331,7 +311,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicEmailUnsubscribeRoute: ApiPublicEmailUnsubscribeRoute,
   ApiPublicLemonsqueezyWebhookRoute: ApiPublicLemonsqueezyWebhookRoute,
   ApiPublicVoiceTelemetryRoute: ApiPublicVoiceTelemetryRoute,
-  ApiVoiceDemoCallRoute: ApiVoiceDemoCallRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

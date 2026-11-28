@@ -225,7 +225,7 @@ describe("Production Four Fixes & Toast Feedback Verification", () => {
     expect(reply.reply.split(/(?<=[.!?])\s+/).length).toBeLessThanOrEqual(2);
   });
 
-  it("3b. Auto-sends DemoCallCard speech recognition transcripts after 1.5s pause and routes landing closer audio through /api/public/landing-tts", async () => {
+  it("3b. Auto-sends DemoCallCard speech recognition transcripts after 1.5s pause and never calls the removed public speech endpoint", async () => {
     vi.useFakeTimers();
 
     type MockRecInstance = {
@@ -293,11 +293,7 @@ describe("Production Four Fixes & Toast Feedback Verification", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/public/landing-tts",
-      expect.objectContaining({ method: "POST" }),
-    );
-    expect(playSpy).toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/public/landing-tts", expect.anything());
 
     const { DemoCallCard } = await import("@/components/landing/DemoCallCard");
     render(<DemoCallCard />);
@@ -336,15 +332,6 @@ describe("Production Four Fixes & Toast Feedback Verification", () => {
     expect(rec?.stop).toHaveBeenCalled();
     expect(screen.getByText("We have three thousand aged term leads")).toBeDefined();
 
-    // Also verify landing-tts server route enforces Antoni ErXwobaYiN019PkySvjV
-    const landingTtsSrc = readFileSync(
-      resolve(process.cwd(), "src/routes/api/public/landing-tts.ts"),
-      "utf-8",
-    );
-    expect(landingTtsSrc).toContain(
-      'const LANDING_CLOSER_ELEVENLABS_VOICE_ID = "ErXwobaYiN019PkySvjV"',
-    );
-    expect(landingTtsSrc).toContain('createFileRoute("/api/public/landing-tts")');
   });
 
   it("4. Advances Agency Sign Up to $2,500 Checkout & 24-Hour Approval Confirmation without 'Unable to authenticate.' and rejects wrong password on existing account", async () => {
